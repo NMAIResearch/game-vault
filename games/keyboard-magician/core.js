@@ -53,6 +53,15 @@
     return p.time + (beat - p.beat) * 60 / p.bpm;
   }
   function chart(song, built, mode, diff, measured) {
+    // Play authored times and lanes directly. Hard uses its authored list when present.
+    if (measured?.laneDistribution === 'as-pressed') {
+      const src = diff === 'hard' && Array.isArray(measured.hardNotes) ? measured.hardNotes : measured.notes;
+      return src.flatMap(n => {
+        const hold = Number.isFinite(n.end) && n.end - n.t >= 0.6;
+        const end = hold ? n.end : n.t;
+        return n.lanes.map(l => ({t: n.t, grid: n.grid, end, hold, pitch: n.pitch, state: 0, lanes: [l]}));
+      }).sort((a, b) => a.t - b.t || a.lanes[0] - b.lanes[0]);
+    }
     const spb = 60 / (measured?.beatMeasurement?.tempo_bpm || song.bpm), L = mode === 'jam' ? 4 : 6;
     let src = measured ? measured.notes.map(n => measured.tempoMap ? {...n, t: beatTime(measured.tempoMap, n.grid)} : n) : built.lead.map(n => ({t: n.beat * spb, dur: n.dur * spb, pitch: n.pitch, grid: n.grid ?? n.beat}));
     if (measured?.gridVersion >= 2 && diff !== 'hard') src = src.filter(n => Number.isInteger(n.grid));

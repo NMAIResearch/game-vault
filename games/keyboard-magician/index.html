@@ -92,7 +92,7 @@
 <div id="menu" class="overlay">
   <div class="panel" role="dialog" aria-labelledby="title">
     <h1 id="title">Keyboard Magician</h1>
-    <p class="tag">Play the melody with keys or taps. Calm classical and chill tracks made live in your browser. The recorded songs are away while their note timings are reviewed.</p>
+    <p class="tag">Play the melody with keys or taps. Calm classical and chill tracks made live in your browser. Five recorded songs use Six Strings.</p>
     <div class="label" id="trackLabel">Track</div>
     <div class="tracks" id="tracks" role="group" aria-labelledby="trackLabel"></div>
     <div class="label" id="modeLabel">Controls</div>
@@ -410,7 +410,6 @@ const HIDDEN = [
   "neon",
   "gravity",
   "silicon",
-  "wrongturn",
   "thinwalls",
   "glasshours",
   "overclocked",
@@ -423,10 +422,6 @@ const HIDDEN = [
   "syncservice",
   "pocketchange",
   "greenlights",
-  "afterimage",
-  "borrowed",
-  "coldalloy",
-  "obsidian",
 ];
 for (let i = SONGS.length - 1; i >= 0; i--) if (HIDDEN.includes(SONGS[i].id)) SONGS.splice(i, 1);
 for (let i = GROUPS.length - 1; i >= 0; i--) {
@@ -666,8 +661,13 @@ const SCORE_VERSION = "audio-grid-v3";
 // Songs whose charts were rebuilt score under their own key, so a best from an old chart is never shown or compared as
 // the new chart's. Every other song keeps its key, and no stored score is changed or removed.
 const SCORE_VERSIONS = { wrongturn: "riff-chart-v1", secondstep: "audio-grid-v4" };
-const scoreKeyFor = (song, mode, diff) => `${SCORE_VERSIONS[song] || SCORE_VERSION}|${song}|${mode}|${diff}`;
-const bestKey = () => scoreKeyFor(settings.song, settings.mode, settings.diff);
+const usesAuthoredLanes = (song) => window.KM_TIMINGS?.[song]?.laneDistribution === "as-pressed";
+const modeForSong = (song, mode) => usesAuthoredLanes(song) ? "six" : mode;
+const scoreKeyFor = (song, mode, diff) => {
+  const version = usesAuthoredLanes(song) ? "as-pressed-v1" : SCORE_VERSIONS[song] || SCORE_VERSION;
+  return `${version}|${song}|${mode}|${diff}`;
+};
+const bestKey = () => scoreKeyFor(settings.song, modeForSong(settings.song, settings.mode), settings.diff);
 const LEADS = [2.6, 2.2, 1.8, 1.5, 1.25];
 const leadTime = () => LEADS[settings.speed - 1] || 1.8;
 
@@ -683,7 +683,7 @@ let run = null, schedTimer = null, lastT = null, starting = false;
 async function startRun() {
   if (starting) return;
   starting = true;
-  const saved = { ...settings };
+  const saved = { ...settings, mode: modeForSong(settings.song, settings.mode) };
   try {
     audioInit();
     if (ctx.state !== "running") await ctx.resume();
@@ -1334,7 +1334,11 @@ function renderMenu() {
   if (rest.length) { const grid = document.createElement("div"); grid.className = "group-tracks"; grid.append(...rest.map(button)); grids.push(grid); }
   tracks.replaceChildren(...grids);
   if (focusedSong) [...tracks.querySelectorAll("button.track")].find((b) => b.dataset.song === focusedSong)?.focus({ preventScroll: true });
-  for (const b of $("#modes").children) b.setAttribute("aria-pressed", String(b.dataset.mode === settings.mode));
+  const mode = modeForSong(settings.song, settings.mode);
+  for (const b of $("#modes").children) {
+    b.disabled = b.dataset.mode !== modeForSong(settings.song, b.dataset.mode);
+    b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  }
   for (const b of $("#diffs").children) b.setAttribute("aria-pressed", String(b.dataset.diff === settings.diff));
   const song = SONGS.find((s) => s.id === settings.song) || SONGS[0];
   $("#optBeat").checked = settings.beat;
@@ -1347,11 +1351,11 @@ function renderMenu() {
   $("#optBass").value = settings.bass; $("#bassOut").textContent = "+" + settings.bass + " dB";
   $("#optOffset").value = settings.offset; $("#offsetOut").textContent = (settings.offset > 0 ? "+" : "") + settings.offset + " ms";
   const b = best[bestKey()];
-  const legacy = best[`beat-grid-v2|${settings.song}|${settings.mode}|${settings.diff}`];
+  const legacy = best[`beat-grid-v2|${settings.song}|${mode}|${settings.diff}`];
   $("#bestLine").textContent = b ? `Best here: ${b.score.toLocaleString("en-GB")}, ${b.acc}% accuracy` : legacy ? `Previous timing rules: ${legacy.score.toLocaleString("en-GB")} (saved)` : "";
   $("#how").innerHTML = document.body.classList.contains("touch")
     ? "Tap the lower beat pads as notes reach their rings, and keep your finger down through long notes. In Jam a tap is the fret and the strum together. The <b>II</b> button pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time."
-    : settings.mode === "jam"
+    : mode === "jam"
     ? `<svg class="jam-hold keys-only" width="300" height="120" viewBox="0 0 360 144" role="img" aria-label="Keyboard held upright in both hands, keys facing the player and number row at the top; left fingers curl over the top onto 1 2 3 4, and the right thumb strums Backspace from the side.">
         <g aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="24" y="44" width="300" height="70" rx="8"/>
