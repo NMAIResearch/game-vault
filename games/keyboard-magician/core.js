@@ -52,14 +52,20 @@
     const p = points[Math.max(0, lo - 1)];
     return p.time + (beat - p.beat) * 60 / p.bpm;
   }
+  function authoredJamNotes(measured, diff) {
+    const notes = diff === 'hard' ? measured?.jamHardNotes : measured?.jamNotes;
+    return Array.isArray(notes) && notes.length ? notes : null;
+  }
   function chart(song, built, mode, diff, measured) {
     // Play authored times and lanes directly. Hard uses its authored list when present.
     if (measured?.laneDistribution === 'as-pressed') {
-      const src = diff === 'hard' && Array.isArray(measured.hardNotes) ? measured.hardNotes : measured.notes;
+      const jam = mode === 'jam' ? authoredJamNotes(measured, diff) : null;
+      const src = jam ?? (diff === 'hard' && Array.isArray(measured.hardNotes) ? measured.hardNotes : measured.notes);
       return src.flatMap(n => {
         const hold = Number.isFinite(n.end) && n.end - n.t >= 0.6;
         const end = hold ? n.end : n.t;
-        return n.lanes.map(l => ({t: n.t, grid: n.grid, end, hold, pitch: n.pitch, state: 0, lanes: [l]}));
+        const event = {t: n.t, grid: n.grid, end, hold, pitch: n.pitch, state: 0};
+        return jam ? [{...event, lanes: n.lanes.slice()}] : n.lanes.map(l => ({...event, lanes: [l]}));
       }).sort((a, b) => a.t - b.t || a.lanes[0] - b.lanes[0]);
     }
     const spb = 60 / (measured?.beatMeasurement?.tempo_bpm || song.bpm), L = mode === 'jam' ? 4 : 6;
@@ -134,7 +140,7 @@
     while (lo < hi) { const mid = (lo + hi) >>> 1; if (beats[mid] <= time) lo = mid + 1; else hi = mid; }
     return lo - 1;
   }
-  const api = {calibrationResult, timingStats, beatIndex, beatTime, WINDOWS, lastWindow, judgement, nearest, audibleTime, resetClock, eventNow, chart};
+  const api = {calibrationResult, timingStats, beatIndex, beatTime, WINDOWS, lastWindow, judgement, nearest, audibleTime, resetClock, eventNow, chart, authoredJamNotes};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.KM_CORE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
