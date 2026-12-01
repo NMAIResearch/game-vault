@@ -52,6 +52,8 @@
     const p = points[Math.max(0, lo - 1)];
     return p.time + (beat - p.beat) * 60 / p.bpm;
   }
+  // Decimal endpoints can subtract to just below the authored 0.6 second boundary.
+  const AUTHORED_HOLD_TOLERANCE = 1e-9;
   function authoredJamNotes(measured, diff) {
     const notes = diff === 'hard' ? measured?.jamHardNotes : measured?.jamNotes;
     return Array.isArray(notes) && notes.length ? notes : null;
@@ -62,7 +64,7 @@
       const jam = mode === 'jam' ? authoredJamNotes(measured, diff) : null;
       const src = jam ?? (diff === 'hard' && Array.isArray(measured.hardNotes) ? measured.hardNotes : measured.notes);
       return src.flatMap(n => {
-        const hold = Number.isFinite(n.end) && n.end - n.t >= 0.6;
+        const hold = Number.isFinite(n.end) && n.end - n.t >= 0.6 - AUTHORED_HOLD_TOLERANCE;
         const end = hold ? n.end : n.t;
         const event = {t: n.t, grid: n.grid, end, hold, pitch: n.pitch, state: 0};
         return jam ? [{...event, lanes: n.lanes.slice()}] : n.lanes.map(l => ({...event, lanes: [l]}));
