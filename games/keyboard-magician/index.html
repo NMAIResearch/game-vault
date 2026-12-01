@@ -48,6 +48,7 @@
   .seg button[aria-pressed="true"] { border-color: var(--accent); background: rgba(159, 216, 255, 0.14); }
   .row { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
   .opt { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--ink); }
+  #buzzOption[hidden] { display: none; }
   .opt input[type="range"] { width: 130px; accent-color: var(--accent); }
   .opt input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
   .opt output { color: var(--muted); font-size: 13px; min-width: 4.2em; }
@@ -109,6 +110,7 @@
     <div class="label">Options</div>
     <div class="row">
       <label class="opt"><input type="checkbox" id="optBeat"> <span id="beatText">Soft beat</span></label>
+      <label class="opt" id="buzzOption" hidden><input type="checkbox" id="optBuzz"> Vibrate on hit</label>
       <label class="opt">Speed <input type="range" id="optSpeed" min="1" max="5" step="1"> <output id="speedOut"></output></label>
       <label class="opt">Volume <input type="range" id="optVol" min="0" max="100" step="5"> <output id="volOut"></output></label>
       <label class="opt">Bass <input type="range" id="optBass" min="0" max="12" step="1"> <output id="bassOut"></output></label>
@@ -358,7 +360,7 @@ function alignSkip(buf, ref) {
 /* ---------- settings and best scores ---------- */
 
 const STORE = "midnight-strings";
-const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, speed: 3, vol: 80, bass: 6, offset: 0 };
+const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, buzz: true, speed: 3, vol: 80, bass: 6, offset: 0 };
 const settings = Object.assign({}, defaults, read(STORE + ":settings"));
 if (!SONGS.some(s => s.id === settings.song)) settings.song = defaults.song;
 settings.offset = Number.isFinite(settings.offset) ? Math.max(-300, Math.min(300, settings.offset)) : 0;
@@ -509,7 +511,7 @@ function feedbackSound(ok) {
 }
 const HIT_BUZZ_MS = 20;
 function feedbackBuzz() {
-  if (typeof navigator.vibrate !== "function") return;
+  if (!settings.buzz || typeof navigator.vibrate !== "function") return;
   try {
     navigator.vibrate(HIT_BUZZ_MS);
   } catch {
@@ -1051,6 +1053,8 @@ function renderMenu() {
   $("#optBeat").checked = settings.beat;
   $("#optBeat").disabled = false;
   $("#beatText").textContent = "Beat guide: click + pulse";
+  $("#buzzOption").hidden = typeof navigator.vibrate !== "function";
+  $("#optBuzz").checked = settings.buzz;
   $("#optSpeed").value = settings.speed; $("#speedOut").textContent = ["Slowest", "Slow", "Medium", "Fast", "Fastest"][settings.speed - 1];
   $("#optVol").value = settings.vol; $("#volOut").textContent = settings.vol + "%";
   $("#optBass").value = settings.bass; $("#bassOut").textContent = "+" + settings.bass + " dB";
@@ -1092,6 +1096,7 @@ function renderMenu() {
 for (const b of $("#modes").children) b.addEventListener("click", () => { settings.mode = b.dataset.mode; save(); renderMenu(); });
 for (const b of $("#diffs").children) b.addEventListener("click", () => { settings.diff = b.dataset.diff; save(); renderMenu(); });
 $("#optBeat").addEventListener("change", (e) => { settings.beat = e.target.checked; save(); });
+$("#optBuzz").addEventListener("change", (e) => { settings.buzz = e.target.checked; save(); });
 $("#optSpeed").addEventListener("input", (e) => { settings.speed = Number(e.target.value); save(); renderMenu(); });
 $("#optVol").addEventListener("input", (e) => { settings.vol = Number(e.target.value); if (master) master.gain.value = settings.vol / 100; save(); $("#volOut").textContent = settings.vol + "%"; });
 $("#optBass").addEventListener("input", (e) => { settings.bass = Number(e.target.value); if (shelf) shelf.gain.value = settings.bass; save(); $("#bassOut").textContent = "+" + settings.bass + " dB"; });
