@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Keyboard Magician</title>
-<meta name="description" content="A calm rhythm game for keyboard or touch. Play classical and chill tracks with frets and strum, or with six lanes.">
+<meta name="description" content="A calm rhythm game for keyboard or touch. Play recorded songs in four-lane Jam or Six Strings.">
 <style>
   :root { color-scheme: dark; --ink: #e9edfb; --muted: #a9b3d6; --glass: rgba(12, 18, 42, 0.8); --line: rgba(170, 195, 255, 0.18); --accent: #9fd8ff; }
   * { box-sizing: border-box; }
@@ -92,7 +92,7 @@
 <div id="menu" class="overlay">
   <div class="panel" role="dialog" aria-labelledby="title">
     <h1 id="title">Keyboard Magician</h1>
-    <p class="tag">Play the melody with keys or taps. Five recorded songs use Six Strings.</p>
+    <p class="tag">Play recorded songs with keys or taps. Choose four-lane Jam or Six Strings.</p>
     <div class="label" id="trackLabel">Track</div>
     <div class="tracks" id="tracks" role="group" aria-labelledby="trackLabel"></div>
     <div class="label" id="modeLabel">Controls</div>
@@ -1076,7 +1076,7 @@ function renderMenu() {
             <text x="279" y="66" font-size="11">Backspace</text>
           </g>
         </g>
-      </svg>Play Jam like a guitar. Pick up the keyboard and hold it upright in both hands. The keys face you, with the number row along the top edge. The fingers of your left hand curl over the top edge onto the fret keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Strum <kbd>Backspace</kbd> with your right thumb from the side as each note reaches its ring (<kbd>Enter</kbd> works too). Other frets can stay down. A fret that lands just after the strum still counts. Keep the fret down through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.`
+      </svg>Play Jam like a guitar. Pick up the keyboard and hold it upright in both hands. The keys face you, with the number row along the top edge. The fingers of your left hand curl over the top edge onto the fret keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Strum <kbd>Backspace</kbd> with your right thumb from the side as each note reaches its ring (<kbd>Enter</kbd> works too). When a chord spans two or more lanes, hold all its frets before you strum. Other frets can stay down. A fret that lands just after the strum still counts. Keep the fret down through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.`
     : "Tap <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> as each note reaches its ring, and keep holding through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.";
 }
 for (const b of $("#modes").children) b.addEventListener("click", () => { settings.mode = b.dataset.mode; save(); renderMenu(); });

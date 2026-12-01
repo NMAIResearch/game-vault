@@ -11,8 +11,8 @@
   {
     "id": "keyboard-magician",
     "title": "Keyboard Magician",
-    "vibe": "a calm rhythm game: play the tune on your keyboard or phone, with real piano and strings",
-    "vibe_hu": "nyugodt ritmusjáték: játssza el a dallamot a billentyűzetén vagy a telefonján, valódi zongora- és vonóshangokkal",
+    "vibe": "a calm rhythm game: play along with recorded songs on your keyboard or phone, in four-lane Jam or Six Strings",
+    "vibe_hu": "nyugodt ritmusjáték: játsszon együtt felvett dalokkal a billentyűzetén vagy a telefonján, négysávos Jam vagy Six Strings módban",
     "tags": ["rhythm", "music", "calm"],
     "built_with": "Claude (Opus 5.5)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/6"
