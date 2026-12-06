@@ -1086,7 +1086,9 @@ function renderMenu() {
   $("#optOffset").value = settings.offset; $("#offsetOut").textContent = (settings.offset > 0 ? "+" : "") + settings.offset + " ms";
   const b = best[bestKey()];
   const legacy = legacyBestFor(settings.song, mode, settings.diff);
-  $("#bestLine").textContent = b ? `Best here: ${b.score.toLocaleString("en-GB")}, ${b.acc}% accuracy` : legacy ? `${legacy.label}: ${legacy.entry.score.toLocaleString("en-GB")} (saved)` : "";
+  const bestText = b ? `Best here: ${b.score.toLocaleString("en-GB")}, ${b.acc}% accuracy` : "";
+  const legacyText = legacy ? `${legacy.label}: ${legacy.entry.score.toLocaleString("en-GB")} (saved)` : "";
+  $("#bestLine").textContent = b && mode === "jam" && legacy && legacy.label === "Previous four-lane tap rules" ? `${bestText} | ${legacyText}` : (bestText || legacyText);
   $("#how").innerHTML = document.body.classList.contains("touch")
     ? "Tap the lower beat pads as notes reach their rings, and keep your finger down through long notes. In Jam a tap is the fret and the strum together. The <b>II</b> button pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time."
     : mode === "jam"
