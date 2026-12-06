@@ -98,8 +98,8 @@
     <div class="tracks" id="tracks" role="group" aria-labelledby="trackLabel"></div>
     <div class="label" id="modeLabel">Controls</div>
     <div class="seg" id="modes" role="group" aria-labelledby="modeLabel">
-      <button type="button" data-mode="jam">Jam: <span class="keys-only">1 to 4 + Backspace</span><span class="touch-only">four lanes</span></button>
-      <button type="button" data-mode="six">Six Strings: <span class="keys-only">S D F J K L</span><span class="touch-only">six lanes</span></button>
+      <button type="button" data-mode="jam">Four Lanes: <span class="keys-only">D F J K</span><span class="touch-only">4 lanes</span></button>
+      <button type="button" data-mode="six">Six Strings: <span class="keys-only">S D F J K L</span><span class="touch-only">6 lanes</span></button>
     </div>
     <div class="label" id="diffLabel">Difficulty</div>
     <div class="seg" id="diffs" role="group" aria-labelledby="diffLabel">
@@ -244,15 +244,18 @@ const SONGS = [
 {"id":"flipmybit","title":"Flip My Bit","by":"Suno","style":"Eastern-tinged electro-funk and glitch breakbeat, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":130.9824,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/flip-my-bit.js","key":"flipmybit"},"chart":[],build(){return {lead:[],parts:[],beats:430.0,beatRanges:[]};}},
 {"id":"overfit","title":"Overfit","by":"Suno","style":"Complextro electro-rock instrumental, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":127.0358,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/overfit.js","key":"overfit"},"chart":[],build(){return {lead:[],parts:[],beats:434.0,beatRanges:[]};}},
 {"id":"queueprice","title":"The Queue Has a Price","by":"Suno","style":"Soulful mid-tempo R&B and chill-hop duet, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":89.3479,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/the-queue-has-a-price.js","key":"queueprice"},"chart":[],build(){return {lead:[],parts:[],beats:279.0,beatRanges:[]};}},
-{"id":"orbit","title":"Orbit Without Ownership","by":"Suno","style":"Cinematic brass and drum-and-bass anthem, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":87.493,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/orbit-without-ownership.js","key":"orbit"},"chart":[],build(){return {lead:[],parts:[],beats:329.0,beatRanges:[]};}}
+{"id":"orbit","title":"Orbit Without Ownership","by":"Suno","style":"Cinematic brass and drum-and-bass anthem, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":87.493,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/orbit-without-ownership.js","key":"orbit"},"chart":[],build(){return {lead:[],parts:[],beats:329.0,beatRanges:[]};}},
+{"id":"rentingname","title":"Renting My Own Name","by":"Suno","style":"Electro-rock anthem with distorted guitars and synth pulse, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":117.739,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/renting-my-own-name.js","key":"rentingname"},"chart":[],build(){return {lead:[],parts:[],beats:336.0,beatRanges:[]};}},
+{"id":"humanchorus","title":"Human in the Chorus","by":"Suno","style":"Upbeat electro-funk and breakbeat dance-pop, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":173.913,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/human-in-the-chorus.js","key":"humanchorus"},"chart":[],build(){return {lead:[],parts:[],beats:699.0,beatRanges:[]};}},
+{"id":"circularreceipts","title":"Circular Receipts","by":"Suno","style":"Progressive electro-house and breakbeat instrumental with piano, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":129.45,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/circular-receipts.js","key":"circularreceipts"},"chart":[],build(){return {lead:[],parts:[],beats:462.0,beatRanges:[]};}}
 ];
 // Menu groups, in menu order; a song in no group is listed after them.
 const GROUPS = [
   { id: "house", name: "House", songs: ["bright", "light", "spark", "neon", "gravity", "silicon", "cosmiclatte"] },
-  { id: "rock-electronic", name: "Rock & Electronics", songs: ["wrongturn", "thinwalls", "glasshours", "overclocked", "lowbattery", "feedback", "concrete", "overfit"] },
-  { id: "electronic", name: "Electronic Beats", songs: ["pressure", "caravan", "secondstep", "syncservice", "flipmybit"] },
+  { id: "rock-electronic", name: "Rock & Electronics", songs: ["wrongturn", "thinwalls", "glasshours", "overclocked", "lowbattery", "feedback", "concrete", "overfit", "rentingname"] },
+  { id: "electronic", name: "Electronic Beats", songs: ["pressure", "caravan", "secondstep", "syncservice", "flipmybit", "circularreceipts"] },
   { id: "chilled", name: "Chilled & Background", songs: ["pocketchange", "greenlights", "afterimage", "queueprice"] },
-  { id: "energy", name: "Energy", songs: ["borrowed", "coldalloy", "obsidian", "orbit"] }
+  { id: "energy", name: "Energy", songs: ["borrowed", "coldalloy", "obsidian", "orbit", "humanchorus"] }
 ];
 
 // Songs taken off the menu until their key and note timings are reviewed: one song id per line. A listed song's
@@ -377,11 +380,27 @@ const SCORE_VERSION = "audio-grid-v3";
 // the new chart's. Every other song keeps its key, and no stored score is changed or removed.
 const SCORE_VERSIONS = { wrongturn: "riff-chart-v1", secondstep: "audio-grid-v4" };
 const usesAuthoredLanes = (song) => window.KM_TIMINGS?.[song]?.laneDistribution === "as-pressed";
-const modeForSong = (song, mode) =>
-  usesAuthoredLanes(song) && !KM_CORE.authoredJamNotes(window.KM_TIMINGS[song], settings.diff) ? "six" : mode;
+const modeForSong = (song, mode, diff = settings.diff) =>
+  usesAuthoredLanes(song) && !KM_CORE.authoredJamNotes(window.KM_TIMINGS[song], diff) ? "six" : mode;
 const scoreKeyFor = (song, mode, diff) => {
-  const version = usesAuthoredLanes(song) ? "as-pressed-v1" : SCORE_VERSIONS[song] || SCORE_VERSION;
+  const baseVersion = usesAuthoredLanes(song) ? "as-pressed-v1" : SCORE_VERSIONS[song] || SCORE_VERSION;
+  // Independent per-lane four-lane chord judgements use a distinct score version; six-lane keys stay unchanged.
+  const version = mode === "jam" ? `${baseVersion}-four-lanes-v2` : baseVersion;
   return `${version}|${song}|${mode}|${diff}`;
+};
+const legacyBestFor = (song, mode, diff) => {
+  const baseVersion = usesAuthoredLanes(song) ? "as-pressed-v1" : SCORE_VERSIONS[song] || SCORE_VERSION;
+  if (mode === "jam") {
+    const prevJam = best[`${baseVersion}|${song}|jam|${diff}`];
+    if (prevJam) return { entry: prevJam, label: "Previous four-lane rules" };
+    if (!usesAuthoredLanes(song)) {
+      const prevGrid = best[`beat-grid-v2|${song}|jam|${diff}`];
+      if (prevGrid) return { entry: prevGrid, label: "Previous timing rules" };
+    }
+    return null;
+  }
+  const prev = best[`beat-grid-v2|${song}|${mode}|${diff}`];
+  return prev ? { entry: prev, label: "Previous timing rules" } : null;
 };
 const bestKey = () => scoreKeyFor(settings.song, modeForSong(settings.song, settings.mode), settings.diff);
 const LEADS = [2.6, 2.2, 1.8, 1.5, 1.25];
@@ -389,8 +408,9 @@ const leadTime = () => LEADS[settings.speed - 1] || 1.8;
 
 /* ---------- a run ---------- */
 
-const FRETS = ["Digit1", "Digit2", "Digit3", "Digit4"], STRUM = ["Backspace", "Enter", "NumpadEnter"], SIX = ["KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL"];
-const LABELS = { jam: ["1", "2", "3", "4"], six: ["S", "D", "F", "J", "K", "L"] };
+const FOUR = ["KeyD", "KeyF", "KeyJ", "KeyK"], FRETS = ["Digit1", "Digit2", "Digit3", "Digit4"], STRUM = ["Backspace", "Enter", "NumpadEnter"], SIX = ["KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL"];
+const LABELS = { jam: ["D", "F", "J", "K"], six: ["S", "D", "F", "J", "K", "L"] };
+const TOUCH_LABELS = { jam: ["1", "2", "3", "4"], six: ["S", "D", "F", "J", "K", "L"] };
 const GRACE = 0.08; // a fret may land this long after the strum and still count
 const COLS = ["#6ee7b7", "#f9a8d4", "#fcd34d", "#93c5fd", "#c4b5fd", "#5eead4"];
 const LEAD_IN = 2.2;
@@ -525,19 +545,33 @@ function feedbackBuzz() {
 }
 // The note's frets must be down; holding other frets as well is fine.
 function fretsMatch(lanes) { return lanes.every((l) => run.held[l]); }
+function chordAt(n) {
+  if (!n || !run) return [];
+  const out = [];
+  for (let i = run.next; i < run.chart.length; i++) {
+    const m = run.chart[i];
+    if (m.t > n.t + 1e-6) break;
+    if (m.state === 0 && Math.abs(m.t - n.t) <= 1e-6) out.push(m);
+  }
+  return out;
+}
 function strum(T) {
   run.strumFlash = 1;
   const n = pending(null, T);
   if (!n) return;
-  if (fretsMatch(n.lanes)) { run.grace = null; hit(n, T); return; }
-  run.grace = { n, T }; // the fret may still land within GRACE
+  const chord = chordAt(n);
+  const lanes = chord.flatMap(m => m.lanes);
+  if (fretsMatch(lanes)) { run.grace = null; for (const m of chord) hit(m, T); return; }
+  run.grace = { n, chord, lanes, T }; // the fret may still land within GRACE
 }
 // Settle a strum that came just before its fret: a hit if the fret arrives in time, otherwise a wrong fret.
 function graceCheck(now) {
   const g = run.grace;
   if (!g) return;
-  if (g.n.state !== 0) { run.grace = null; return; }
-  if (now - g.T <= GRACE && fretsMatch(g.n.lanes)) { run.grace = null; hit(g.n, g.T); return; }
+  const chord = (g.chord || [g.n]).filter(m => m.state === 0);
+  if (!chord.length) { run.grace = null; return; }
+  const lanes = chord.flatMap(m => m.lanes);
+  if (now - g.T <= GRACE && fretsMatch(lanes)) { run.grace = null; for (const m of chord) hit(m, g.T); return; }
   if (now - g.T > GRACE) {
     run.grace = null;
     if (run.streak) run.breaks++;
@@ -553,7 +587,7 @@ function update(T, dt) {
   for (let i = run.next; i < chart.length; i++) {
     const n = chart[i];
     if (T - n.t <= KM_CORE.lastWindow(run.diff) + 1e-9) break;
-    if (n.state === 0 && !(run.grace && run.grace.n === n && T - run.grace.T <= GRACE)) miss(n);
+    if (n.state === 0 && !(run.grace && T - run.grace.T <= GRACE && (run.grace.chord || [run.grace.n]).includes(n))) miss(n);
   }
   while (run.next < chart.length && chart[run.next].state !== 0) run.next++;
   settleHolds(T);
@@ -647,18 +681,40 @@ addEventListener("keydown", (e) => {
   if (!run || run.paused || run.ended) return;
   const T = songTime(e.timeStamp);
   if (run.mode === "jam") {
+    const k = FOUR.indexOf(e.code);
+    if (k >= 0) { e.preventDefault(); if (!e.repeat) { keyboardHeld.add("four:" + k); run.held[k] = true; tap(k, T); syncHeldPads(); } return; }
     const f = FRETS.indexOf(e.code);
-    if (f >= 0) { e.preventDefault(); if (!e.repeat) { keyboardHeld.add(f); run.held[f] = true; graceCheck(T); } return; }
+    if (f >= 0) { e.preventDefault(); if (!e.repeat) { keyboardHeld.add("fret:" + f); run.held[f] = true; graceCheck(T); syncHeldPads(); } return; }
     if (STRUM.includes(e.code)) { e.preventDefault(); if (!e.repeat) strum(T); }
   } else {
     const k = SIX.indexOf(e.code);
-    if (k >= 0) { e.preventDefault(); if (!e.repeat) { keyboardHeld.add(k); run.held[k] = true; tap(k, T); } }
+    if (k >= 0) { e.preventDefault(); if (!e.repeat) { keyboardHeld.add("six:" + k); run.held[k] = true; tap(k, T); syncHeldPads(); } }
   }
 });
+function heldByKeyboard(l) {
+  return keyboardHeld.has("four:" + l) || keyboardHeld.has("fret:" + l) || keyboardHeld.has("six:" + l);
+}
 addEventListener("keyup", (e) => {
   if (!run) return;
-  const k = (run.mode === "jam" ? FRETS : SIX).indexOf(e.code);
-  if (k >= 0) { if (!run.paused && !run.ended) settleHolds(songTime(e.timeStamp)); keyboardHeld.delete(k); run.held[k] = heldByPointer(k); if (!run.paused && !run.ended) settleHolds(songTime(e.timeStamp)); }
+  let k = -1, key = null;
+  if (run.mode === "jam") {
+    const d = FOUR.indexOf(e.code);
+    if (d >= 0) { k = d; key = "four:" + d; }
+    else {
+      const f = FRETS.indexOf(e.code);
+      if (f >= 0) { k = f; key = "fret:" + f; }
+    }
+  } else {
+    const s = SIX.indexOf(e.code);
+    if (s >= 0) { k = s; key = "six:" + s; }
+  }
+  if (k >= 0) {
+    if (!run.paused && !run.ended) settleHolds(songTime(e.timeStamp));
+    keyboardHeld.delete(key);
+    run.held[k] = heldByKeyboard(k) || heldByPointer(k);
+    if (!run.paused && !run.ended) settleHolds(songTime(e.timeStamp));
+    syncHeldPads();
+  }
 });
 addEventListener("blur", () => { if (calibration) closeCalibration(); if (run && !run.paused && !run.ended) togglePause(); });
 const keyboardHeld = new Set();
@@ -675,13 +731,15 @@ const stage = $("#stage");
 const beatTriggers = $("#beatTriggers");
 function pressLane(e, l, surface) {
   if (!run || run.paused || run.ended) return;
+  if (e.pointerType === "touch" && !document.body.classList.contains("touch")) {
+    document.body.classList.add("touch"); layout();
+  }
   if (l < 0 || l >= geo.L || pointers.has(e.pointerId)) return;
   e.preventDefault();
   try { surface.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
-  const T = songTime(e.timeStamp), n = pendingOn(l, T), lanes = n ? n.lanes.slice() : [l];
+  const T = songTime(e.timeStamp), n = pendingOn(l, T), lanes = [l];
   pointers.set(e.pointerId, lanes);
-  for (const k of lanes) run.held[k] = true;
-  if (run.mode === "jam") run.strumFlash = 1;
+  run.held[l] = true;
   if (n) hit(n, T);
   syncHeldPads();
 }
@@ -696,7 +754,7 @@ function release(e) {
   if (!lanes) return;
   if (run && !run.paused && !run.ended) settleHolds(songTime(e.timeStamp));
   pointers.delete(e.pointerId);
-  if (run) for (const k of lanes) if (!heldByPointer(k)) run.held[k] = keyboardHeld.has(k);
+  if (run) for (const k of lanes) if (!heldByPointer(k)) run.held[k] = heldByKeyboard(k);
   if (run && !run.paused && !run.ended) settleHolds(songTime(e.timeStamp));
   syncHeldPads();
 }
@@ -719,9 +777,10 @@ function syncBeatPads() {
       return b;
     }));
   }
+  const padLabels = document.body.classList.contains("touch") ? TOUCH_LABELS[run.mode] : LABELS[run.mode];
   for (let l = 0; l < geo.L; l++) {
     const b = beatTriggers.children[l], [x, y] = P(laneF(l), 0);
-    b.textContent = LABELS[run.mode][l];
+    b.textContent = padLabels[l];
     Object.assign(b.style, { left: `${x - geo.padW / 2}px`, top: `${y - geo.padH / 2}px`, width: `${geo.padW}px`, height: `${geo.padH}px`, borderColor: COLS[l] });
   }
   syncHeldPads();
@@ -902,7 +961,7 @@ function drawHud(T, now) {
   const pad = 18;
   g.textAlign = "left"; g.fillStyle = "rgba(233,237,251,0.95)"; g.font = "600 16px system-ui, sans-serif"; g.fillText(run.song.title, pad, 30, W < 620 ? W - 36 : W * 0.42);
   g.fillStyle = "rgba(169,179,214,0.9)"; g.font = "13px system-ui, sans-serif";
-  g.fillText(`${run.mode === "jam" ? "Jam" : "Six Strings"} · ${run.diff[0].toUpperCase() + run.diff.slice(1)}`, pad, 50);
+  g.fillText(`${run.mode === "jam" ? "Four Lanes" : "Six Strings"} · ${run.diff[0].toUpperCase() + run.diff.slice(1)}`, pad, 50);
   g.textAlign = "right"; g.fillStyle = "#ffffff"; g.font = "600 26px system-ui, sans-serif"; g.fillText(Math.round(run.score).toLocaleString("en-GB"), W - pad, W < 620 ? 78 : 34);
   g.fillStyle = "rgba(169,179,214,0.95)"; g.font = "13px system-ui, sans-serif";
   g.fillText(`Streak ${run.streak} · ×${multiplier()} · ${(accuracy() * 100).toFixed(1)}%`, W - pad, W < 620 ? 98 : 54);
@@ -1065,37 +1124,12 @@ function renderMenu() {
   $("#optBass").value = settings.bass; $("#bassOut").textContent = "+" + settings.bass + " dB";
   $("#optOffset").value = settings.offset; $("#offsetOut").textContent = (settings.offset > 0 ? "+" : "") + settings.offset + " ms";
   const b = best[bestKey()];
-  // An earlier Jam score belongs to a different chart for these songs.
-  const legacy = mode === "jam" && usesAuthoredLanes(settings.song) ? undefined
-    : best[`beat-grid-v2|${settings.song}|${mode}|${settings.diff}`];
-  $("#bestLine").textContent = b ? `Best here: ${b.score.toLocaleString("en-GB")}, ${b.acc}% accuracy` : legacy ? `Previous timing rules: ${legacy.score.toLocaleString("en-GB")} (saved)` : "";
+  const legacy = legacyBestFor(settings.song, mode, settings.diff);
+  $("#bestLine").textContent = b ? `Best here: ${b.score.toLocaleString("en-GB")}, ${b.acc}% accuracy` : legacy ? `${legacy.label}: ${legacy.entry.score.toLocaleString("en-GB")} (saved)` : "";
   $("#how").innerHTML = document.body.classList.contains("touch")
-    ? "Tap the lower beat pads as notes reach their rings, and keep your finger down through long notes. In Jam a tap is the fret and the strum together. The <b>II</b> button pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time."
+    ? "Tap the lower beat pads as notes reach their rings, and keep your finger down through long notes. Simultaneous notes can be tapped and held together with multiple fingers. The <b>II</b> button pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time."
     : mode === "jam"
-    ? `<svg class="jam-hold keys-only" width="300" height="120" viewBox="0 0 360 144" role="img" aria-label="Keyboard held upright in both hands, keys facing the player and number row at the top; left fingers curl over the top onto 1 2 3 4, and the right thumb strums Backspace from the side.">
-        <g aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="24" y="44" width="300" height="70" rx="8"/>
-          <path d="M42 82H306M42 96H306M66 77V106M90 77V106M114 77V106M138 77V106M162 77V106M186 77V106M210 77V106M234 77V106M258 77V106M282 77V106M150 50H238V72H150M172 50V72M194 50V72M216 50V72" opacity="0.35"/>
-          <g stroke="var(--accent)">
-            <rect x="52" y="50" width="20" height="22" rx="3"/>
-            <rect x="76" y="50" width="20" height="22" rx="3"/>
-            <rect x="100" y="50" width="20" height="22" rx="3"/>
-            <rect x="124" y="50" width="20" height="22" rx="3"/>
-            <rect x="246" y="50" width="72" height="22" rx="3"/>
-          </g>
-          <path d="M48 5V18Q48 25 54 30V49Q54 56 61 56Q68 56 68 49V33H78V49Q78 56 85 56Q92 56 92 49V33H102V49Q102 56 109 56Q116 56 116 49V33H126V49Q126 56 133 56Q140 56 140 49V27Q140 20 132 17L125 5"/>
-          <path d="M356 48H342Q333 48 327 54L315 58Q308 59 309 65Q310 71 317 69L332 65V85Q332 95 342 99H356"/>
-          <g fill="currentColor" stroke="none" font-family="inherit" font-size="12" text-anchor="middle">
-            <text x="231" y="20">Keys face you</text>
-            <text x="98" y="139">Fingers over the top</text>
-            <text x="286" y="139">Thumb from the side</text>
-          </g>
-          <g fill="var(--accent)" stroke="none" font-family="inherit" font-size="12" text-anchor="middle">
-            <text x="62" y="67">1</text><text x="86" y="67">2</text><text x="110" y="67">3</text><text x="134" y="67">4</text>
-            <text x="279" y="66" font-size="11">Backspace</text>
-          </g>
-        </g>
-      </svg>Play Jam like a guitar. Pick up the keyboard and hold it upright in both hands. The keys face you, with the number row along the top edge. The fingers of your left hand curl over the top edge onto the fret keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Strum <kbd>Backspace</kbd> with your right thumb from the side as each note reaches its ring (<kbd>Enter</kbd> works too). When a chord spans two or more lanes, hold all its frets before you strum. Other frets can stay down. A fret that lands just after the strum still counts. Keep the fret down through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.`
+    ? "Tap <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> as each note reaches its ring, and keep holding through long notes. Press multiple keys together for chords and simultaneous holds. Guitar-style fret <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> + strum <kbd>Backspace</kbd>/<kbd>Enter</kbd> also works. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time."
     : "Tap <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> as each note reaches its ring, and keep holding through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.";
 }
 for (const b of $("#modes").children) b.addEventListener("click", () => { settings.mode = b.dataset.mode; save(); renderMenu(); });
@@ -1116,7 +1150,7 @@ $("#tracksBtn").addEventListener("click", toMenu);
 
 addEventListener("resize", resize);
 resize(); renderMenu(); requestAnimationFrame(frame);
-if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
+if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
 })();
 </script>
 </body>

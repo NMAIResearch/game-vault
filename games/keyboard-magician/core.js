@@ -55,19 +55,27 @@
   // Decimal endpoints can subtract to just below the authored 0.6 second boundary.
   const AUTHORED_HOLD_TOLERANCE = 1e-9;
   function authoredJamNotes(measured, diff) {
-    const notes = diff === 'hard' ? measured?.jamHardNotes : measured?.jamNotes;
+    const notes = diff === 'hard'
+      ? measured?.jamHardNotes
+      : diff === 'easy'
+        ? (Array.isArray(measured?.jamEasyNotes) && measured.jamEasyNotes.length ? measured.jamEasyNotes : measured?.jamNotes)
+        : measured?.jamNotes;
     return Array.isArray(notes) && notes.length ? notes : null;
   }
   function chart(song, built, mode, diff, measured) {
-    // Play authored times and lanes directly. Hard uses its authored list when present.
+    // Play authored times and lanes directly. Easy and Hard use their authored lists when present.
     if (measured?.laneDistribution === 'as-pressed') {
       const jam = mode === 'jam' ? authoredJamNotes(measured, diff) : null;
-      const src = jam ?? (diff === 'hard' && Array.isArray(measured.hardNotes) ? measured.hardNotes : measured.notes);
+      const src = jam ?? (diff === 'hard' && Array.isArray(measured.hardNotes)
+        ? measured.hardNotes
+        : diff === 'easy' && Array.isArray(measured.easyNotes)
+          ? measured.easyNotes
+          : measured.notes);
       return src.flatMap(n => {
         const hold = Number.isFinite(n.end) && n.end - n.t >= 0.6 - AUTHORED_HOLD_TOLERANCE;
         const end = hold ? n.end : n.t;
         const event = {t: n.t, grid: n.grid, end, hold, pitch: n.pitch, state: 0};
-        return jam ? [{...event, lanes: n.lanes.slice()}] : n.lanes.map(l => ({...event, lanes: [l]}));
+        return n.lanes.map(l => ({...event, lanes: [l]}));
       }).sort((a, b) => a.t - b.t || a.lanes[0] - b.lanes[0]);
     }
     const spb = 60 / (measured?.beatMeasurement?.tempo_bpm || song.bpm), L = mode === 'jam' ? 4 : 6;
@@ -106,14 +114,13 @@
       if (diff === 'hard' && !hold && Math.abs(n.grid % song.bar) < 1e-6 && n.dur >= spb - 1e-6) set.push(lane + 2 < L ? lane + 2 : lane - 2);
       set.sort((a, b) => a - b);
       const base = {t: n.t, grid: n.grid, end: hold ? n.t + n.dur * 0.85 : n.t, hold, pitch: n.pitch, state: 0};
-      if (mode === 'jam' || set.length === 1) out.push(Object.assign({lanes: set}, base));
-      else for (const l of set) out.push(Object.assign({lanes: [l]}, base));
+      for (const l of set) out.push(Object.assign({lanes: [l]}, base));
     }
     // Leave release room before the next required press on a held lane.
     for (let i = 0; i < out.length; i++) {
       const n = out[i];
       if (!n.hold) continue;
-      const next = out.slice(i + 1).find(m => mode === 'jam' || m.lanes.some(l => n.lanes.includes(l)));
+      const next = out.slice(i + 1).find(m => m.lanes.some(l => n.lanes.includes(l)));
       if (next) n.end = Math.min(n.end, next.t - 0.18);
       n.hold = n.end - n.t >= 0.6;
       if (!n.hold) n.end = n.t;
