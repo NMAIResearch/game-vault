@@ -75,7 +75,7 @@
         const hold = Number.isFinite(n.end) && n.end - n.t >= 0.6 - AUTHORED_HOLD_TOLERANCE;
         const end = hold ? n.end : n.t;
         const event = {t: n.t, grid: n.grid, end, hold, pitch: n.pitch, state: 0};
-        return n.lanes.map(l => ({...event, lanes: [l]}));
+        return jam ? [{...event, lanes: n.lanes.slice()}] : n.lanes.map(l => ({...event, lanes: [l]}));
       }).sort((a, b) => a.t - b.t || a.lanes[0] - b.lanes[0]);
     }
     const spb = 60 / (measured?.beatMeasurement?.tempo_bpm || song.bpm), L = mode === 'jam' ? 4 : 6;
@@ -114,13 +114,14 @@
       if (diff === 'hard' && !hold && Math.abs(n.grid % song.bar) < 1e-6 && n.dur >= spb - 1e-6) set.push(lane + 2 < L ? lane + 2 : lane - 2);
       set.sort((a, b) => a - b);
       const base = {t: n.t, grid: n.grid, end: hold ? n.t + n.dur * 0.85 : n.t, hold, pitch: n.pitch, state: 0};
-      for (const l of set) out.push(Object.assign({lanes: [l]}, base));
+      if (mode === 'jam' || set.length === 1) out.push(Object.assign({lanes: set}, base));
+      else for (const l of set) out.push(Object.assign({lanes: [l]}, base));
     }
     // Leave release room before the next required press on a held lane.
     for (let i = 0; i < out.length; i++) {
       const n = out[i];
       if (!n.hold) continue;
-      const next = out.slice(i + 1).find(m => m.lanes.some(l => n.lanes.includes(l)));
+      const next = out.slice(i + 1).find(m => mode === 'jam' || m.lanes.some(l => n.lanes.includes(l)));
       if (next) n.end = Math.min(n.end, next.t - 0.18);
       n.hold = n.end - n.t >= 0.6;
       if (!n.hold) n.end = n.t;
