@@ -124,6 +124,8 @@
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
         article.append(make("p", { className: "vibe-line", text: g.vibe || "" }));
+        const credit = [g.made_by ? "By " + g.made_by : "", g.built_with ? "built with " + g.built_with : ""].filter(Boolean).join(" · ");
+        if (credit) article.append(make("p", { className: "credit-line", text: credit }));
         const tags = g.tags || [];
         if (tags.length) article.append(make("ul", { className: "tags", "aria-label": "Tags" }, tags.map(t => make("li", { text: "#" + t }))));
         const details = [];

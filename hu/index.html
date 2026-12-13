@@ -127,6 +127,8 @@
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
         article.append(make("p", { className: "vibe-line", text: g.vibe_hu || g.vibe || "" }));
+        const credit = [g.made_by ? "Készítette: " + g.made_by : "", g.built_with ? "ezzel készült: " + g.built_with : ""].filter(Boolean).join(" · ");
+        if (credit) article.append(make("p", { className: "credit-line", text: credit }));
         const tags = g.tags || [];
         if (tags.length) article.append(make("ul", { className: "tags", "aria-label": "Címkék" }, tags.map(t => make("li", { text: "#" + tagName(t) }))));
         const details = [];

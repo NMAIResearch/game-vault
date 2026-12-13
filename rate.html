@@ -78,7 +78,7 @@
     title.textContent = g.title;
     document.getElementById("feedback-link").search = "?game=" + encodeURIComponent(g.title);
     vibe.textContent = g.vibe || "";
-    document.getElementById("meta").textContent = g.built_with ? `built with ${g.built_with}` : "";
+    document.getElementById("meta").textContent = [g.made_by ? `By ${g.made_by}` : "", g.built_with ? `built with ${g.built_with}` : ""].filter(Boolean).join(" · ");
     actions.append(link("btn btn-primary", `games/${encodeURIComponent(g.id)}/`, [glyph("▶"), "Play"]));
     if (isWebLink(g.discuss_url)) actions.append(link("btn btn-quiet", g.discuss_url, ["Thread on GitHub", glyph("↗")]));
 

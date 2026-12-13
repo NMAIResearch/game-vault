@@ -5,6 +5,7 @@
     "vibe": "chess against a bot that talks a big game: check its claims",
     "vibe_hu": "sakk egy nagyszájú bot ellen: ellenőrizze az állításait",
     "tags": ["classic", "strategy", "ai"],
+    "made_by": "NMAI Research",
     "built_with": "Claude (Opus 5.5)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/5"
   },
@@ -14,6 +15,7 @@
     "vibe": "a calm rhythm game: play along with recorded songs on your keyboard or phone, in four-lane Jam or Six Strings",
     "vibe_hu": "nyugodt ritmusjáték: játsszon együtt felvett dalokkal a billentyűzetén vagy a telefonján, négysávos Jam vagy Six Strings módban",
     "tags": ["rhythm", "music", "calm"],
+    "made_by": "NMAI Research",
     "built_with": "Claude (Opus 5.5)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/6"
   },
@@ -23,7 +25,8 @@
     "vibe": "well, it is exactly what you expect",
     "vibe_hu": "nos, pontosan az, amire számít",
     "tags": ["classic", "casual"],
-    "built_with": "Claude (Sonnet) — by DonatOtvosDev",
+    "made_by": "DonatOtvosDev",
+    "built_with": "Claude (Sonnet)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/3"
   },
   {
@@ -32,6 +35,7 @@
     "vibe": "first-person surf: slide along steep ramps, strafe through the air and carry your speed across four stages",
     "vibe_hu": "szörf belső nézetből: csússzon végig meredek rámpákon, oldalazzon a levegőben, és vigye tovább a lendületét négy pályán át",
     "tags": ["action", "speed", "surf"],
+    "made_by": "NMAI Research",
     "built_with": "Codex (GPT-6 Astra)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/9"
   },
@@ -41,6 +45,7 @@
     "vibe": "be a small, hungry black hole: swallow your way through a town, a harbour, a farm and a fairground, growing with every bite",
     "vibe_hu": "legyen egy kicsi, éhes fekete lyuk: falja fel egy kisváros, egy kikötő, egy tanya és egy vidámpark mindenét, és nőjön minden falattal",
     "tags": ["arcade", "physics", "casual"],
+    "made_by": "NMAI Research",
     "built_with": "Codex (GPT-6 Astra)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/10"
   },
@@ -50,6 +55,7 @@
     "vibe": "a quiet newspaper break: Hungarian and English arrowwords, clues inside the grid and a hidden phrase to uncover",
     "vibe_hu": "csendes szünet egy újsággal: magyar és angol svédrejtvények, a rácsba írt meghatározásokkal és egy megfejtendő rejtett mondattal",
     "tags": ["puzzle", "words", "calm"],
+    "made_by": "NMAI Research",
     "built_with": "GPT-6 Astra (Codex CLI)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/11"
   },
@@ -59,6 +65,7 @@
     "vibe": "a newspaper pause: find the Hungarian or English words, then read a hidden message in the letters left behind",
     "vibe_hu": "kis szünet egy újsággal: keresse meg a magyar vagy az angol szavakat, aztán olvassa ki a megmaradt betűkből a rejtett üzenetet",
     "tags": ["puzzle", "words", "calm"],
+    "made_by": "NMAI Research",
     "built_with": "GPT-6.1 Sol (Codex CLI)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/12"
   },
@@ -68,6 +75,7 @@
     "vibe": "a little colour, a little calm: sort glass tubes one pour at a time, with free hints, undo and no ads",
     "vibe_hu": "egy kis szín, egy kis nyugalom: rendezze sorba a színeket az üvegcsövekben, egyszerre egy töltéssel, ingyenes tippekkel, visszavonással és reklám nélkül",
     "tags": ["puzzle", "casual", "calm"],
+    "made_by": "NMAI Research",
     "built_with": "OpenAI Codex",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/13"
   },
@@ -81,6 +89,7 @@
       "casual",
       "calm"
     ],
+    "made_by": "NMAI Research",
     "built_with": "OpenAI Codex",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/14"
   }

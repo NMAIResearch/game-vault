@@ -25,7 +25,7 @@ Your game's source lives in this repo, free for anyone to play and learn from.
 
 1. Your game should be a **self-contained browser game**: ideally a single `index.html` (inline JS/CSS), or a small folder with no build step and no external network calls.
 2. **Open a [game submission issue](../../issues/new/choose)** with your game attached or linked, or send a pull request adding `games/<your-game-name>/index.html`.
-3. Include the game's name, a one-line description of its vibe, and which AI helped you build it.
+3. Include the game's name, a one-line description of its vibe, the name to credit, and which AI helped you build it. Your credit is shown on the game's card.
 4. The curator plays everything before it's merged. If it runs and it's yours, it's in.
 
 ### Creator listings (paid games)

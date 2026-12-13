@@ -26,6 +26,13 @@ body:
     validations:
       required: true
   - type: input
+    id: credit
+    attributes:
+      label: Credit
+      description: "The name to show on your game's card (you, your team or a handle)."
+    validations:
+      required: true
+  - type: input
     id: built-with
     attributes:
       label: Which AI helped build it?
