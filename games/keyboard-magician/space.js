@@ -10,7 +10,25 @@
    w = log((z - S) / (z - K)): along the real part a thing moves from S to K, the imaginary part tells the lines apart.
    The patterns of the gas are painted once into textures and then only moved, so a frame needs few steps per pixel.
    Looking light paths up in tables made ahead of time is Eric Bruneton's idea ("Real-time High-Quality Rendering of
-   Non-Rotating Black Holes", 2020, arXiv:2010.08735). The code here is our own. */
+   Non-Rotating Black Holes", 2020, arXiv:2010.08735).
+
+   The code here is our own except for three small parts:
+   1. The hash functions h31, h and h21 in the shaders are taken from "Hash without Sine" by Dave Hoskins
+      (shadertoy.com/view/4djSRW), under the MIT License:
+        Copyright (c) 2014 David Hoskins.
+        Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+        documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+        the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+        to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+        The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+        the Software.
+        THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+        THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+        AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+        CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+        IN THE SOFTWARE.
+   2. The tone curve in film is Krzysztof Narkowicz's fit of the ACES curve (2016, free under CC0 or MIT).
+   3. The random numbers in rng are mulberry32 by Tommy Ettinger (2017, public domain, CC0). */
 "use strict";
 const Space = (() => {
   const NS = 1025, NP = 1537, NU = 257, PMAX = 3 * Math.PI, SPLIT = 0.25, AMAX = 1.4, UMAX = 0.62, CELLS = 8, TRAIL = 22;
@@ -161,7 +179,7 @@ uniform vec3 uGlow;  // brightness of the burst, its reach in mouth radii, brigh
 uniform vec4 uHeart; // the bare heart of light: brightness, size, rays near it, their reach
 out vec4 o;
 void main() {
-  vec2 a = gl_FragCoord.xy - uFrom, b = gl_FragCoord.xy - uTo; float la = length(a), q = la / uMouth, t = log(la / length(b)), s = atan(a.y * b.x - a.x * b.y, dot(a, b)) / TAU, lq = log(q + 0.05);
+  vec2 a = gl_FragCoord.xy - uFrom, b = gl_FragCoord.xy - uTo; float la = max(length(a), 1e-3), q = la / uMouth, t = log(la / max(length(b), 1e-3)), s = atan(a.y * b.x - a.x * b.y, dot(a, b)) / TAU, lq = log(q + 0.05);
   vec3 n = around(tThread, vec2(s, (t * 0.8 - uFlow * 0.8) / CELLS)).rgb;
   float ray0 = around(tRay, vec2(s, (t * 0.16 - uFlow * 0.16) / CELLS + 0.4)).b, near = around(tRay, vec2(s, (lq * 0.8 - uFlow * 0.8) / CELLS + 0.2)).r, spike = around(tRay, vec2(s, (lq * 0.24 - uFlow * 0.32) / CELLS + 0.7)).g;
   float threads = smoothstep(0.3, 0.75, n.x) * (0.25 + 1.2 * smoothstep(0.3, 0.8, n.y)) + 0.9 * pow(n.z, 9.0) * smoothstep(0.25, 0.6, n.x), far = max(0.0, q - 0.8);
