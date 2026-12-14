@@ -190,7 +190,7 @@
 <script src="timings.js"></script>
 <script src="core.js"></script>
 <script src="space.js?3ddb7a3f"></script>
-<script src="stage.js?0743ae3d"></script>
+<script src="stage.js?f9c7f994"></script>
 <script>
 (() => {
 "use strict";
@@ -843,11 +843,12 @@ const RAILS = { hills: ["#e9ecff", "#b9c6ff"], bigbang: ["#dfe6ff", "#cfe0ff"], 
 const LAND = [{ k: 1.5, paint: 12 }, { k: 1, paint: 8 }, { k: 0.75, paint: 6 }, { k: 0.5, paint: 4 }, { k: 1, paint: 4, still: true }];
 const LEVELS = [{ k: 1.5, samples: 4, dust: 1 }, { k: 1, samples: 2, dust: 0.65 }, { k: 0.75, samples: 1, dust: 0.35 }, { k: 0.5, samples: 1, dust: 0.18 }, { k: 1, samples: 2, dust: 0.35, still: true }];
 const LAST = LEVELS.length - 1, SHARE = PHONE ? 0.12 : 0.16, gaps = [], opening = [];
-// The screen's rhythm is tick, in milliseconds. No picture is drawn sooner than "least" after the one before: a phone never
-// gets more than about 60 to 90 a second, which keeps it cool. While nothing is played, half as many are enough there.
-let tick = 0, least = PHONE ? 9.5 : 0; const playing = () => run && !run.paused && !run.ended, gap = () => (PHONE && tick && !playing() ? 25 : least);
+// The screen's rhythm is tick, in milliseconds. No picture is drawn sooner than "least" after the one before. While nothing
+// is played, about half as many are enough on a phone, which keeps it cool.
+let tick = 0, least = 0; const playing = () => run && !run.paused && !run.ended, gap = () => (PHONE && tick && !playing() ? 25 : Math.max(1, least));
 const at = { holes: PHONE ? 1 : 0, land: PHONE ? 1 : 0 }, price = { holes: 0, land: 0 }, known = { holes: false, land: false }, broken = { ...known }, kind = () => (settings.look === "hills" ? "land" : "holes"), fine = (k = kind()) => (k === "land" ? LAND : LEVELS)[at[k]];
 let laid = "", scene = null, space = null, dirty = true, pull = null, birth = null, before = 0, mean = 16, shown = 0, showAt = 0, clock = 12, clockAt = 0, spaceAt = 0, ease = 0, owed = 0, calmSince = 0, rest = 30000, tried = -1e9, sharp = 2;
+let song = null, tries = 0, tired = 0, soften = false, asking = 0, askedAt = 0, own = 0, doubt = 0, settling = 0, vain = false, waited = false, turns = 0;
 // The background moves unless the player switches that off or the device asks for less motion.
 const moving = () => settings.move && !reduceMotion;
 function begin() {
@@ -898,19 +899,48 @@ function settle(d) {
   while (at[k] < LAST - 1 && ms > most) { at[k]++; lay(d); ms = cost(120, most); }
   if (ms > 6 * most) { at[k] = LAST; lay(d); } price[k] = ms; showLook();
 }
-// Watches how evenly the pictures come while a song plays, ninety at a time. Screens change their own rhythm, phones often
-// do it to save power: when the pictures come evenly at another rhythm, that is the new measure. When too many are late the
-// background gives way, in steps that need no pause: it gets half of its time, a quarter, none at all. If that is not
-// enough, a screen of more than 100 pictures a second is served less often, and at the very end the picture gets a little
-// less sharp. After a calm time the background comes back a step; if that was too early, the next wait is longer.
+// Watches how evenly the pictures come while a song plays. Screens change their own rhythm, phones often do it to save
+// power; thirty pictures in a row at a new even rhythm make it the new measure. But a device that is too slow can also
+// settle at half the pictures, just as evenly. So three pictures are left out then, to see how soon the screen calls
+// without them (ask). Every ninety pictures the late ones are counted, and when the drawing is too slow it gives way:
+// the background gets half of its time, then a quarter; then a very fast screen is served less often; then a phone's
+// picture gets less sharp, at once if it is badly needed, otherwise at the next break, because everything is laid out anew
+// for it; at the very end the background stands still, and if that does not help either, it moves again. After a calm time
+// the background comes back a step; if that was too early, the next wait is longer.
+const look = (list) => { const s = [...list].sort((a, b) => a - b), mid = s[s.length >> 1], share = (f) => s.filter(f).length / s.length; return { mid, share, even: share((d) => Math.abs(d - mid) < 0.2 * mid) > 0.9 }; };
 function pace(now) {
-  const dt = now - before; before = now; if (!playing()) { gaps.length = 0; calmSince = now; return; }
-  if (dt <= 0 || dt > 250) return; mean += (dt - mean) * 0.04; gaps.push(dt); if (gaps.length < 90) return;
-  const list = gaps.splice(0).sort((a, b) => a - b), mid = list[45], share = (f) => list.filter(f).length / 90, late = share((d) => d > Math.max(9, 1.45 * tick)), even = share((d) => Math.abs(d - mid) < 0.2 * mid) > 0.9; if (!pen.fast || !tick) return;
-  if (mid < 0.75 * tick || (even && mid > 1.45 * tick && (mid < 17.5 || ease > 2))) { tick = Math.max(4, mid); calmSince = now; return; }
-  if (late > 0.04) { calmSince = now; if (now - tried < 12000) { rest = Math.min(240000, rest * 2); tried = -1e9; } if (ease < 2) ease++; else if (!least && tick < 9.5) least = 9.5; else if (ease < 3) ease++; else if (late > 0.2 && sharp > 1.5 && PHONE) { sharp = 1.5; resize(); } }
+  const dt = now - before; before = now; if (!playing()) { gaps.length = 0; calmSince = now; if (soften) softer(); return; }
+  if (run !== song) { song = run; settling = 30; vain = false; turns = 0; if (PHONE && tries < 3) least = 0; } // each song may try a fast screen's full rhythm again, in its count-in
+  if (dt <= 0 || dt > 250 || settling-- > 0) return; mean += (dt - mean) * 0.04; gaps.push(dt); if (gaps.length % 30 || !pen.fast || !tick) return;
+  const last = look(gaps.slice(-30));
+  if (last.even && last.mid > 1.45 * tick) {
+    gaps.length = 0; if (last.mid >= 17.5) { doubt = last.mid; own = 1e9; askedAt = now; asking = 3; return; }
+    if (PHONE && tick < 9.5 && ++turns > 1) { least = 9.5; tries = 3; } tick = last.mid; calmSince = now; return; // a phone that keeps changing gets an even 60
+  }
+  if (gaps.length < 90) return; const end = look(gaps.slice(-8)); waited = !waited && end.even && end.mid > 1.45 * tick; if (waited) { gaps.splice(0, 60); return; } // perhaps a new rhythm: wait and see, once
+  const early = gaps.filter((d, i) => d < 0.7 * tick && !(gaps[i - 1] > 1.2 * tick)).length, all = look(gaps.splice(0)); if (all.mid < 0.75 * tick) { tick = Math.max(4, all.mid); calmSince = now; return; }
+  if (PHONE && !least && tick < 17.5 && early > 3) { least = 9.5; tries++; calmSince = now; return; } // now 120, now 60 (an early one that only makes up for a late one does not count): better an even 60
+  judge(now, all.share((d) => d > Math.max(9, 1.45 * tick)));
+}
+// Leaves pictures out and notes how soon the screen called without them. Says whether this one is to be left out too.
+function ask(now) {
+  own = Math.min(own, now - askedAt); askedAt = now; if (--asking) return true; before = now;
+  // The screen itself is that slow, or nothing is left that could give way: then this is the rhythm.
+  if (own > 0.8 * doubt || (ease > 2 && !(PHONE && dpr > 1.21))) { tick = doubt; calmSince = now; } else judge(now, 1); return false;
+}
+// late: the share of late pictures. More than 4 of 100 at once, or 3 of 100 for several seconds, are too many.
+function judge(now, late) {
+  tired += 0.3 * (late - tired); if (late > 0.04 || tired > 0.025) { calmSince = now; tired = 0; if (now - tried < 12000) { rest = Math.min(240000, rest * 2); tried = -1e9; } giveWay(late); }
   else if (late > 0.02) calmSince = now; else if (ease > 0 && now - calmSince > rest) { ease--; calmSince = tried = now; }
 }
+function giveWay(late) {
+  if (ease < 2) { ease = late > 0.2 ? 2 : ease + 1; return; }
+  if (!least && tick < 9.5) { least = 9.5; tries++; if (PHONE) ease = 0; return; }
+  if (PHONE && late > 0.2 && softer()) return; if (PHONE && dpr > 1.51) soften = true;
+  if (ease < 3) { if (!vain || late > 0.2) ease = 3; } else if (late <= 0.2) { vain = true; ease = 2; }
+}
+// Fewer picture points on a phone: 2 each way for a CSS pixel, then 1.5, then 1.2. The background gets some time back.
+function softer() { soften = false; const next = dpr > 1.51 ? 1.5 : dpr > 1.21 ? 1.2 : 0; if (!next) return false; sharp = next; ease = Math.min(ease, 1); gaps.length = 0; settling = 10; resize(); return true; }
 // The white hole glows a little more on the beat that is heard, in slow songs on every beat, in others on every second or
 // fourth: softly, most on the beat itself, and nothing moves with it. Gives 0 to 1.
 let beatsOf = null, swells = [];
@@ -1147,12 +1177,40 @@ function drawHud(T, now) {
   const j = run.judge, age = j ? Math.max(0, (now - j.t0) / 1000) : 9;
   if (age < 0.7) { const y = geo.yB - geo.laneW * 1.15 - age * 18, a = 1 - age / 0.7; pen.text(j.text, W / 2, y, { ...INK.judge, a, colour: WORDS[j.text] || OTHER }); if (j.late) pen.text(j.late, W / 2, y + 17, { ...INK.late, a }); }
 }
+// How well does the game run on this device? With ?speed at the end of the address a few lines at the bottom say it, for the
+// last seconds and for the whole song. Nothing is sent anywhere.
+const told = new URLSearchParams(location.search).has("speed") ? (() => {
+  const box = document.body.appendChild(document.createElement("pre")), calls = [], list = [], none = { n: 0, late: 0, worst: 0, time: 0 }, whole = { ...none }, ua = navigator.userAgent || "", device = `${(ua.match(/iPhone|iPad|Android|Windows|Mac|Linux/) || [""])[0]} ${(ua.match(/Firefox\/\d+|Edg\/\d+|SamsungBrowser\/\d+|Chrome\/\d+|Version\/\d+/) || [""])[0]}`; let last = 0, beat = 0, at = 0, of = null, off = 0, jump = 0, song = "";
+  box.style.cssText = "position:fixed;bottom:6px;right:6px;margin:0;padding:3px 6px;font:10px/13px monospace;color:#dfe8ff;background:rgba(0,0,0,.65);pointer-events:none;z-index:9";
+  const sum = (w) => `${w.time ? Math.round((1000 * w.n) / w.time) : 0}/s, late ${w.late} of ${w.n}, worst ${Math.round(w.worst)} ms`;
+  return {
+    call(now) { if (beat) calls.push(now - beat); beat = now; if (calls.length > 240) calls.shift(); },
+    drew(now, T) {
+      const dt = now - last, o = T * 1000 - now; last = now; if (of !== run) { of = run; off = o; if (run) { Object.assign(whole, none); jump = 0; } }
+      if (playing() && T > 0 && dt > 0 && dt < 1000) { const late = dt > Math.max(9, 1.45 * tick); list.push([now, dt, late]); whole.n++; whole.time += dt; whole.late += late; whole.worst = Math.max(whole.worst, dt); jump = Math.max(jump, Math.abs(o - off)); } off = o;
+      if (now - at < 1000) return; at = now; while (list.length && now - list[0][0] > 5000) list.shift();
+      const own = [...calls].sort((a, b) => a - b)[calls.length >> 2] || 0, part = { n: list.length, late: list.filter((x) => x[2]).length, worst: Math.max(0, ...list.map((x) => x[1])), time: list.reduce((a, x) => a + x[1], 0) };
+      if (whole.n) song = `song ${sum(whole)}\n`;
+      box.textContent = `${playing() ? "now  " + sum(part) : "play a song, then read this"}\n${song}screen ${own ? Math.round(1000 / own) : "?"}/s, sound clock jumps ${jump.toFixed(1)} ms\nsharp ${dpr.toFixed(1)} of ${(window.devicePixelRatio || 1).toFixed(1)}, background ${space && !broken[kind()] ? ["full", "half", "quarter", "still"][ease] : "none"}${least ? ", capped" : ""}\n${W}x${H}, ${device}${pen.fast ? "" : ", no graphics card"}`;
+    },
+  };
+})() : null;
+// The song's time comes from the sound clock, and that one moves in small jumps: sound is handed on in portions, on phones
+// rather uneven ones. What is drawn follows a clock that runs with the screen and is led gently to the sound clock, so that
+// the notes glide. Hits are judged by the sound clock itself.
+let led = 0, ledAt = 0, ledFor = 0, ledRun = null, drawnT = 0;
+function glide(T, now) {
+  const off = T * 1000 - now, dt = now - ledAt; ledAt = now;
+  if (ledRun !== run || !playing() || !(dt > 0 && dt < 250) || Math.abs(off - led) > 80) { ledRun = run; led = off; ledFor = 0; return T; }
+  ledFor += dt; led += (off - led) * Math.min(1, dt / Math.min(800, ledFor)); return (now + led) / 1000;
+}
 function frame(now) {
-  requestAnimationFrame(frame); if (now >= before && now - before < gap()) return; pace(now);
-  const T = run ? songTime(now) : 0; if (run && !run.paused && !run.ended) { const dt = lastT === null ? 0 : Math.max(0, Math.min(0.1, T - lastT)); lastT = T; update(T, dt); }
+  requestAnimationFrame(frame); if (told) told.call(now); let out = false;
+  if (asking) out = ask(now); else { if (now >= before && now - before < gap()) return; pace(now); out = asking > 0; }
+  const T = run ? songTime(now) : 0; if (run && !run.paused && !run.ended) { const dt = lastT === null ? 0 : Math.max(0, Math.min(0.1, T - lastT)); lastT = T; update(T, dt); } if (out) return;
   drawSpace(now);
-  if (run) { drawField(T, songTime(now, false), now); drawFx(now, true); drawTargets(now); drawNotes(T); drawFx(now, false); drawHud(T, now); }
-  pen.end();
+  if (run) { const D = drawnT = glide(T, now); drawField(D, D + (run.audioOffset ?? settings.offset) / 1000, now); drawFx(now, true); drawTargets(now); drawNotes(D); drawFx(now, false); drawHud(D, now); }
+  pen.end(); if (told) told.drew(now, T);
 }
 /* ---------- calibration and beat guide ---------- */
 
@@ -1346,7 +1404,7 @@ $("#tracksBtn").addEventListener("click", toMenu);
 
 addEventListener("resize", resize);
 resize(); renderMenu(); requestAnimationFrame(frame);
-if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: settings.look, mean, state: space && space.state, frame: space && space.frame, work: space && space.work, beat: onBeat(performance.now()), fast: pen.fast, price: price[kind()], tick, ease, least, sharp, dpr, shown, sheet: pen.sheet, count: space && space.state && space.state.count, packed: Object.keys(PACKED).length, unpacked: Object.keys(TRACKS).length }), setLook, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
+if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: settings.look, mean, state: space && space.state, frame: space && space.frame, work: space && space.work, beat: onBeat(performance.now()), fast: pen.fast, price: price[kind()], tick, ease, least, sharp, dpr, shown, drawn: drawnT, rest, tries, soften, softer, sheet: pen.sheet, count: space && space.state && space.state.count, packed: Object.keys(PACKED).length, unpacked: Object.keys(TRACKS).length }), setLook, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
 })();
 </script>
 </body>
