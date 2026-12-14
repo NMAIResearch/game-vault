@@ -120,7 +120,9 @@
 
     function card(g) {
         const id = encodeURIComponent(g.id);
-        const play = "games/" + id + "/";
+        // A game too big for the site links out (external_url) instead of playing here.
+        const external = isWebLink(g.external_url);
+        const play = external ? g.external_url : "games/" + id + "/";
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
         article.append(make("p", { className: "vibe-line", text: g.vibe || "" }));
@@ -132,11 +134,14 @@
         const r = ratings[g.id];
         if (r && (r.up + r.heart + r.eyes + r.comments) > 0) details.push(ratingNode(r));
         if (g.full_version_url) details.push(make("span", { className: "paid", text: "demo, full version available" }));
+        if (external && g.external_note) details.push(make("span", { className: "external-note", text: g.external_note }));
         const meta = make("p", { className: "meta" });
         details.forEach((item, i) => { if (i) meta.append(" · "); meta.append(item); });
         article.append(meta);
         const actions = make("div", { className: "actions" });
-        actions.append(make("a", { className: "btn btn-primary", href: play }, [glyph("▶"), "Play", spoken(" " + g.title)]));
+        actions.append(external
+            ? make("a", { className: "btn btn-primary", href: play }, [g.external_label || "Play", glyph("↗"), spoken(" " + g.title)])
+            : make("a", { className: "btn btn-primary", href: play }, [glyph("▶"), "Play", spoken(" " + g.title)]));
         if (isWebLink(g.full_version_url)) {
             actions.append(make("a", { className: "btn btn-quiet", href: g.full_version_url }, ["Full version", glyph("↗"), spoken(" of " + g.title)]));
         }

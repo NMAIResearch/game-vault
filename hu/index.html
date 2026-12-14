@@ -123,7 +123,9 @@
 
     function card(g) {
         const id = encodeURIComponent(g.id);
-        const play = "../games/" + id + "/";
+        // A game too big for the site links out (external_url) instead of playing here.
+        const external = isWebLink(g.external_url);
+        const play = external ? g.external_url : "../games/" + id + "/";
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
         article.append(make("p", { className: "vibe-line", text: g.vibe_hu || g.vibe || "" }));
@@ -135,11 +137,15 @@
         const r = ratings[g.id];
         if (r && (r.up + r.heart + r.eyes + r.comments) > 0) details.push(ratingNode(r));
         if (g.full_version_url) details.push(make("span", { className: "paid", text: "demó, teljes változat is elérhető" }));
+        const externalNote = g.external_note_hu || g.external_note;
+        if (external && externalNote) details.push(make("span", { className: "external-note", text: externalNote }));
         const meta = make("p", { className: "meta" });
         details.forEach((item, i) => { if (i) meta.append(" · "); meta.append(item); });
         article.append(meta);
         const actions = make("div", { className: "actions" });
-        actions.append(make("a", { className: "btn btn-primary", href: play }, [glyph("▶"), "Indítás", spoken(": " + g.title)]));
+        actions.append(external
+            ? make("a", { className: "btn btn-primary", href: play }, [g.external_label_hu || g.external_label || "Indítás", glyph("↗"), spoken(": " + g.title)])
+            : make("a", { className: "btn btn-primary", href: play }, [glyph("▶"), "Indítás", spoken(": " + g.title)]));
         if (isWebLink(g.full_version_url)) {
             actions.append(make("a", { className: "btn btn-quiet", href: g.full_version_url }, ["Teljes változat", glyph("↗"), spoken(": " + g.title)]));
         }
