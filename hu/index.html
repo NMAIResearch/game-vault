@@ -121,6 +121,8 @@
         return node;
     }
 
+    const PLATFORMS = { browser: "Böngészőben fut", linux: "Linuxos letöltés" };
+
     function card(g) {
         const id = encodeURIComponent(g.id);
         // A game too big for the site links out (external_url) instead of playing here.
@@ -129,14 +131,16 @@
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
         article.append(make("p", { className: "vibe-line", text: g.vibe_hu || g.vibe || "" }));
-        const credit = [g.made_by ? "Készítette: " + g.made_by : "", g.built_with ? "ezzel készült: " + g.built_with : ""].filter(Boolean).join(" · ");
+        // Where the game runs and what it was built with; the maker stands at the foot of the card.
+        const where = Object.prototype.hasOwnProperty.call(PLATFORMS, g.platform) ? PLATFORMS[g.platform] : (typeof g.platform === "string" ? g.platform : "");
+        const credit = [where, g.built_with ? "ezzel készült: " + g.built_with : ""].filter(Boolean).join(" · ");
         if (credit) article.append(make("p", { className: "credit-line", text: credit }));
         const tags = g.tags || [];
         if (tags.length) article.append(make("ul", { className: "tags", "aria-label": "Címkék" }, tags.map(t => make("li", { text: "#" + tagName(t) }))));
         const details = [];
         const r = ratings[g.id];
         if (r && (r.up + r.heart + r.eyes + r.comments) > 0) details.push(ratingNode(r));
-        if (g.full_version_url) details.push(make("span", { className: "paid", text: "demó, teljes változat is elérhető" }));
+        if (isWebLink(g.full_version_url)) details.push(make("span", { className: "paid", text: "demó, teljes változat is elérhető" }));
         const externalNote = g.external_note_hu || g.external_note;
         if (external && externalNote) details.push(make("span", { className: "external-note", text: externalNote }));
         const meta = make("p", { className: "meta" });
@@ -153,8 +157,10 @@
             actions.append(make("a", { className: "btn btn-quiet", href: "rate.html?id=" + id }, [glyph("💬"), "Értékelés", spoken(": " + g.title)]));
         }
         article.append(actions);
-        article.append(make("p", { className: "feedback-line" }, [make("a", { href: FEEDBACK + "?game=" + encodeURIComponent(g.title) },
-            ["Visszajelzés küldése", spoken(": " + g.title)])]));
+        const foot = make("p", { className: "feedback-line" }, [make("a", { href: FEEDBACK + "?game=" + encodeURIComponent(g.title) },
+            ["Visszajelzés küldése", spoken(": " + g.title)])]);
+        if (g.made_by) foot.append(" ", make("span", { className: "maker", text: "Készítette: " + g.made_by }));
+        article.append(foot);
         return article;
     }
 
