@@ -428,7 +428,7 @@ void main() {
       gl.bindTexture(gl.TEXTURE_2D, x.t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
       gl.deleteFramebuffer(x.f); return x.t;
     })());
-    const tables = new Map(), made = new Map(); let S = null, land = null;
+    const tables = new Map(), made = new Map(); let S = null, land = null, job = null;
     const frameOf = (tilt, roll = 0) => { const e = (tilt * Math.PI) / 180, r = (roll * Math.PI) / 180, X = [1, 0, 0], Y = [0, Math.cos(e), -Math.sin(e)], m = (x, y) => X.map((v, i) => v * x + Y[i] * y); return { uC: [0, Math.sin(e), Math.cos(e)], uR: m(Math.cos(r), Math.sin(r)), uUp: m(-Math.sin(r), Math.cos(r)) }; };
 
     // The points of a look are made once, as many as the quality asks for; this can be done ahead of time.
@@ -439,10 +439,10 @@ void main() {
     }
     // Everything that depends on the design and the size of the picture. d is in CSS pixels, k device pixels per CSS pixel.
     function setup(d, W, H, k, detail = {}) {
-      if (S) { [S.hdr, ...S.steps].forEach(drop); if (S.sky) drop(S.sky); gl.deleteTexture(S.black); }
-      const w = Math.max(16, Math.round(W * k)), h = Math.max(16, Math.round(H * k)); canvas.width = w; canvas.height = h;
+      if (S) { [S.hdr, ...S.steps, ...S.pics].forEach(drop); if (S.sky) drop(S.sky); gl.deleteTexture(S.black); }
+      const w = Math.max(16, Math.round(W * k)), h = Math.max(16, Math.round(H * k)); if (!detail.keep) { canvas.width = w; canvas.height = h; } job = null;
       const steps = []; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); steps.push(target(a, b)); }
-      S = { d, w, h, k, hdr: target(w, h), sky: d.land ? null : target(w, h), steps, samples: detail.samples || 2, black: texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4), gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE), head: d.head ? [h - d.head[0] * k, h - d.head[1] * k, d.head[2]] : [0, 1, 1] };
+      S = { d, w, h, k, hdr: target(w, h), sky: d.land ? null : target(w, h), steps, pics: detail.keep ? [0, 1].map(() => target(w, h, gl.RGBA8, gl.UNSIGNED_BYTE)) : [], at: 0, count: 0, mix: 1, samples: detail.samples || 2, black: texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4), gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE), head: d.head ? [h - d.head[0] * k, h - d.head[1] * k, d.head[2]] : [0, 1, 1] };
       if (d.land) layHills(d, detail); else layHoles(d, detail);
     }
     function layHoles(d, detail) {
@@ -481,50 +481,71 @@ void main() {
       if (!S || !S.d.land || land.n >= land.want) return false;
       into(land); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(P.land.p); set(P.land, { ...S.view, tRange: bind(0, land.range.t), uSpan: land.span, uMoonR: S.moon, uJit: [((0.5 + land.n * 0.754877666) % 1) - 0.5, ((0.5 + land.n * 0.569840291) % 1) - 0.5] }); full(); land.n++; return true;
     }
-    function hills(time, pulse) {
-      const own = { ...S.view, tLand: bind(0, land.t), tRay: bind(4, painted[2]), uShare: 1 / land.n, uTime: time, uPulse: pulse, uPx: S.d.grain * S.k };
-      gl.disable(gl.BLEND); gl.useProgram(P.air.p); set(P.air, own); full(); gl.enable(gl.BLEND);
-      for (const [pr, c] of [[P.spark, land.stars], [P.fly, land.flies]]) { gl.useProgram(pr.p); set(pr, own); gl.bindVertexArray(c.vao); gl.drawArrays(gl.POINTS, 0, c.n); }
-    }
-    const JIT = [[-0.125, -0.375], [0.375, -0.125], [0.125, 0.375], [-0.375, 0.125]];
-    // One picture. time in seconds; pulse 0 to 1 (the white hole glows a little more).
-    function frame(time, pulse = 0, samples = S.samples) {
-      into(S.hdr); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-      if (S.d.land) hills(time, pulse); else holes(time, pulse, samples);
+    const JIT = [[-0.125, -0.375], [0.375, -0.125], [0.125, 0.375], [-0.375, 0.125]], add = () => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); };
+    // One picture as a list of steps, to be taken in this order. A quick device takes all of them at once, a slow one spreads
+    // them over several screen pictures, so that none of these has to wait. parts: into how many the heavy steps are cut.
+    function steps(time, pulse, samples, out, parts) {
+      const { w, h, d } = S, list = [() => { into(S.hdr); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }];
+      // Draws only one of several strips of the picture.
+      const strip = (i, n, draw) => () => { into(S.hdr); if (n > 1) { const a = Math.floor((h * i) / n); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, a, w, Math.floor((h * (i + 1)) / n) - a); } draw(); gl.disable(gl.SCISSOR_TEST); };
+      if (d.land) hills(list, strip, time, pulse, parts); else holes(list, strip, time, pulse, samples, parts);
+      const chain = [S.hdr, ...S.steps];
       // Glow: shrink step by step, then add the steps back from the widest to the finest.
-      const chain = [S.hdr, ...S.steps]; gl.disable(gl.BLEND); gl.useProgram(P.down.p);
-      for (let i = 1; i < chain.length; i++) { const s = chain[i - 1]; into(chain[i]); set(P.down, { t: bind(0, s.t), px: [1 / s.w, 1 / s.h], cut: i === 1 ? 0.5 : 0 }); full(); }
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(P.up.p);
-      for (let i = chain.length - 1; i > 1; i--) { const s = chain[i]; into(chain[i - 1]); set(P.up, { t: bind(0, s.t), px: [1 / s.w, 1 / s.h], w: 0.9 }); full(); }
-      gl.disable(gl.BLEND); into(null); gl.useProgram(P.show.p); set(P.show, { t: bind(0, S.hdr.t), b: bind(1, chain[1].t), uBloom: 0.085, uRes: [S.w, S.h], uDark: S.dark, uHead: S.head }); full();
+      list.push(() => { gl.disable(gl.BLEND); gl.useProgram(P.down.p); for (let i = 1; i < chain.length; i++) { const s = chain[i - 1]; into(chain[i]); set(P.down, { t: bind(0, s.t), px: [1 / s.w, 1 / s.h], cut: i === 1 ? 0.5 : 0 }); full(); } });
+      list.push(() => {
+        add(); gl.useProgram(P.up.p); for (let i = chain.length - 1; i > 1; i--) { const s = chain[i]; into(chain[i - 1]); set(P.up, { t: bind(0, s.t), px: [1 / s.w, 1 / s.h], w: 0.9 }); full(); }
+      });
+      list.push(() => {
+        gl.disable(gl.BLEND); into(out); gl.useProgram(P.show.p); set(P.show, { t: bind(0, S.hdr.t), b: bind(1, chain[1].t), uBloom: 0.085, uRes: [w, h], uDark: S.dark, uHead: S.head }); full();
+      });
+      return list;
     }
-    function holes(time, pulse, samples) {
+    function hills(list, strip, time, pulse, parts) {
+      const own = () => ({ ...S.view, tLand: bind(0, land.t), tRay: bind(4, painted[2]), uShare: 1 / land.n, uTime: time, uPulse: pulse, uPx: S.d.grain * S.k });
+      for (let i = 0; i < parts; i++) list.push(strip(i, parts, () => { gl.disable(gl.BLEND); gl.useProgram(P.air.p); set(P.air, own()); full(); }));
+      list.push(strip(0, 1, () => { add(); for (const [pr, c] of [[P.spark, land.stars], [P.fly, land.flies]]) { gl.useProgram(pr.p); set(pr, own()); gl.bindVertexArray(c.vao); gl.drawArrays(gl.POINTS, 0, c.n); } }));
+    }
+    function holes(list, strip, time, pulse, samples, parts) {
       const d = S.d, res = [S.w, S.h], jit = (i) => (samples === 1 ? [0, 0] : samples <= 4 ? JIT[samples === 2 ? i * 2 : i] : [((i * 0.754877666) % 1) - 0.5, ((i * 0.569840291) % 1) - 0.5]);
-      gl.useProgram(P.hole.p); const pics = { tU: bind(0, S.t.U), tGas: bind(1, painted[0]), tRay: bind(4, painted[2]) }; bind(3, painted[1]);
-      set(P.hole, { ...S.view, ...S.disc, ...pics, tSky: bind(2, S.sky.t), uRes: res, uGain: 1 / samples, uTime: time });
-      for (let i = 0; i < samples; i++) { set(P.hole, { uJit: jit(i) }); full(); }
+      const pics = () => { bind(3, painted[1]); return { tU: bind(0, S.t.U), tGas: bind(1, painted[0]), tRay: bind(4, painted[2]) }; };
+      for (let i = 0; i < parts; i++) list.push(strip(i, parts, () => { add(); gl.useProgram(P.hole.p); set(P.hole, { ...S.view, ...S.disc, ...pics(), tSky: bind(2, S.sky.t), uRes: res, uGain: 1 / samples, uTime: time }); for (let j = 0; j < samples; j++) { set(P.hole, { uJit: jit(j) }); full(); } }));
       // What lies behind the black hole's gas is dimmed by it: the picture's alpha holds how much light gets through.
-      gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE, gl.ZERO, gl.ONE);
-      gl.useProgram(P.stream.p); set(P.stream, { ...S.lines, tThread: 3, tRay: 4, uFlow: time * THREADS, uPulse: pulse, uGlow: d.flow.glow, uHeart: d.flow.heart }); full();
-      if (S.reach) {
-        gl.useProgram(P.hole.p); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, Math.floor(S.from[0] - S.reach.x)), Math.max(0, Math.floor(S.from[1] - S.reach.y)), Math.ceil(2 * S.reach.x), Math.ceil(2 * S.reach.y));
-        set(P.hole, { ...S.white, tSky: bind(2, S.black), uCore: [...S.white.uCore.slice(0, 3), S.white.uCore[3] * (1 + 0.1 * pulse)] });
+      const behind = () => { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_ALPHA, gl.ONE, gl.ZERO, gl.ONE); };
+      for (let i = 0, n = Math.ceil(parts / 2); i < n; i++) list.push(strip(i, n, () => { behind(); pics(); gl.useProgram(P.stream.p); set(P.stream, { ...S.lines, tThread: 3, tRay: 4, uFlow: time * THREADS, uPulse: pulse, uGlow: d.flow.glow, uHeart: d.flow.heart }); full(); }));
+      if (S.reach) list.push(strip(0, 1, () => {
+        behind(); gl.useProgram(P.hole.p); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.max(0, Math.floor(S.from[0] - S.reach.x)), Math.max(0, Math.floor(S.from[1] - S.reach.y)), Math.ceil(2 * S.reach.x), Math.ceil(2 * S.reach.y));
+        set(P.hole, { ...S.white, ...pics(), tSky: bind(2, S.black), uRes: res, uTime: time, uGain: 1 / samples, uCore: [...S.white.uCore.slice(0, 3), S.white.uCore[3] * (1 + 0.1 * pulse)] });
         for (let i = 0; i < samples; i++) { set(P.hole, { uJit: jit(i) }); full(); }
-        gl.disable(gl.SCISSOR_TEST);
-      }
-      for (const c of S.clouds) { gl.useProgram(c.pr.p); set(c.pr, { ...S.lines, uFlow: time * DUST_SPEED, uRes: res, uPx: d.grain * S.k, uBright: c.bright, uSpan: d.dust.span, uStart: d.flow.start, uClear: S.clear }); gl.bindVertexArray(c.vao); if (c.pr === P.trail) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * TRAIL + 2, c.n); else gl.drawArrays(gl.POINTS, 0, c.n); }
+      }));
+      const [grains, lights] = S.clouds, own = (c) => { behind(); gl.useProgram(c.pr.p); set(c.pr, { ...S.lines, uFlow: time * DUST_SPEED, uRes: res, uPx: d.grain * S.k, uBright: c.bright, uSpan: d.dust.span, uStart: d.flow.start, uClear: S.clear }); gl.bindVertexArray(c.vao); };
+      for (let i = 0; i < parts; i++) list.push(strip(0, 1, () => { const a = Math.floor((grains.n * i) / parts); own(grains); gl.drawArrays(gl.POINTS, a, Math.floor((grains.n * (i + 1)) / parts) - a); }));
+      list.push(strip(0, 1, () => { own(lights); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * TRAIL + 2, lights.n); }));
     }
-    return { able, setup, frame, refine, ready, gl, soft, get state() { return S; }, get samples() { return land ? land.n : 0; } };
+    // One whole picture on the canvas itself. time in seconds; pulse 0 to 1 (the white hole glows a little more).
+    function frame(time, pulse = 0, samples = S.samples) { for (const step of steps(time, pulse, samples, S.pics[S.at] || null, 1)) step(); }
+    // Goes on with the next picture by some steps and says yes when it is finished. Two pictures are kept: the one before and
+    // the newest. mix tells how far the one has melted into the other, which hides that new ones come only now and then.
+    function work(time, most, parts) {
+      if (!job) { const to = S.count ? 1 - S.at : S.at; job = { to, list: steps(time, 0, S.samples, S.pics[to], parts), i: 0 }; }
+      for (let k = 0; k < most && job.i < job.list.length; k++) job.list[job.i++]();
+      if (job.i < job.list.length) { S.mix = job.i / (job.list.length - 1); return false; }
+      S.at = job.to; S.count++; S.mix = most >= job.list.length ? 1 : 0; job = null; return true;
+    }
+    const melt = (mix) => { if (!job) S.mix = Math.min(1, mix); };
+    const pictures = () => ({ a: S.pics[S.count > 1 ? 1 - S.at : S.at].t, b: S.pics[S.at].t, mix: S.count > 1 ? S.mix : 1 });
+    return { able, setup, frame, work, melt, pictures, refine, ready, gl, soft, get state() { return S; }, get samples() { return land ? land.n : 0; } };
   }
 
   /* ---------- the looks ---------- */
   // Where the two holes sit, in CSS pixels; both grow with the screen. F: the playing field's far and near end, from the
-  // game's own geometry. The black hole is wider than the field's near end, so that the whole field runs into it, unless the field is so wide
-  // (Six Strings) that its glow would reach the white hole; its gas crosses the picture just below the keys. The white
-  // hole is as wide as the field's far end, within limits.
+  // game's own geometry. On wide screens the black hole is wider than the field's near end, so that the rings lie inside its
+  // dark disc and everything played falls into it; only when the field is so wide (Six Strings) that the glow would reach
+  // the white hole it stays smaller. On an upright phone there is no room for that: there the whole hole stands below the
+  // rings. The white hole stands behind the field's far end and above it, so that new notes are seen against the dark field.
   function places(W, H, F) {
-    const wide = W > H, low = wide && H > 560 ? H * 0.922 : F.nearY + 68, size = Math.min(Math.max(F.farHalf * 0.98, H * 0.083), H * 0.115), top = F.farY - size * 0.1;
-    return { wide, hole: { at: [W / 2, low], size: Math.min(Math.max(F.nearHalf * 1.2, H * 0.245), (low - top) * 0.44) }, mouth: { at: [W / 2, top], size } };
+    const wide = W > H, size = Math.min(Math.max(F.farHalf * 0.98, H * 0.083), H * 0.115), top = F.farY - size * (wide ? 0.62 : 0.5), room = H - F.nearY;
+    const hole = wide ? { at: [W / 2, H > 560 ? H * 0.922 : F.nearY + 68] } : { at: [W / 2, F.nearY + room * 0.56], size: Math.min(room * 0.31, W * 0.19) }; if (wide) hole.size = Math.min(Math.max(F.nearHalf * 1.2, H * 0.245), (hole.at[1] - top) * 0.44);
+    return { wide, hole, mouth: { at: [W / 2, top], size } };
   }
   // The hills: the moon stands where it always stood in this game, on small screens just below the score.
   function hillsScene(W, H) {
@@ -536,7 +557,7 @@ void main() {
   function scene(id, W, H, F) {
     if (id === "hills") return hillsScene(W, H);
     const { wide, hole, mouth } = places(W, H, F), look = LOOKS[id], all = { id, at: hole.at, size: hole.size, distance: 45, tilt: 5.5, spin: -1, thick: 0.95, beam: 0.4, grain: 0.8, disc: [2.6, 10.5, 0.42, 0.95], contrast: 0.9, pitch: 0.17, ...GOLD,
-      skyA: [0.004, 0.005, 0.011], skyB: [0.05, 0.042, 0.038], skyN: [0.42, -0.9, 0.09], skyGain: 0.35, stars: [5, 26000, 0.66], clear: [W / 2, H * 0.6, W * 0.2, H * 0.5], head: wide ? null : [F.farY - 20, F.farY - 105, 0.34] };
+      skyA: [0.004, 0.005, 0.011], skyB: [0.05, 0.042, 0.038], skyN: [0.42, -0.9, 0.09], skyGain: 0.35, stars: [5, 26000, 0.66], clear: [W / 2, H * 0.6, W * 0.2, H * 0.5], head: wide ? null : [F.farY - 62, F.farY - 128, 0.30] };
     const d = look.make(wide, all); return { ...all, ...d, white: { ...plain, ...mouth, ...(d.white || {}) } };
   }
   const LOOKS = {
@@ -546,10 +567,11 @@ void main() {
     bigbang: { name: "Big bang", make: (wide) => ({
       flow: { start: 0.35, heart: wide ? [2.6, 0.62, 0.5, 1.25] : [2.4, 0.6, 0.4, 0.95], glow: [wide ? 1.1 : 0.8, 1.7, 0.006], birth: [0.5, 0.7, 1.0], way: [0.66, 0.62, 0.9], fall: [1.0, 0.66, 0.36] },
       dust: { seed: 31, count: 380000, span: 4.6, fingers: 520, share: 0.75, bright: wide ? 0.88 : 0.47 }, trails: { seed: 51, count: 420, wide: 1.7, bright: wide ? 0.8 : 0.45 } }) },
-    // The white hole has the same shape as the black one, in white and blue.
+    // Two of a kind: the white hole has the shape of the black one, and both glow in the same cold blue and violet.
     twin: { name: "Twin holes", make: (wide) => ({
+      hot: [0.84, 0.92, 1.0], mid: [0.36, 0.46, 1.0], cool: [0.20, 0.09, 0.58], disc: [2.6, 10.5, 0.50, 0.95], skyB: [0.030, 0.034, 0.066],
       white: { tilt: 5.5, disc: [2.6, 12.5, 0.8, 0.95], contrast: 0.9, pitch: 0.2, thick: 0.6, hot: [0.86, 0.94, 1.0], mid: [0.42, 0.64, 1.0], cool: [0.12, 0.2, 0.62], beam: 0.3, core: [1.0, 0.98, 0.95, 1.5] },
-      flow: { start: 0.9, heart: [0, 1, 0, 1], glow: [0.5, 1.2, 0.004], birth: [0.5, 0.7, 1.0], way: [0.66, 0.62, 0.9], fall: [1.0, 0.66, 0.36] },
+      flow: { start: 0.9, heart: [0, 1, 0, 1], glow: [0.5, 1.2, 0.004], birth: [0.5, 0.7, 1.0], way: [0.56, 0.54, 1.0], fall: [0.60, 0.44, 1.0] },
       dust: { seed: 37, count: 320000, span: 4.6, fingers: 420, share: 0.7, bright: wide ? 0.57 : 0.3 }, trails: { seed: 53, count: 260, wide: 1.6, bright: wide ? 0.7 : 0.35 } }) },
   };
   return { create, paths, scene, LOOKS, NS, NP, NU, PMAX, UMAX };
