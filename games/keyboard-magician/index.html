@@ -8,8 +8,9 @@
 <style>
   :root { color-scheme: dark; --ink: #e9edfb; --muted: #a9b3d6; --glass: rgba(12, 18, 42, 0.8); --line: rgba(170, 195, 255, 0.18); --accent: #9fd8ff; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #060a18; color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #space { opacity: 0; transition: opacity 0.6s; }
   #stage { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   button { touch-action: manipulation; }
   .hud-pause { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); min-width: 48px; min-height: 48px; width: 48px; height: 48px; border-radius: 999px; border: 1px solid var(--line); background: rgba(12, 18, 42, 0.62); color: var(--ink); font: 700 15px/1 system-ui, sans-serif; letter-spacing: 1px; cursor: pointer; z-index: 3; }
@@ -23,8 +24,8 @@
     #pause.overlay { align-items: flex-end; padding-bottom: max(18px, env(safe-area-inset-bottom, 0px)); }
   }
   .beat-pad { position: absolute; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; border-radius: 16px; border: 2px solid rgba(225, 232, 255, 0.45); background: rgba(12, 18, 42, 0.58); color: var(--ink); font: 700 14px/1 system-ui, sans-serif; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
-  .beat-pad { min-width: 48px; min-height: 48px; align-items: flex-end; padding-bottom: 6px; background: rgba(12, 18, 42, 0.3); }
-  .beat-pad[data-held="true"] { background: rgba(159, 216, 255, 0.28); border-color: #ffffff; }
+  .beat-pad { min-width: 48px; min-height: 48px; align-items: flex-end; padding-bottom: 6px; background: rgba(0, 1, 8, 0.12); color: #fff; }
+  .beat-pad[data-held="true"] { background: rgba(255, 255, 255, 0.16); border-color: #ffffff; }
   .touch-only { display: none; }
   body.touch .touch-only { display: inline; }
   body.touch .keys-only { display: none; }
@@ -73,7 +74,7 @@
     .hud-pause { top: auto; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: calc(14px + env(safe-area-inset-left, 0px)); transform: none; }
   }
   @media (max-width: 620px) {
-    .hud-pause { top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); }
+    .hud-pause { top: auto; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: calc(14px + env(safe-area-inset-left, 0px)); transform: none; }
     .opt { max-width: 100%; flex-wrap: wrap; }
     .panel { padding: 18px 16px 14px; }
     .tracks { gap: 12px; }
@@ -86,6 +87,7 @@
 </style>
 </head>
 <body>
+<canvas id="space" aria-hidden="true"></canvas>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="beatTriggers" class="beat-triggers" role="group" aria-label="Beat triggers" hidden></div>
 <button type="button" id="hudPause" class="hud-pause" aria-label="Pause" hidden>II</button>
@@ -94,6 +96,14 @@
   <div class="panel" role="dialog" aria-labelledby="title">
     <h1 id="title">Keyboard Magician</h1>
     <p class="tag">Play recorded songs with keys or taps. Choose four-lane Jam or Six Strings.</p>
+    <div class="label" id="lookLabel">Background<span class="keys-only"> (V changes it while you play)</span></div>
+    <div class="seg looks" role="group" aria-labelledby="lookLabel">
+      <button type="button" data-look="hills">Moonlit hills</button>
+      <button type="button" data-look="bigbang">Big bang</button>
+      <button type="button" data-look="twin">Twin holes</button>
+      <label class="opt"><input type="checkbox" data-move> Movement</label>
+    </div>
+    <p class="note" id="lookNote" hidden></p>
     <div class="label" id="trackLabel">Track</div>
     <div class="tracks" id="tracks" role="group" aria-labelledby="trackLabel"></div>
     <div class="label" id="modeLabel">Controls</div>
@@ -153,6 +163,13 @@
       <button type="button" class="btn" id="restartBtn">Restart</button>
       <button type="button" class="btn" id="quitBtn">Tracks</button>
     </div>
+    <div class="label" id="pauseLook">Background<span class="keys-only"> (or press V while playing)</span></div>
+    <div class="seg looks" style="justify-content:center" role="group" aria-labelledby="pauseLook">
+      <button type="button" data-look="hills">Moonlit hills</button>
+      <button type="button" data-look="bigbang">Big bang</button>
+      <button type="button" data-look="twin">Twin holes</button>
+      <label class="opt"><input type="checkbox" data-move> Movement</label>
+    </div>
   </div>
 </div>
 
@@ -173,6 +190,7 @@
 
 <script src="timings.js"></script>
 <script src="core.js"></script>
+<script src="space.js?564af35e"></script>
 <script>
 (() => {
 "use strict";
@@ -363,9 +381,11 @@ function alignSkip(buf, ref) {
 /* ---------- settings and best scores ---------- */
 
 const STORE = "midnight-strings";
-const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, buzz: true, speed: 3, vol: 80, bass: 6, offset: 0 };
+const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, buzz: true, speed: 3, vol: 80, bass: 6, offset: 0, look: "hills", move: true };
 const settings = Object.assign({}, defaults, read(STORE + ":settings"));
 if (!SONGS.some(s => s.id === settings.song)) settings.song = defaults.song;
+const LOOKS = ["hills", "bigbang", "twin"];
+if (!LOOKS.includes(settings.look)) settings.look = defaults.look;
 settings.offset = Number.isFinite(settings.offset) ? Math.max(-300, Math.min(300, settings.offset)) : 0;
 function read(key) { try { return JSON.parse(localStorage.getItem(key) || "null") || {}; } catch (e) { return {}; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
@@ -404,7 +424,7 @@ const leadTime = () => LEADS[settings.speed - 1] || 1.8;
 const FRETS = ["Digit1", "Digit2", "Digit3", "Digit4"], STRUM = ["Backspace", "Enter", "NumpadEnter"], SIX = ["KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL"];
 const LABELS = { jam: ["1", "2", "3", "4"], six: ["S", "D", "F", "J", "K", "L"] };
 const GRACE = 0.08; // a fret may land this long after the strum and still count
-const COLS = ["#6ee7b7", "#f9a8d4", "#fcd34d", "#93c5fd", "#c4b5fd", "#5eead4"];
+const COLS = ["#1fff86", "#ff2d95", "#ffcf0f", "#1f9bff", "#a54dff", "#12f5e4"];
 const LEAD_IN = 2.2;
 let run = null, schedTimer = null, lastT = null, starting = false;
 
@@ -535,26 +555,37 @@ function feedbackBuzz() {
     // Vibration is optional feedback.
   }
 }
-// The note's frets must be down; holding other frets as well is fine.
-function fretsMatch(lanes) { return lanes.every((l) => run.held[l]); }
+// A strum counts when the note's frets are down and no others; holding everything down and strumming along hits nothing.
+// Honest playing leaves an extra fret down now and then, and that is forgiven: the fret of the note before, while the new
+// finger has only just come down; the fret of the note after, when its finger comes a moment early; and one lower fret
+// that stays down, as on a guitar.
+const OVERLAP = 0.1;
+function pressFret(l, T) { run.held[l] = true; (run.fretAt ||= [])[l] = T; }
+function fretsMatch(n, T) {
+  const held = run.held, lanes = n.lanes; if (!lanes.every((l) => held[l])) return false;
+  const extra = [0, 1, 2, 3].filter((l) => held[l] && !lanes.includes(l)); if (!extra.length) return true;
+  const at = (l) => run.fretAt?.[l] ?? -Infinity, i = run.chart.indexOf(n), before = run.chart[i - 1], after = run.chart[i + 1], newest = Math.max(...lanes.map(at));
+  const leaving = (l) => before?.lanes.includes(l) && at(l) < Math.min(newest, before.t + OVERLAP) && newest > before.t - OVERLAP, coming = (l) => after?.lanes.includes(l) && at(l) > Math.max(newest + 0.02, T - OVERLAP);
+  const odd = extra.filter((l) => !leaving(l) && !coming(l)); return !odd.length || (odd.length === 1 && odd[0] < Math.min(...lanes));
+}
 function strum(T) {
   run.strumFlash = 1;
   const n = pending(null, T);
   if (!n) return;
-  if (fretsMatch(n.lanes)) { run.grace = null; hit(n, T); return; }
-  run.grace = { n, T }; // the fret may still land within GRACE
+  if (fretsMatch(n, T)) { run.grace = null; hit(n, T); return; }
+  run.grace = { n, T, over: n.lanes.every((l) => run.held[l]) }; // a missing fret may still land within GRACE
 }
 // Settle a strum that came just before its fret: a hit if the fret arrives in time, otherwise a wrong fret.
 function graceCheck(now) {
   const g = run.grace;
   if (!g) return;
   if (g.n.state !== 0) { run.grace = null; return; }
-  if (now - g.T <= GRACE && fretsMatch(g.n.lanes)) { run.grace = null; hit(g.n, g.T); return; }
+  if (now - g.T <= GRACE && fretsMatch(g.n, g.T)) { run.grace = null; hit(g.n, g.T); return; }
   if (now - g.T > GRACE) {
     run.grace = null;
     if (run.streak) run.breaks++;
     run.streak = 0;
-    run.judge = { text: "Wrong fret", t0: performance.now(), late: "" };
+    run.judge = { text: g.over ? "Too many frets" : "Wrong fret", t0: performance.now(), late: g.over ? "Hold only the ones you need" : "" };
   }
 }
 function tap(lane, T) { const n = pending(lane, T); if (n) hit(n, T); }
@@ -660,7 +691,7 @@ addEventListener("keydown", (e) => {
   const T = songTime(e.timeStamp);
   if (run.mode === "jam") {
     const f = FRETS.indexOf(e.code);
-    if (f >= 0) { e.preventDefault(); if (!e.repeat) { keyboardHeld.add(f); run.held[f] = true; graceCheck(T); syncHeldPads(); } return; }
+    if (f >= 0) { e.preventDefault(); if (!e.repeat) { keyboardHeld.add(f); pressFret(f, T); graceCheck(T); syncHeldPads(); } return; }
     if (STRUM.includes(e.code)) { e.preventDefault(); if (!e.repeat) strum(T); }
   } else {
     const k = SIX.indexOf(e.code);
@@ -750,35 +781,69 @@ document.addEventListener("visibilitychange", () => {
 
 /* ---------- drawing ---------- */
 
-const cv = $("#stage"), g = cv.getContext("2d");
-let W = 0, H = 0, geo = null, sky = null, stars = [], hills = [], flies = [];
+// The background (WebGL2, space.js) lies behind; the field, the notes and the score are drawn on this canvas above it.
+const cv = $("#stage"), TAU = Math.PI * 2;
+let g = cv.getContext("2d"), W = 0, H = 0, dpr = 1, geo = null;
 const fx = [], sprites = new Map();
 function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
-function sprite(col) {
-  let c = sprites.get(col);
-  if (c) return c;
-  c = document.createElement("canvas"); c.width = c.height = 128;
-  const x = c.getContext("2d"), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.18, col); gr.addColorStop(0.45, rgba(col, 0.35)); gr.addColorStop(1, rgba(col, 0));
-  x.fillStyle = gr; x.fillRect(0, 0, 128, 128); sprites.set(col, c);
-  return c;
-}
+function blend(hex, to, t) { const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16), c = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, "0")}`; }
+function cached(key, paint, w = 256, h = w) { let c = sprites.get(key); if (!c) { c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d")); sprites.set(key, c); } return c; }
+function put(img, x, y, r) { g.drawImage(img, x - r, y - r, r * 2, r * 2); }
+const glow = (col) => cached("glow" + col, (x) => {
+  const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [t, a] of [[0, 0.95], [0.25, 0.5], [0.55, 0.14], [1, 0]]) gr.addColorStop(t, rgba(col, a));
+  x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+});
+// A note: a ball of saturated light with a bright heart and a crisp white rim, so it stands out from any background.
+const gem = (col) => cached("gem" + col, (x) => {
+  let gr = x.createRadialGradient(128, 128, 52, 128, 128, 128);
+  gr.addColorStop(0, rgba(col, 0.85)); gr.addColorStop(0.25, rgba(col, 0.34)); gr.addColorStop(1, rgba(col, 0)); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = "rgba(0,0,8,0.9)"; x.beginPath(); x.arc(128, 128, 64, 0, TAU); x.fill();
+  gr = x.createRadialGradient(128, 128, 2, 128, 128, 60);
+  for (const [t, c] of [[0, "#ffffff"], [0.16, blend(col, "#ffffff", 0.72)], [0.42, blend(col, "#ffffff", 0.1)], [0.66, col], [0.9, blend(col, "#00001c", 0.3)], [1, blend(col, "#00001c", 0.5)]]) gr.addColorStop(t, c);
+  x.fillStyle = gr; x.beginPath(); x.arc(128, 128, 60, 0, TAU); x.fill();
+  x.strokeStyle = rgba(blend(col, "#ffffff", 0.35), 0.9); x.lineWidth = 9; x.beginPath(); x.arc(128, 128, 56, 0, TAU); x.stroke();
+  x.strokeStyle = "#ffffff"; x.lineWidth = 4.5; x.beginPath(); x.arc(128, 128, 59, 0, TAU); x.stroke();
+  x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,0.85)"; x.lineWidth = 5; x.beginPath(); x.arc(128, 128, 43, Math.PI * 1.13, Math.PI * 1.47); x.stroke();
+});
+const flare = (col) => cached("flare" + col, (x) => {
+  x.globalCompositeOperation = "lighter";
+  for (const turn of [0, Math.PI / 2]) {
+    x.save(); x.translate(128, 128); x.rotate(turn); x.scale(1, 0.045);
+    const gr = x.createRadialGradient(0, 0, 0, 0, 0, 128); gr.addColorStop(0, "rgba(255,255,255,0.95)"); gr.addColorStop(0.3, rgba(col, 0.55)); gr.addColorStop(1, rgba(col, 0));
+    x.fillStyle = gr; x.beginPath(); x.arc(0, 0, 128, 0, TAU); x.fill(); x.restore();
+  }
+  const gr = x.createRadialGradient(128, 128, 0, 128, 128, 48); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.35, rgba(col, 0.6)); gr.addColorStop(1, rgba(col, 0)); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+});
+// A comet's tail: full width at the note (bottom row), drawn to a point at the top.
+const comet = (col) => cached("comet" + col, (x) => {
+  x.globalCompositeOperation = "lighter";
+  for (const [k, a, c] of [[1, 0.2, col], [0.62, 0.3, col], [0.3, 0.5, blend(col, "#ffffff", 0.45)]]) {
+    const gr = x.createLinearGradient(0, 256, 0, 0); for (let i = 0; i <= 12; i++) gr.addColorStop(i / 12, rgba(c, a * (1 - i / 12) ** 1.6));
+    x.fillStyle = gr; x.beginPath(); x.moveTo(32 - 30 * k, 256); x.quadraticCurveTo(32 - 13 * k, 128, 32, 0); x.quadraticCurveTo(32 + 13 * k, 128, 32 + 30 * k, 256); x.closePath(); x.fill();
+  }
+}, 64, 256);
+
+/* The background: which look, how fine, and when its parts must be laid out again. */
+const RAILS = { hills: ["#e9ecff", "#b9c6ff"], bigbang: ["#cfdcff", "#cfe0ff"], twin: ["#cfdcff", "#cfe0ff"] };
+// How fine the background is drawn: pixels for each CSS pixel, samples a pixel, share of the dust. On the last level it
+// stands still. The hills cost far less than the holes and have steps of their own; their landscape is painted only once,
+// with "paint" samples a pixel.
+const LAND = [{ k: 1.5, paint: 12 }, { k: 1, paint: 8 }, { k: 0.75, paint: 6 }, { k: 0.5, paint: 4 }, { k: 1, paint: 4, still: true }];
+const LEVELS = [{ k: 1.5, samples: 4, dust: 1 }, { k: 1, samples: 2, dust: 0.65 }, { k: 0.75, samples: 1, dust: 0.35 }, { k: 0.5, samples: 1, dust: 0.18 }, { k: 1, samples: 2, dust: 0.35, still: true }];
+const PHONE = matchMedia("(pointer: coarse)").matches, gaps = [], opening = [];
+const at = { holes: PHONE ? 2 : 0, land: 0 }, known = { holes: false, land: false }, sure = { ...known }, broken = { ...known }, LAST = LEVELS.length - 1, kind = () => (settings.look === "hills" ? "land" : "holes"), fine = (k = kind()) => (k === "land" ? LAND : LEVELS)[at[k]];
+let laid = "", scene = null, space = null, dirty = true, base = null, pull = null, birth = null, before = 0, mean = 16, tick = 0, trial = null, rest = 0, again = 120000, spaceAt = 0, shown = false, clock = 12;
+// The background moves unless the player switches that off or the device asks for less motion.
+const moving = () => settings.move && !reduceMotion;
+function begin() { broken.holes = broken.land = false; try { space = Space.create($("#space")); } catch (err) { space = null; if (TEST) console.error(String(err)); } if (space && space.soft) { at.holes = at.land = LAST; known.holes = known.land = sure.holes = sure.land = true; } dirty = true; }
+begin();
+if (TEST && new URLSearchParams(location.search).has("level")) { at.holes = at.land = Number(new URLSearchParams(location.search).get("level")); known.holes = known.land = sure.holes = sure.land = true; }
+$("#space").addEventListener("webglcontextlost", (e) => { e.preventDefault(); space = null; });
+$("#space").addEventListener("webglcontextrestored", begin);
 function resize() {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  W = innerWidth; H = innerHeight;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  sky = document.createElement("canvas"); sky.width = Math.max(1, Math.round(W)); sky.height = Math.max(1, Math.round(H));
-  const s = sky.getContext("2d"), gr = s.createLinearGradient(0, 0, 0, H);
-  gr.addColorStop(0, "#050816"); gr.addColorStop(0.55, "#0d1636"); gr.addColorStop(1, "#1b2048");
-  s.fillStyle = gr; s.fillRect(0, 0, W, H);
-  stars = Array.from({ length: Math.round((W * H) / 9000) }, () => ({ x: Math.random() * W, y: Math.random() * H * 0.62, r: Math.random() * 1.2 + 0.3, p: Math.random() * 6.28, s: 0.5 + Math.random() * 1.5 }));
-  hills = [0, 1, 2].map((i) => {
-    const pts = [], base = H * (0.6 + i * 0.09), amp = H * (0.07 - i * 0.015), ph = Math.random() * 10;
-    for (let x = -60; x <= W + 60; x += 16) pts.push([x, base - amp * (0.55 * Math.sin(x / (170 + i * 60) + ph) + 0.3 * Math.sin(x / (63 + i * 20) + ph * 2) + 0.15 * Math.sin(x / 31 + ph * 3))]);
-    return { pts, col: ["#121a40", "#0d1434", "#090e27"][i], drift: 6 + i * 8 };
-  });
-  flies = Array.from({ length: reduceMotion ? 8 : 26 }, () => ({ x: Math.random() * W, y: H * (0.35 + Math.random() * 0.6), p: Math.random() * 6.28, sp: 0.2 + Math.random() * 0.5 }));
+  dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   layout();
 }
 const GAP = 0.9; // lane widths of space between the two hands in Six Strings
@@ -796,159 +861,287 @@ function groups() { return geo.L === 6 ? [[0, 2], [3, 5]] : [[0, geo.L - 1]]; }
 // z is 0 at the rings and 1 at the far end. Notes travel at an even speed while the strings narrow into the distance.
 function P(lf, z) { const s = 1 - (1 - geo.far) * Math.min(1.05, Math.max(-0.25, z)); return [geo.cx + lf * geo.laneW * s, geo.yB - (geo.yB - geo.yT) * z, s]; }
 function seg(x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
-
-function drawBackdrop(now) {
-  g.drawImage(sky, 0, 0, W, H);
-  const mx = W * 0.8, my = H * 0.16;
-  g.globalAlpha = 0.85; g.drawImage(sprite("#f3eed6"), mx - 70, my - 70, 140, 140); g.globalAlpha = 1;
-  g.fillStyle = "#f8f4e3"; g.beginPath(); g.arc(mx, my, 15, 0, 6.283); g.fill();
-  g.fillStyle = "#dfe7ff";
-  for (const s of stars) { g.globalAlpha = 0.35 + 0.35 * Math.sin(now * 0.001 * s.s + s.p); g.fillRect(s.x, s.y, s.r, s.r); }
-  g.globalAlpha = 1;
-  hills.forEach((h, i) => {
-    const dx = reduceMotion ? 0 : Math.sin(now * 0.00004 * (i + 1)) * h.drift;
-    g.fillStyle = h.col; g.beginPath(); g.moveTo(-60, H);
-    for (const [x, y] of h.pts) g.lineTo(x + dx, y);
-    g.lineTo(W + 60, H); g.closePath(); g.fill();
-    const y = H * (0.6 + i * 0.09), fx0 = W / 2 + (reduceMotion ? 0 : Math.sin(now * 0.00007 + i * 2) * W * 0.15);
-    const gr = g.createRadialGradient(fx0, y, 0, fx0, y, W * 0.6);
-    gr.addColorStop(0, "rgba(140,160,230,0.07)"); gr.addColorStop(1, "rgba(140,160,230,0)");
-    g.fillStyle = gr; g.fillRect(0, y - H * 0.2, W, H * 0.4);
-  });
-  for (const f of flies) {
-    const t = now * 0.001 * f.sp + f.p;
-    const x = ((f.x + Math.sin(t) * 40 + now * 0.004 * f.sp) % (W + 40)) - 20, y = f.y + Math.cos(t * 1.3) * 22;
-    g.globalAlpha = 0.3 + 0.3 * Math.sin(t * 2.1); g.drawImage(sprite("#ffe6a3"), x - 8, y - 8, 16, 16);
-  }
-  g.globalAlpha = 1;
+function lay(d) { const q = fine(d.land ? "land" : "holes"); space.setup(d, W, H, Math.min(q.k, window.devicePixelRatio || 1, Math.sqrt(4.2e6 / (W * H))), q); }
+// What one picture of the space costs on this machine at the present level, in milliseconds: three are drawn and waited
+// for, again and again for at most "time" milliseconds while they seem too slow, because a graphics card that was idle
+// needs a moment to wake up. The best round counts.
+function cost(time) {
+  const gl = space.gl, px = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), end = performance.now() + time; let best = Infinity; space.frame(0); wait();
+  do { const t = performance.now(); for (let i = 1; i < 4; i++) space.frame(i / 60); wait(); best = Math.min(best, (performance.now() - t) / 3); } while (best > budget() && performance.now() < end);
+  spaceAt = 0; return best;
 }
-function drawHighway(T, heard = T) {
-  const L = geo.L, lead = leadTime();
+// Milliseconds a picture of the space may take, so that the game keeps the screen's own rhythm.
+const budget = () => Math.min(6, 0.6 * tick);
+// Once for each kind of background, the hills and the holes: the finest level that leaves the game enough time; the
+// coarsest moving level may take twice as long before the background is made to stand still. For the holes a phone starts in
+// the middle and may go up one level. The first measurement gets the most time, for the card to wake up; during a song
+// there is little time, so that one is made again in the menu.
+function settle(d) {
+  const k = d.land ? "land" : "holes", most = budget(); known[k] = true; sure[k] = !run; at[k] = PHONE && k === "holes" ? 2 : 0; lay(d); let ms = cost(run ? 200 : 700);
+  while (at[k] < LAST && ms > (at[k] === LAST - 1 ? 2 * most : most)) { at[k] = Math.min(at[k] + (ms > 8 * most ? 2 : 1), LAST); lay(d); if (at[k] < LAST) ms = cost(150); }
+  if (PHONE && k === "holes" && at.holes === 2 && ms < most / 2) { at.holes = 1; lay(d); if (cost(150) > most) { at.holes = 2; lay(d); } }
+  showLook();
+}
+// When most pictures of a while come late during a song, the next coarser level is tried, and kept only if the game really
+// gets quicker. If no moving level helps, the reason lies elsewhere, for example a phone that has begun to save power, and
+// the old level comes back. Above 83 pictures a second nothing is late, however fast the screen is. The middle one of 100
+// gaps counts, so single slow pictures, as when a song loads, do not.
+function pace(now) {
+  const dt = now - before; before = now; if (!run || run.paused || run.ended) { gaps.length = 0; return; }
+  if (dt <= 0 || dt > 250) return; mean += (dt - mean) * 0.04; gaps.push(dt); if (gaps.length < 100) return;
+  const middle = gaps.slice().sort((a, b) => a - b)[50], late = gaps.filter((d) => d > Math.max(12, 1.5 * (tick || 16.7))).length > 60; gaps.length = 0; if (!space || !moving()) return;
+  const k = kind(); if (trial && trial.k !== k) trial = null;
+  if (trial) {
+    if (middle < 0.88 * trial.was) { trial = null; showLook(); } else if (at[k] < LAST - 1) { at[k]++; dirty = true; return; } else { at[k] = trial.from; trial = null; dirty = true; rest = now + again; again *= 2; return; }
+  }
+  if (late && now > rest && at[k] < LAST) { trial = { k, from: at[k], was: middle }; at[k]++; dirty = true; }
+}
+// The white hole glows a little more on the beat that is heard, in slow songs on every beat, in others on every second or
+// fourth: softly, most on the beat itself, and nothing moves with it. Gives 0 to 1.
+let beatsOf = null, swells = [];
+function onBeat(now) {
+  if (!run || run.paused) return 0;
+  if (beatsOf !== run) { const b = run.beats || [], gap = b.length > 1 ? (b[b.length - 1] - b[0]) / (b.length - 1) : 1, n = gap > 0.65 ? 1 : gap > 0.325 ? 2 : 4; beatsOf = run; swells = b.filter((_, k) => k % n === 0); }
+  const t = songTime(now, false) + 0.12, i = KM_CORE.beatIndex(swells, t), age = i < 0 ? 9 : t - swells[i], x = age < 0.12 ? age / 0.12 : Math.max(0, 1 - (age - 0.12) / 0.5); return x * x * (3 - 2 * x);
+}
+const shape = (look, half) => Space.scene(look, W, H, { farY: geo.yT, farHalf: half * geo.far, nearY: geo.yB, nearHalf: half });
+function drawSpace(now) {
+  g.clearRect(0, 0, W, H); // The menu comes first, and the screen's own rhythm is taken from its first pictures; then the space fades in.
+  if (!tick) { if (opening.length < 17 && !run) { opening.push(now); return; } const d = opening.slice(1).map((x, i) => x - opening[i]).sort((a, b) => a - b); tick = Math.min(34, Math.max(4, d[Math.floor(d.length / 4)] || 16.7)); }
+  const key = [W, H, dpr, geo.L, geo.pads, geo.laneW, geo.yB, settings.look].join(), fresh = key !== laid; if (fresh) { laid = key; dirty = true; }
+  if (dirty) {
+    const half = P(laneF(geo.L - 1) + 0.5, 0)[0] - W / 2, d = scene = shape(settings.look, half);
+    if (!pull !== !!d.land) fx.length = 0; // what is still glowing belongs to the other kind of background
+    pull = d.land ? null : { x: d.at[0], y: d.at[1], r: d.size, slope: Math.sin((d.tilt * Math.PI) / 180) }; birth = d.land ? { x: W / 2, y: geo.yT, r: half * geo.far } : { x: d.white.at[0], y: d.white.at[1], r: d.white.size };
+  }
+  // Whatever goes wrong with a background, the game goes on without it.
+  let drawn = true; if (space && !broken[kind()]) try { drawn = backdrop(now); } catch (err) { fail(kind(), err); }
+  if (shown && (!space || broken[kind()])) show(false);
+  if (fresh || (dirty && drawn) || !base) paintField();
+  if (drawn) dirty = false;
+}
+// Draws the background if it is time for a new picture. Says no while its programs are still being built.
+function backdrop(now) {
+  if (dirty) { if (!space.able(scene)) return false; if (!known[kind()]) settle(scene); else lay(scene); }
+  // On fast screens the space is drawn every other time; the notes keep the screen's full rate.
+  const still = !moving() || fine().still, finer = !dirty && space.refine();
+  if (dirty || finer || (!still && now - spaceAt > 7.4)) { if (!still) clock += Math.min(0.05, (now - spaceAt) / 1000); spaceAt = now; space.frame(clock, still ? 0 : onBeat(now)); if (!shown) show(true); }
+  return true;
+}
+function show(on) { shown = on; $("#space").style.opacity = on ? "1" : "0"; }
+function fail(k, err) { broken[k] = true; showLook(); if (TEST) console.error(String(err)); }
+// The other backgrounds are made ready while the menu is open, so that a change does not halt the game. A kind that has not
+// been measured yet is measured then, unseen: what is on the screen is drawn again before the browser shows anything.
+function prepare() {
+  const rest = LOOKS.filter((l) => l !== settings.look), next = () => {
+    if (run || (space && !shown && !broken[kind()])) { setTimeout(next, run ? 3000 : 600); return; } if (!rest.length || !space) return; const d = shape(rest[0], 220), k = d.land ? "land" : "holes";
+    try { if (!broken[k]) { if (!space.able(d)) { setTimeout(next, 300); return; } if (!sure[k]) { settle(d); if (!broken[kind()]) { lay(scene); space.frame(clock); } } space.ready(d, fine("holes").dust); } } catch (err) { fail(k, err); dirty = true; }
+    rest.shift(); setTimeout(next, 600);
+  };
+  setTimeout(next, 900);
+}
+prepare();
+// The parts of the field that do not move, painted once for each size and look.
+function paintField() {
+  const keep = g; base = document.createElement("canvas"); base.width = cv.width; base.height = cv.height; g = base.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const NEAR = -0.12, [rail, sheen] = RAILS[settings.look], ya = P(0, NEAR)[1], yb = P(0, 1)[1];
+  const along = (stops) => { const gr = g.createLinearGradient(0, ya, 0, yb); for (const [t, c] of stops) gr.addColorStop(Math.min(1, Math.max(0, (t - NEAR) / (1 - NEAR))), c); return gr; };
   for (const [a, b] of groups()) {
-    const left = laneF(a) - 0.5, right = laneF(b) + 0.5;
-    const [x1, y1] = P(left, 1), [x2] = P(right, 1), [x3, y3] = P(right, -0.12), [x4] = P(left, -0.12);
-    const gr = g.createLinearGradient(0, y1, 0, y3);
-    gr.addColorStop(0, "rgba(10,16,40,0)"); gr.addColorStop(0.25, "rgba(10,16,40,0.45)"); gr.addColorStop(1, "rgba(14,22,52,0.8)");
-    g.fillStyle = gr; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y1); g.lineTo(x3, y3); g.lineTo(x4, y3); g.closePath(); g.fill();
-    g.lineWidth = 1;
-    const beats = run.beats.filter(t => t >= T && t < T + lead);
-    for (const bt of beats) {
-      const z = (bt - T) / lead, [lx, ly] = P(left, z), [rx] = P(right, z);
-      g.strokeStyle = "rgba(170,190,255,0.10)"; seg(lx, ly, rx, ly);
-    }
+    const left = laneF(a) - 0.5, right = laneF(b) + 0.5, [x1, y1] = P(left, 1), [x2] = P(right, 1), [x3, y3] = P(right, NEAR), [x4] = P(left, NEAR);
+    const trace = () => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y1); g.lineTo(x3, y3); g.lineTo(x4, y3); g.closePath(); };
+    // A soft shadow first, so the space round the field steps back; then the solid dark surface, coming out of the light.
+    g.save(); g.shadowColor = "rgba(0,0,6,0.95)"; g.shadowBlur = geo.laneW * 0.55 * dpr; g.fillStyle = along([[NEAR, 0.97], [0.66, 0.97], [0.72, 0.94], [0.78, 0.84], [0.83, 0.66], [0.88, 0.42], [0.92, 0.22], [0.96, 0.07], [0.985, 0.015], [1, 0]].map(([t, o]) => [t, `rgba(1,2,8,${o})`])); trace(); g.fill(); g.restore();
+    g.save(); trace(); g.clip();
+    g.fillStyle = along([[NEAR, "rgba(22,28,62,0.85)"], [0.25, "rgba(10,13,34,0.6)"], [0.7, "rgba(4,5,16,0.3)"], [0.9, "rgba(0,0,0,0)"]]); trace(); g.fill();
+    g.globalCompositeOperation = "lighter";
+    if (space) g.drawImage(mirror((y3 - y1) * 0.5), 0, birth.y, W, (y3 - y1) * 0.5);
+    g.fillStyle = along([[0.45, rgba(sheen, 0)], [0.8, rgba(sheen, 0.1)], [1, rgba(sheen, 0)]]); trace(); g.fill(); g.restore();
+    for (let l = a; l < b; l++) { const lf = laneF(l) + 0.5, [ax, ay] = P(lf, 0.96), [bx, by] = P(lf, NEAR); g.strokeStyle = along([[NEAR, "rgba(190,205,255,0.2)"], [0.9, "rgba(190,205,255,0.02)"]]); g.lineWidth = 1; seg(ax, ay, bx, by); }
+    g.globalCompositeOperation = "lighter";
+    for (const lf of [left, right]) { const [ax, ay] = P(lf, 1), [bx, by] = P(lf, NEAR); for (const [w, n, m] of [[11, 0.2, 0.1], [4, 0.5, 0.22], [1.7, 0.95, 0.7]]) { g.strokeStyle = along([[NEAR, rgba(w < 2 ? "#ffffff" : rail, n)], [0.78, rgba(rail, m)], [1, rgba(rail, 0)]]); g.lineWidth = w; seg(ax, ay, bx, by); } }
+    g.globalCompositeOperation = "source-over";
   }
-  const bi = KM_CORE.beatIndex(run.beats || [], heard);
-  const pulse = settings.beat && bi >= 0 ? Math.max(0, 1 - (heard - run.beats[bi]) / .16) : 0;
-  if (pulse > 0) {
-    const [left, y] = P(laneF(0) - .5, 0), [right] = P(laneF(L - 1) + .5, 0);
-    g.strokeStyle = `rgba(210,235,255,${pulse * .65})`; g.lineWidth = reduceMotion ? 2 : 2 + pulse * 3;
-    seg(left, y, right, y);
+  // The near end melts away, and the light of the white hole spills over the far end.
+  const y0 = P(0, -0.04)[1], gr = g.createLinearGradient(0, y0, 0, ya - 2); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "#000000"); g.globalCompositeOperation = "destination-out"; g.fillStyle = gr; g.fillRect(0, y0, W, H - y0);
+  g.globalCompositeOperation = "lighter"; g.globalAlpha = pull ? 0.4 : 0.16; put(glow("#dfe9ff"), birth.x, birth.y, birth.r * 1.9); g.globalAlpha = 1;
+  if (pull) {
+  // Deep in the black hole shines a small light: the white hole, seen through the wormhole. Faint rings lead down to it.
+  const r = pull.r; g.globalAlpha = 0.5; g.drawImage(glow("#bcd6ff"), pull.x - r * 0.2, pull.y - r * 0.13, r * 0.4, r * 0.26); g.globalAlpha = 1;
+  for (let i = 0; i < 5; i++) { const k = 0.06 * 1.75 ** i; g.strokeStyle = `rgba(190,214,255,${0.34 * 0.6 ** i})`; g.lineWidth = 1.1; g.beginPath(); g.ellipse(pull.x, pull.y, r * k, r * k * 0.5, 0, 0, TAU); g.stroke(); }
+  put(glow("#ffffff"), pull.x, pull.y, r * 0.055); put(glow("#ffffff"), pull.x, pull.y, r * 0.03);
   }
-  const labels = LABELS[run.mode], r = geo.laneW * 0.3;
-  for (let l = 0; l < L; l++) {
-    const lf = laneF(l), col = COLS[l], on = run.held[l];
-    const [ax, ay] = P(lf, 1), [bx, by] = P(lf, -0.12);
-    g.strokeStyle = rgba(col, 0.1); g.lineWidth = 6; seg(ax, ay, bx, by);
-    g.strokeStyle = rgba(col, on ? 0.9 : 0.42); g.lineWidth = on ? 2 : 1.2; seg(ax, ay, bx, by);
-    const [x, y] = P(lf, 0);
-    const feedback = run.laneFeedback[l];
-    if (feedback) {
-      const fade = Math.max(0, 1 - (performance.now() - feedback.at) / 280);
-      g.strokeStyle = feedback.hit ? `rgba(255,255,255,${fade})` : `rgba(255,150,160,${fade})`;
-      g.lineWidth = feedback.hit ? 4 : 2; g.beginPath(); g.arc(x, y, r + (1 - fade) * 9, 0, 6.283); g.stroke();
-    }
-    if (on) { g.globalAlpha = 0.5; g.drawImage(sprite(col), x - r * 2, y - r * 2, r * 4, r * 4); g.globalAlpha = 1; }
-    g.strokeStyle = rgba(col, on ? 1 : 0.7); g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.stroke();
-    if (!document.body.classList.contains("touch")) { g.fillStyle = "rgba(225,232,255,0.8)"; g.font = "600 13px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(labels[l], x, y + r + 20); }
-  }
-  if (run.mode === "jam" && run.strumFlash > 0) {
-    const [lx, ly] = P(laneF(0) - 0.65, 0), [rx] = P(laneF(L - 1) + 0.65, 0);
-    g.strokeStyle = `rgba(220,235,255,${0.5 * run.strumFlash})`; g.lineWidth = 3; seg(lx, ly, rx, ly);
-  }
+  g.globalCompositeOperation = "source-over";
+  for (let l = 0; l < geo.L; l++) string(l, false);
+  g = keep;
 }
-function tail(lf, col, z0, z1, alpha) {
-  z0 = Math.max(z0, 0); z1 = Math.min(z1, 1.05);
-  if (z1 <= z0) return;
-  const [ax, ay, as] = P(lf, z0), [bx, by, bs] = P(lf, z1), w = geo.laneW * 0.11;
-  g.fillStyle = rgba(col, alpha); g.beginPath();
-  g.moveTo(ax - w * as, ay); g.lineTo(ax + w * as, ay); g.lineTo(bx + w * bs, by); g.lineTo(bx - w * bs, by); g.closePath(); g.fill();
+// The glass of the field mirrors the light beyond its far end: that part of the space picture turned over and blurred.
+function mirror(tall) {
+  const c = document.createElement("canvas"), s = $("#space"), k = s.width / W, take = Math.min(birth.y, tall / 1.5); c.width = Math.round(W / 2); c.height = Math.round(tall / 2);
+  const x = c.getContext("2d"); x.filter = "blur(3px)"; x.save(); x.translate(0, c.height); x.scale(1, -1); x.drawImage(s, 0, (birth.y - take) * k, s.width, take * k, 0, 0, c.width, c.height); x.restore(); x.filter = "none";
+  const gr = x.createLinearGradient(0, 0, 0, c.height); gr.addColorStop(0, "rgba(0,0,0,0.11)"); gr.addColorStop(0.5, "rgba(0,0,0,0.05)"); gr.addColorStop(1, "rgba(0,0,0,0)"); x.globalCompositeOperation = "destination-in"; x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+// The way a string takes past its ring: over the near edge and round into the black hole, like water into a drain. q runs
+// from 0 (ring) to 1 (centre). Over the hills there is no hole: the string runs straight on and fades.
+function fall(lf, q) {
+  if (!pull) { const [x, y, s] = P(lf, -0.15 * q); return [x, y, s * (1 - 0.6 * q)]; }
+  const [x0, y0] = P(lf, 0), dx = x0 - pull.x, dy = y0 - pull.y, r = Math.hypot(dx, dy) * (1 - q) ** 1.15, a = Math.atan2(dy, dx) - 1.15 * q ** 1.5;
+  return [pull.x + r * Math.cos(a), pull.y + r * Math.sin(a) * (1 - 0.35 * q), 1 - 0.86 * q];
+}
+// A string in its lane's colour: out of the light at the far end, through its ring and on into the dark.
+function string(l, on) {
+  const lf = laneF(l), col = COLS[l], [ax, ay] = P(lf, 1), [bx, by] = P(lf, 0), n = 30; g.globalCompositeOperation = "lighter"; g.lineCap = "butt";
+  for (const [w, stops] of [[on ? 7 : 5, [[0, on ? 0.35 : 0.16], [0.8, 0.3], [1, 0]]], [on ? 2.4 : 1.5, [[0, on ? 1 : 0.75], [0.7, 0.75], [0.9, 0.8], [1, 0]]]]) {
+    const gr = g.createLinearGradient(bx, by, ax, ay); for (const [t, a] of stops) gr.addColorStop(t, rgba(t >= 0.9 ? blend(col, "#ffffff", 0.4) : col, a)); g.strokeStyle = gr; g.lineWidth = w; seg(ax, ay, bx, by);
+  }
+  for (const [w, a] of [[on ? 6 : 4, 0.2], [on ? 2.6 : 1.6, on ? 1 : 0.8]]) for (let i = 0; i < n; i++) { const q = i / n, [x1, y1, s] = fall(lf, q), [x2, y2] = fall(lf, (i + 1) / n); g.strokeStyle = rgba(col, a * (1 - q) ** 0.8); g.lineWidth = w * s; seg(x1, y1, x2, y2); }
+  g.globalCompositeOperation = "source-over";
+}
+function drawField(T, heard = T) {
+  const lead = leadTime(); if (base) g.drawImage(base, 0, 0, W, H);
+  for (const [a, b] of groups()) for (const bt of run.beats) {
+    if (bt < T) continue; const z = (bt - T) / lead; if (z >= 0.96) break;
+    const [lx, ly, s] = P(laneF(a) - 0.5, z), [rx] = P(laneF(b) + 0.5, z); g.strokeStyle = `rgba(205,218,255,${0.26 * (1 - z)})`; g.lineWidth = 1.6 * s; seg(lx, ly, rx, ly);
+  }
+  for (let l = 0; l < geo.L; l++) if (run.held[l]) string(l, true);
+  const bi = KM_CORE.beatIndex(run.beats || [], heard), pulse = settings.beat && bi >= 0 ? Math.max(0, 1 - (heard - run.beats[bi]) / .16) : 0;
+  if (pulse > 0) { const [left, y] = P(laneF(0) - .5, 0), [right] = P(laneF(geo.L - 1) + .5, 0); g.strokeStyle = `rgba(210,235,255,${pulse * .65})`; g.lineWidth = reduceMotion ? 2 : 2 + pulse * 3; seg(left, y, right, y); }
+}
+// The rings where notes are played, with their keys, and the line through them.
+function drawTargets(now) {
+  const L = geo.L, [lx, ly] = P(laneF(0) - 0.5, 0), [rx] = P(laneF(L - 1) + 0.5, 0), labels = LABELS[run.mode], r = geo.laneW * 0.3, touch = document.body.classList.contains("touch"), ring = (x, y, q) => { g.beginPath(); g.arc(x, y, q, 0, TAU); };
+  g.globalCompositeOperation = "lighter"; g.strokeStyle = "rgba(170,200,255,0.16)"; g.lineWidth = 10; seg(lx, ly, rx, ly); g.strokeStyle = "rgba(240,246,255,0.5)"; g.lineWidth = 1.8; seg(lx, ly, rx, ly); g.globalCompositeOperation = "source-over";
+  for (let l = 0; l < L; l++) {
+    const col = COLS[l], on = run.held[l], [x, y] = P(laneF(l), 0), back = run.laneFeedback[l];
+    if (on) {
+      const [tx, ty, ts] = P(laneF(l), 0.36), w = geo.laneW * 0.23, lg = g.createLinearGradient(0, y, 0, ty); lg.addColorStop(0, rgba(col, 0.5)); lg.addColorStop(1, rgba(col, 0));
+      g.globalCompositeOperation = "lighter"; g.fillStyle = lg; g.beginPath(); g.moveTo(x - w, y); g.lineTo(x + w, y); g.lineTo(tx + w * ts, ty); g.lineTo(tx - w * ts, ty); g.closePath(); g.fill(); g.globalAlpha = 0.8; put(glow(col), x, y, r * 2.5); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    }
+    g.fillStyle = "rgba(0,1,8,0.82)"; ring(x, y, r); g.fill();
+    g.globalCompositeOperation = "lighter"; g.strokeStyle = rgba(col, on ? 0.55 : 0.26); g.lineWidth = 9; ring(x, y, r); g.stroke(); g.globalCompositeOperation = "source-over";
+    g.strokeStyle = col; g.lineWidth = on ? 4 : 3.2; ring(x, y, r); g.stroke(); g.strokeStyle = `rgba(255,255,255,${on ? 0.8 : 0.22})`; g.lineWidth = 1.2; ring(x, y, r * 0.6); g.stroke();
+    if (back) { const fade = Math.max(0, Math.min(1, 1 - (now - back.at) / 280)); if (fade > 0) { g.strokeStyle = back.hit ? `rgba(255,255,255,${fade})` : `rgba(255,90,110,${fade})`; g.lineWidth = back.hit ? 4 : 2; ring(x, y, r + (1 - fade) * 9); g.stroke(); } }
+    if (!touch) {
+      g.font = "700 12px system-ui, sans-serif"; g.textAlign = "center"; const ky = y + r + 20; g.beginPath(); if (g.roundRect) g.roundRect(x - 11, ky - 15, 22, 21, 6); else g.rect(x - 11, ky - 15, 22, 21);
+      g.fillStyle = on ? rgba(col, 0.4) : "rgba(8,10,28,0.9)"; g.fill(); g.strokeStyle = rgba(col, on ? 1 : 0.6); g.lineWidth = 1; g.stroke(); g.fillStyle = "#ffffff"; g.fillText(labels[l], x, ky);
+    }
+  }
+  if (run.mode === "jam" && run.strumFlash > 0) { const f = run.strumFlash; g.globalCompositeOperation = "lighter"; g.strokeStyle = `rgba(190,215,255,${0.4 * f})`; g.lineWidth = 12; seg(lx - 10, ly, rx + 10, ly); g.strokeStyle = `rgba(255,255,255,${0.85 * f})`; g.lineWidth = 2.6; seg(lx - 10, ly, rx + 10, ly); g.globalCompositeOperation = "source-over"; }
+}
+// A long note: a solid bar of light with a white core, built from many thin layers so that it has no steps. Its far end
+// is rounded off.
+function beam(lf, col, z0, z1, alpha) {
+  z0 = Math.max(z0, 0); z1 = Math.min(z1, 1.05); if (z1 <= z0 || alpha <= 0) return;
+  const w = geo.laneW * 0.115, [ax, ay, as] = P(lf, z0), [bx, by, bs] = P(lf, z1), room = Math.max(0, ay - by) * 0.4;
+  const layer = (k, style) => { const hw = w * k, r = Math.min(room, hw * bs); g.fillStyle = style; g.beginPath(); g.moveTo(ax - hw * as, ay); g.lineTo(bx - hw * bs, by + r); g.quadraticCurveTo(bx - hw * bs, by, bx, by); g.quadraticCurveTo(bx + hw * bs, by, bx + hw * bs, by + r); g.lineTo(ax + hw * as, ay); g.closePath(); g.fill(); };
+  g.globalCompositeOperation = "lighter"; for (let k = 0; k < 12; k++) layer(3.1 - k * 0.17, rgba(col, alpha * 0.034)); g.globalCompositeOperation = "source-over";
+  layer(1.12, `rgba(0,0,10,${alpha * 0.75})`); layer(1, rgba(blend(col, "#00001c", 0.34), alpha)); for (let k = 0; k < 6; k++) layer(0.94 - k * 0.07, rgba(blend(col, "#00001c", 0.3 * (1 - k / 5)), alpha));
+  g.globalCompositeOperation = "lighter"; for (let k = 0; k < 6; k++) layer(0.34 - k * 0.05, `rgba(255,255,255,${alpha * 0.17})`); g.globalCompositeOperation = "source-over";
+}
+// A note nobody played goes on past its ring and falls into the hole as well, but pale and without a flash.
+function lost(n, T) {
+  const late = T - n.t, q = Math.min(1, Math.max(0, late / 0.62)) ** 1.25, pale = n.state === 2; if (late < 0 || q >= 1) return;
+  for (const l of n.lanes) {
+    const [x, y, s] = fall(laneF(l), q), col = pale ? blend(COLS[l], "#59607a", 0.6) : COLS[l], r = geo.laneW * 0.29 * Math.max(0.06, s ** 1.2);
+    g.globalAlpha = (pale ? 0.8 : 1) * (1 - q ** 3); put(gem(col), x, y, r * 2.17); g.globalAlpha = 1;
+  }
 }
 function drawNotes(T) {
-  const L = geo.L, lead = leadTime();
+  const lead = leadTime(), R = geo.laneW * 0.29, light = (on) => { g.globalCompositeOperation = on ? "lighter" : "source-over"; };
   for (const h of run.holds) for (const l of h.lanes) {
-    const lf = laneF(l); tail(lf, COLS[l], 0, (h.end - T) / lead, 0.85);
-    const [x, y] = P(lf, 0), r = geo.laneW * 0.3; g.globalAlpha = 0.6; g.drawImage(sprite(COLS[l]), x - r * 2, y - r * 2, r * 4, r * 4); g.globalAlpha = 1;
+    const lf = laneF(l), col = COLS[l], [x, y] = P(lf, 0), r = geo.laneW * 0.3; beam(lf, col, 0, (h.end - T) / lead, 1);
+    light(true); g.globalAlpha = 0.95; put(glow(col), x, y, r * 2); put(flare("#ffffff"), x, y, r * 1.7); g.globalAlpha = 1; light(false);
   }
-  for (let i = run.next; i < run.chart.length; i++) {
-    const n = run.chart[i], z = (n.t - T) / lead;
-    if (z > 1.05) break;
-    if (n.state !== 0) continue;
+  for (let i = run.next - 1; i >= 0 && T - run.chart[i].t < 0.62; i--) if (run.chart[i].state === 2) lost(run.chart[i], T);
+  let end = run.next; while (end < run.chart.length && (run.chart[end].t - T) / lead <= 1.05) end++;
+  for (let i = end - 1; i >= run.next; i--) {
+    const n = run.chart[i], z = (n.t - T) / lead; if (n.state === 1) continue;
+    if (n.state === 2 || z < 0) { if (n.state === 0 && n.hold) for (const l of n.lanes) beam(laneF(l), COLS[l], 0, (n.end - T) / lead, 0.95); lost(n, T); continue; }
+    // A new note is born as a spark of light that grows and takes on its colour.
+    const young = Math.max(0, Math.min(1, (z - 0.8) / 0.25)), fade = 1 - young ** 3, [, y, s] = P(0, z), r = R * s * (1 - 0.7 * young ** 1.5);
+    if (n.lanes.length > 1) { const xs = n.lanes.map((l) => P(laneF(l), z)[0]); g.strokeStyle = `rgba(255,255,255,${0.75 * fade})`; g.lineWidth = 3.4 * s; seg(Math.min(...xs), y, Math.max(...xs), y); }
     for (const l of n.lanes) {
-      const lf = laneF(l), col = COLS[l];
-      if (n.hold) tail(lf, col, z, (n.end - T) / lead, 0.5);
-      const [x, y, s] = P(lf, z), r = geo.laneW * 0.27 * s;
-      g.drawImage(sprite(col), x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4);
-      g.fillStyle = "rgba(255,255,255,0.92)"; g.beginPath(); g.arc(x, y, r * 0.42, 0, 6.283); g.fill();
+      const lf = laneF(l), col = COLS[l], [x] = P(lf, z);
+      if (n.hold) beam(lf, col, z, (n.end - T) / lead, 0.95 * fade);
+      else { const [x1, y1] = P(lf, Math.min(1.05, z + 0.12 + 0.12 * Math.max(0, Math.min(1, (z - 0.55) / 0.45)))); light(true); g.globalAlpha = fade; g.save(); g.transform(geo.laneW * 0.43 * s, 0, x - x1, y - y1, x1, y1); g.drawImage(comet(col), -0.5, 0, 1, 1); g.restore(); g.globalAlpha = 1; light(false); }
+      light(true); g.globalAlpha = 0.6 * fade; g.drawImage(glow(col), x - r * 2.5, y + r * 0.15, r * 5, r * 1.9); light(false);
+      g.globalAlpha = 1 - young ** 1.5; put(gem(col), x, y, r * 2.17); g.globalAlpha = 1;
+      if (young > 0) { const q = R * s; light(true); g.globalAlpha = 0.9 * young; put(glow(col), x, y, q * 3.2); put(flare(col), x, y, q * 3.6); g.globalAlpha = Math.min(1, 1.3 * young); put(glow("#ffffff"), x, y, q * 1.5); g.globalAlpha = 1; light(false); }
     }
   }
 }
+// A hit note is drawn out into a thin strand of light and falls over the near edge into the black hole, quicker and
+// thinner the nearer it gets.
+function strand(f, p) {
+  const lf = laneF(f.lane), q1 = Math.min(1, 0.12 + 1.1 * p ** 1.2), q0 = Math.max(0, q1 - 0.7 + 0.2 * p), n = 26, pts = Array.from({ length: n + 1 }, (_, i) => fall(lf, q0 + ((q1 - q0) * i) / n)), fade = p < 0.7 ? 1 : (1 - p) / 0.3;
+  const sides = pts.map(([x, y, s], i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, m = i / n, w = geo.laneW * 0.13 * s * (1 - 0.6 * p) * (m < 0.3 ? Math.sqrt(m / 0.3) : (1 - (m - 0.3) / 0.7) ** 0.9); return [x, y, (-dy / l) * w, (dx / l) * w]; });
+  const ribbon = (k, style) => { g.beginPath(); sides.forEach(([x, y, u, v], i) => (i ? g.lineTo(x + u * k, y + v * k) : g.moveTo(x + u * k, y + v * k))); for (let i = n; i >= 0; i--) { const [x, y, u, v] = sides[i]; g.lineTo(x - u * k, y - v * k); } g.closePath(); g.fillStyle = style; g.fill(); };
+  for (let k = 0; k < 7; k++) ribbon(2.9 - k * 0.32, rgba(f.col, 0.1 * fade)); ribbon(0.9, rgba(f.col, 0.95 * fade)); for (let k = 0; k < 4; k++) ribbon(0.5 - k * 0.1, `rgba(255,255,255,${0.4 * fade})`);
+}
+// The edge of the gas in front of the hole lights up softly in the colour of the note it has just swallowed.
+function swallow(f, p) {
+  const k = Math.sin(Math.PI * p) ** 2, x = pull.x + laneF(f.lane) * geo.laneW * 0.5, reach = pull.r * 0.75;
+  for (const [w, a, white] of [[34, 0.03], [24, 0.05], [15, 0.08], [8, 0.16], [4, 0.42], [1.6, 0.5, 1]]) {
+    const gr = g.createLinearGradient(x - reach, 0, x + reach, 0); for (let i = 0; i <= 10; i++) gr.addColorStop(i / 10, rgba(white ? "#ffffff" : f.col, a * k * (1 - Math.min(1, Math.abs(i / 5 - 1) / (white ? 0.6 : 1))) ** 1.6));
+    g.strokeStyle = gr; g.lineWidth = w; g.beginPath(); g.ellipse(pull.x, pull.y, pull.r * 1.06, pull.r * pull.slope * 1.15, 0, 0.02 * Math.PI, 0.98 * Math.PI); g.stroke();
+  }
+}
+// What falls in below comes out again above: the light round the white hole takes on a little of the note's colour.
+function echo(f, p) { g.globalAlpha = 0.16 * Math.sin(Math.PI * p) ** 2; put(glow(f.col), birth.x, birth.y, birth.r * 2.2); g.globalAlpha = 1; }
+const LIFE = { strand: 0.75, swallow: 0.9, echo: 1.2, ring: 0.5, flare: 0.35, spark: 0.7, fly: 2 };
 function burst(lane, j) {
-  const [x, y] = P(laneF(lane), 0), col = COLS[lane], now = performance.now();
-  fx.push({ k: "ring", x, y, col, t0: now, r: geo.laneW * 0.3 });
-  const n = reduceMotion ? 3 : j === "Perfect" ? 12 : 8;
-  for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.6, sp = 60 + Math.random() * 140;
-    fx.push({ k: "spark", x, y, col, t0: now, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp });
-  }
+  const [x, y] = P(laneF(lane), 0), col = COLS[lane], now = performance.now(), perfect = j === "Perfect";
+  fx.push({ k: "ring", x, y, col, t0: now, r: geo.laneW * 0.3 }, { k: "flare", x, y, col, t0: now, s: geo.laneW * (perfect ? 1.5 : 1.1) });
+  if (reduceMotion) return;
+  if (!pull) { for (let i = 0; i < (perfect ? 5 : 3); i++) fx.push({ k: "fly", x: x + (Math.random() - 0.5) * geo.laneW * 0.4, y, col: i % 2 ? "#ffd879" : col, t0: now + i * 45, vx: (Math.random() - 0.5) * 56, vy: -40 - Math.random() * 50, p: Math.random() * 6.28, s: 9 + Math.random() * 6 }); return; }
+  fx.push({ k: "strand", lane, col, t0: now }, { k: "swallow", lane, col, t0: now + 220 }, { k: "echo", col, t0: now + 520 });
+  for (let i = 0; i < (perfect ? 8 : 5); i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, sp = 30 + Math.random() * 90; fx.push({ k: "spark", x, y, col, t0: now, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp }); }
 }
-function drawFx(now) {
+function drawFx(now, under) {
+  g.globalCompositeOperation = "lighter"; g.lineCap = "butt";
   for (let i = fx.length - 1; i >= 0; i--) {
-    const f = fx[i], age = (now - f.t0) / 1000;
-    if (f.k === "ring") {
-      if (age > 0.5) { fx.splice(i, 1); continue; }
-      g.strokeStyle = rgba(f.col, 0.8 * (1 - age / 0.5)); g.lineWidth = 2.5; g.beginPath(); g.arc(f.x, f.y, f.r * (1 + age * 2.4), 0, 6.283); g.stroke();
-    } else {
-      if (age > 0.7) { fx.splice(i, 1); continue; }
-      g.globalAlpha = 1 - age / 0.7; g.drawImage(sprite(f.col), f.x + f.vx * age - 6, f.y + f.vy * age + 90 * age * age - 6, 12, 12); g.globalAlpha = 1;
-    }
+    const f = fx[i], age = (now - f.t0) / 1000, p = age / LIFE[f.k];
+    if (p > 1) { fx.splice(i, 1); continue; }
+    if (age < 0 || (f.k === "strand" || f.k === "swallow" || f.k === "echo" || f.k === "fly") !== under) continue;
+    if (f.k === "strand") strand(f, p); else if (f.k === "swallow") swallow(f, p); else if (f.k === "echo") echo(f, p);
+    else if (f.k === "ring") { g.strokeStyle = rgba(f.col, 1 - p); g.lineWidth = 1 + 3.5 * (1 - p); g.beginPath(); g.arc(f.x, f.y, f.r * (1 + p * 2), 0, TAU); g.stroke(); }
+    // Fireflies, set free by a note: they rise slowly, sway and go out.
+    else if (f.k === "fly") { const a = Math.min(1, p / 0.12) * (1 - p) ** 1.3 * (0.75 + 0.25 * Math.sin(age * 9 + f.p)), x = f.x + f.vx * age * (1 - 0.35 * p) + Math.sin(age * 2.6 + f.p) * 7, y = f.y + f.vy * age; g.globalAlpha = 0.8 * a; put(glow(f.col), x, y, f.s); g.globalAlpha = a; put(glow("#fffbe8"), x, y, f.s * 0.36); g.globalAlpha = 1; }
+    else if (f.k === "flare") { g.globalAlpha = 1 - p; put(flare(f.col), f.x, f.y, f.s * (0.75 + p * 0.5)); g.globalAlpha = 1; }
+    else { const ax = (pull.x - f.x) * 1.2, ay = (pull.y - f.y) * 2.5, x = f.x + f.vx * age + 0.5 * ax * age * age, y = f.y + f.vy * age + 0.5 * ay * age * age; g.strokeStyle = rgba(blend(f.col, "#ffffff", 0.3), 1 - p); g.lineWidth = 0.7 + 2 * (1 - p); seg(x, y, x - (f.vx + ax * age) * 0.05, y - (f.vy + ay * age) * 0.05); }
   }
+  g.globalCompositeOperation = "source-over";
 }
 function drawHud(T, now) {
-  const pad = 18;
-  g.textAlign = "left"; g.fillStyle = "rgba(233,237,251,0.95)"; g.font = "600 16px system-ui, sans-serif"; g.fillText(run.song.title, pad, 30, W < 620 ? W - 36 : W * 0.42);
-  g.fillStyle = "rgba(169,179,214,0.9)"; g.font = "13px system-ui, sans-serif";
-  g.fillText(`${run.mode === "jam" ? "Jam" : "Six Strings"} · ${run.diff[0].toUpperCase() + run.diff.slice(1)}`, pad, 50);
-  g.textAlign = "right"; g.fillStyle = "#ffffff"; g.font = "600 26px system-ui, sans-serif"; g.fillText(Math.round(run.score).toLocaleString("en-GB"), W - pad, W < 620 ? 78 : 34);
-  g.fillStyle = "rgba(169,179,214,0.95)"; g.font = "13px system-ui, sans-serif";
-  g.fillText(`Streak ${run.streak} · ×${multiplier()} · ${(accuracy() * 100).toFixed(1)}%`, W - pad, W < 620 ? 98 : 54);
-  const p = Math.max(0, Math.min(1, T / run.length));
-  g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(0, 0, W, 3); g.fillStyle = "rgba(159,216,255,0.8)"; g.fillRect(0, 0, W * p, 3);
-  g.textAlign = "center";
-  if (T < 0) { g.fillStyle = `rgba(233,237,251,${Math.min(1, -T)})`; g.font = "600 28px system-ui, sans-serif"; g.fillText(Math.ceil(-T).toString(), W / 2, H * 0.4); }
-  const j = run.judge;
-  if (j) {
-    const age = (now - j.t0) / 1000;
-    if (age < 0.7) {
-      const col = j.text === "Perfect" ? "#bff3ff" : j.text === "Great" || j.text === "Good" ? "#c8f7d8" : j.text === "Okay" ? "#ffe7a8" : "#c9cde0";
-      g.globalAlpha = 1 - age / 0.7; g.fillStyle = col; g.font = "600 22px system-ui, sans-serif";
-      const y = geo.yB - geo.laneW * 1.15 - age * 18;
-      g.fillText(j.text, W / 2, y);
-      if (j.late) { g.font = "12px system-ui, sans-serif"; g.fillText(j.late, W / 2, y + 17); }
-      g.globalAlpha = 1;
-    }
+  const pad = 18, narrow = W < 620, p = Math.max(0, Math.min(1, T / run.length)), shade = (on) => { g.shadowColor = on ? "rgba(0,0,0,0.9)" : "transparent"; g.shadowBlur = on ? 8 * dpr : 0; };
+  g.fillStyle = "rgba(255,255,255,0.1)"; g.fillRect(0, 0, W, 3); g.fillStyle = "#eaf2ff"; g.fillRect(0, 0, W * p, 3);
+  shade(true); g.textAlign = "left"; g.fillStyle = "#ffffff"; g.font = "650 17px system-ui, sans-serif"; g.fillText(run.song.title, pad, 32, narrow ? W - 36 : W * 0.42);
+  g.fillStyle = "rgba(205,214,240,0.95)"; g.font = "13px system-ui, sans-serif"; g.fillText(`${run.mode === "jam" ? "Jam" : "Six Strings"} · ${run.diff[0].toUpperCase() + run.diff.slice(1)}`, pad, 52);
+  g.textAlign = "right"; g.fillStyle = "#ffffff"; g.font = "680 30px system-ui, sans-serif"; g.fillText(Math.round(run.score).toLocaleString("en-GB"), W - pad, narrow ? 82 : 38);
+  g.font = "600 13px system-ui, sans-serif"; g.fillStyle = "rgba(225,232,250,0.95)"; const line = `Streak ${run.streak} · ${(accuracy() * 100).toFixed(1)}%`, ly = narrow ? 104 : 60, mult = multiplier(); g.fillText(line, W - pad, ly);
+  if (mult > 1) {
+    const x = W - pad - g.measureText(line).width - 8; shade(false); g.font = "750 14px system-ui, sans-serif"; g.fillStyle = "rgba(0,2,14,0.72)"; g.beginPath(); if (g.roundRect) g.roundRect(x - 27, ly - 14, 27, 19, 6); else g.rect(x - 27, ly - 14, 27, 19); g.fill();
+    g.fillStyle = [0, 0, COLS[5], COLS[0], COLS[2]][mult]; g.textAlign = "center"; g.fillText(`×${mult}`, x - 13.5, ly); shade(true);
   }
+  g.textAlign = "center";
+  if (T < 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, -T)})`; g.font = "650 34px system-ui, sans-serif"; g.fillText(Math.ceil(-T).toString(), W / 2, H * 0.4); }
+  const j = run.judge, age = j ? Math.max(0, (now - j.t0) / 1000) : 9;
+  if (age < 0.7) {
+    const y = geo.yB - geo.laneW * 1.15 - age * 18; g.globalAlpha = 1 - age / 0.7; g.fillStyle = { Perfect: "#ffffff", Great: COLS[0], Good: COLS[3], Okay: COLS[2] }[j.text] || "#d5d9ea"; g.font = "700 24px system-ui, sans-serif"; g.fillText(j.text, W / 2, y);
+    if (j.late) { g.fillStyle = "#e6ebff"; g.font = "12px system-ui, sans-serif"; g.fillText(j.late, W / 2, y + 17); } g.globalAlpha = 1;
+  }
+  shade(false);
 }
 function frame(now) {
-  requestAnimationFrame(frame);
-  drawBackdrop(now);
+  requestAnimationFrame(frame); pace(now);
+  const T = run ? songTime(now) : 0; drawSpace(now);
   if (!run) return;
-  const T = songTime(now);
   if (!run.paused && !run.ended) {
     const dt = lastT === null ? 0 : Math.max(0, Math.min(0.1, T - lastT));
     lastT = T; update(T, dt);
   }
   if (!run) return;
-  drawHighway(T, songTime(now, false)); drawNotes(T); drawFx(now); drawHud(T, now);
+  drawField(T, songTime(now, false)); drawFx(now, true); drawTargets(now); drawNotes(T); drawFx(now, false); drawHud(T, now);
 }
 
 /* ---------- calibration and beat guide ---------- */
@@ -1070,6 +1263,7 @@ function renderMenu() {
     b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
   }
   for (const b of $("#diffs").children) b.setAttribute("aria-pressed", String(b.dataset.diff === settings.diff));
+  showLook();
   $("#optBeat").checked = settings.beat;
   $("#optBeat").disabled = false;
   $("#beatText").textContent = "Beat guide: click + pulse";
@@ -1110,11 +1304,22 @@ function renderMenu() {
             <text x="279" y="66" font-size="11">Backspace</text>
           </g>
         </g>
-      </svg>Play Jam like a guitar. Pick up the keyboard and hold it upright in both hands. The keys face you, with the number row along the top edge. The fingers of your left hand curl over the top edge onto the fret keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Strum <kbd>Backspace</kbd> with your right thumb from the side as each note reaches its ring (<kbd>Enter</kbd> works too). When a chord spans two or more lanes, hold all its frets before you strum. Other frets can stay down. A fret that lands just after the strum still counts. Keep the fret down through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.`
+      </svg>Play Jam like a guitar. Pick up the keyboard and hold it upright in both hands. The keys face you, with the number row along the top edge. The fingers of your left hand curl over the top edge onto the fret keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Strum <kbd>Backspace</kbd> with your right thumb from the side as each note reaches its ring (<kbd>Enter</kbd> works too). When a chord spans two or more lanes, hold all its frets before you strum. Let go of the others: with extra frets down a strum does not count. A fret that lands just after the strum still counts. Keep the fret down through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.`
     : "Tap <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> as each note reaches its ring, and keep holding through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.";
 }
 for (const b of $("#modes").children) b.addEventListener("click", () => { settings.mode = b.dataset.mode; save(); renderMenu(); });
 for (const b of $("#diffs").children) b.addEventListener("click", () => { settings.diff = b.dataset.diff; save(); renderMenu(); });
+const lookButtons = document.querySelectorAll("[data-look]"), moveBoxes = document.querySelectorAll("[data-move]");
+function showLook() {
+  for (const b of lookButtons) b.setAttribute("aria-pressed", String(b.dataset.look === settings.look));
+  for (const b of moveBoxes) { b.checked = moving(); b.disabled = reduceMotion; }
+  const note = $("#lookNote"); const none = !space || broken[kind()]; note.hidden = !none && !fine().still;
+  note.textContent = none && space ? "This browser cannot draw this background. Another one may work; the game plays the same with each." : space ? "Drawing is slow on this device, so the background stands still. If hardware acceleration is switched off in your browser, switch it on to see it move." : "This browser cannot draw the background (it needs WebGL 2). The game plays the same.";
+}
+function setLook(name) { settings.look = name; save(); showLook(); }
+for (const b of lookButtons) b.addEventListener("click", () => setLook(b.dataset.look));
+for (const b of moveBoxes) b.addEventListener("change", () => { settings.move = b.checked; save(); showLook(); });
+addEventListener("keydown", (e) => { if (e.code === "KeyV" && !e.repeat && !calibration && !e.ctrlKey && !e.metaKey && !e.altKey) setLook(LOOKS[(LOOKS.indexOf(settings.look) + 1) % LOOKS.length]); });
 $("#optBeat").addEventListener("change", (e) => { settings.beat = e.target.checked; save(); });
 $("#optBuzz").addEventListener("change", (e) => { settings.buzz = e.target.checked; save(); });
 $("#optSpeed").addEventListener("input", (e) => { settings.speed = Number(e.target.value); save(); renderMenu(); });
@@ -1131,7 +1336,7 @@ $("#tracksBtn").addEventListener("click", toMenu);
 
 addEventListener("resize", resize);
 resize(); renderMenu(); requestAnimationFrame(frame);
-if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
+if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: settings.look, mean, state: space && space.state, frame: space && space.frame, beat: onBeat(performance.now()) }), setLook, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
 })();
 </script>
 </body>
