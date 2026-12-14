@@ -6,6 +6,7 @@
     "vibe_hu": "sakk egy nagyszájú bot ellen: ellenőrizze az állításait",
     "tags": ["classic", "strategy", "ai"],
     "platform": "browser",
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "Claude (Opus 5.5)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/5"
@@ -17,6 +18,7 @@
     "vibe_hu": "nyugodt ritmusjáték: játsszon együtt felvett dalokkal a billentyűzetén vagy a telefonján, négysávos Jam vagy Six Strings módban",
     "tags": ["rhythm", "music", "calm"],
     "platform": "browser",
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "Claude (Opus 5.5)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/6"
@@ -28,20 +30,10 @@
     "vibe_hu": "nos, pontosan az, amire számít",
     "tags": ["classic", "casual"],
     "platform": "browser",
+    "phone": true,
     "made_by": "DonatOtvosDev",
     "built_with": "Claude (Sonnet)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/3"
-  },
-  {
-    "id": "tideline",
-    "title": "Tideline",
-    "vibe": "first-person surf: slide along steep ramps, strafe through the air and carry your speed across four stages",
-    "vibe_hu": "szörf belső nézetből: csússzon végig meredek rámpákon, oldalazzon a levegőben, és vigye tovább a lendületét négy pályán át",
-    "tags": ["action", "speed", "surf"],
-    "platform": "browser",
-    "made_by": "NMAI Research",
-    "built_with": "Codex (GPT-6 Astra)",
-    "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/9"
   },
   {
     "id": "hungry-horizon",
@@ -50,6 +42,7 @@
     "vibe_hu": "legyen egy kicsi, éhes fekete lyuk: falja fel egy kisváros, egy kikötő, egy tanya és egy vidámpark mindenét, és nőjön minden falattal",
     "tags": ["arcade", "physics", "casual"],
     "platform": "browser",
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "Codex (GPT-6 Astra)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/10"
@@ -61,6 +54,7 @@
     "vibe_hu": "csendes szünet egy újsággal: magyar és angol svédrejtvények, a rácsba írt meghatározásokkal és egy megfejtendő rejtett mondattal",
     "tags": ["puzzle", "words", "calm"],
     "platform": "browser",
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "GPT-6 Astra (Codex CLI)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/11"
@@ -72,6 +66,7 @@
     "vibe_hu": "kis szünet egy újsággal: keresse meg a magyar vagy az angol szavakat, aztán olvassa ki a megmaradt betűkből a rejtett üzenetet",
     "tags": ["puzzle", "words", "calm"],
     "platform": "browser",
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "GPT-6.1 Sol (Codex CLI)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/12"
@@ -83,6 +78,7 @@
     "vibe_hu": "egy kis szín, egy kis nyugalom: rendezze sorba a színeket az üvegcsövekben, egyszerre egy töltéssel, ingyenes tippekkel, visszavonással és reklám nélkül",
     "tags": ["puzzle", "casual", "calm"],
     "platform": "browser",
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "OpenAI Codex",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/13"
@@ -98,6 +94,7 @@
       "calm"
     ],
     "platform": "browser",
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "OpenAI Codex",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/14"
@@ -124,6 +121,7 @@
     "vibe_hu": "egyszerűnek tűnik kikövezni a tó partját, amíg két egyenes ösvény ugyanazt a sarkot nem akarja: négy pálya, mindegyiken cél a lehető legkevesebb sáv",
     "tags": ["puzzle", "calm"],
     "platform": "browser",
+    "phone": true,
     "made_by": "ModuMath team",
     "built_with": "OpenAI Codex"
   },
@@ -134,6 +132,7 @@
     "vibe_hu": "apró szabályok, élő minták: találjon ki egy vándorló mintát, és érje el, hogy két másolata ugyanarra az ütemre szólaltasson meg távoli harangokat. Ingyenes demó 13 fejtörővel és szabad játéktérrel",
     "tags": ["puzzle", "calm", "music"],
     "platform": "browser",
+    "phone": true,
     "made_by": "EHeimiss",
     "built_with": "OpenAI Codex",
     "full_version_url": "https://eheimiss.itch.io/afterchime"

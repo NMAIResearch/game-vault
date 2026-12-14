@@ -7,7 +7,7 @@
 <link href="https://nmairesearch.com/game-vault/hu/" hreflang="hu" rel="alternate"/>
 <link href="https://nmairesearch.com/game-vault/" hreflang="x-default" rel="alternate"/>
     <meta name="description" content="A Játék Széfben bármely MI-modellel készült játékot szívesen látunk. Játsszon a böngészőjében, ossza meg a sajátját, értékelje a többit.">
-    <meta property="og:title" content="Játék Széf: MI-vel készült játékok, a böngészőben játszhatók">
+    <meta property="og:title" content="Játék Széf: MI-vel készült játékok, a legtöbb a böngészőben játszható">
     <meta property="og:description" content="Bármely MI-modellel készült játékot szívesen látunk. Játsszon ingyenes böngészős játékokkal, amelyeket alkotóik MI-vel „vibe-kódoltak”, küldje be a sajátját, értékelje a többit. Nincs reklám, fiók vagy követés.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://nmairesearch.com/game-vault/hu/">
@@ -15,7 +15,7 @@
 <meta content="en_GB" property="og:locale:alternate"/>
     <meta name="twitter:card" content="summary">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b0c10'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8C%8C%3C/text%3E%3C/svg%3E">
-    <title>Játék Széf | MI-vel készült játékok, a böngészőben játszhatók</title>
+    <title>Játék Széf | MI-vel készült játékok, a legtöbb a böngészőben játszható</title>
     <link rel="stylesheet" href="../vault.css">
     <script src="../theme.js"></script>
     <script defer src="../survey-field.js"></script>
@@ -34,7 +34,7 @@
 <div>
 <p class="eyebrow">Játék Széf</p>
 <h1 id="vault-title">Játékok, amelyekkel játszhat</h1>
-<p class="lede">Közösségi otthon az MI-vel készült játékoknak, amelyeket úgy építettek, hogy leírták, mit szeretnének, és promptról promptra formálták. Szinte minden játék közvetlenül a böngészőben fut: nincs telepítés, fiók vagy követés. Az oldalhoz túl nagy játékok a saját letöltési oldalukra vezetnek. Az egyetlen promptból született apró játékoktól a hónapokig csiszolt játékokig mindnek itt a helye.</p>
+<p class="lede">Közösségi otthon az MI-vel készült játékoknak, amelyeket úgy építettek, hogy leírták, mit szeretnének, és promptról promptra formálták. Szinte minden játék közvetlenül a böngészőben fut: nincs telepítés, fiók vagy követés. Az Unreal, a Unity vagy más játékmotorral készült, illetve az oldalhoz túl nagy játékok a saját oldalukra vezetnek. Az egyetlen promptból született apró játékoktól a hónapokig csiszolt játékokig mindnek itt a helye.</p>
 <p class="no-ads">Nincs reklám sem a Játék Széfben, sem a játékaiban.</p>
 <div class="cta-row">
 <a class="btn btn-primary" href="#games">Irány a játékok</a>
@@ -44,7 +44,7 @@
 <aside class="hero-panel" id="how" aria-labelledby="how-title">
 <h2 id="how-title">Így működik</h2>
 <ol class="steps">
-<li><h3>Játsszon</h3><p>A Széf szinte minden játéka közvetlenül a böngészőben fut; az oldalhoz túl nagy játékok a saját letöltési oldalukra vezetnek.</p></li>
+<li><h3>Játsszon</h3><p>A Széf szinte minden játéka közvetlenül a böngészőben fut; a játékmotorral készült vagy az oldalhoz túl nagy játékok a saját oldalukra vezetnek.</p></li>
 <li><h3>Ossza meg</h3><p>Bármely MI-modellel készült játékot szívesen látunk. A beküldéshez nyisson játékbeküldő issue-t a GitHubon, vagy küldjön pull requestet.</p></li>
 <li><h3>Értékeljen, szóljon hozzá</h3><p>A legtöbb játéknak saját beszélgetése van a reakciókhoz, az értékelésekhez és az alkotónak szóló visszajelzésekhez. Nincs GitHub-fiókja? Minden játékhoz a visszajelzési oldalra mutató hivatkozás is tartozik.</p></li>
 </ol>
@@ -53,7 +53,7 @@
 
 <section class="games" id="games" aria-labelledby="games-title">
 <div class="section-head"><h2 id="games-title">A játékok</h2><a href="https://github.com/NMAIResearch/game-vault/issues/new/choose">Küldje be a játékát</a></div>
-<div class="filters" id="filters" role="group" aria-label="Játékok szűrése címke szerint"></div>
+<div class="filters" id="filters" role="group" aria-label="Játékok szűrése"></div>
 <p class="filter-status" id="filter-status" role="status"></p>
 <div class="grid" id="grid"></div>
 <noscript><p class="notice">A katalógus JavaScript nélkül nem tudja felsorolni a játékokat. Böngéssze a <a href="https://github.com/NMAIResearch/game-vault/tree/main/games">játékok mappáját a GitHubon</a>.</p></noscript>
@@ -121,7 +121,16 @@
         return node;
     }
 
-    const PLATFORMS = { browser: "Böngészőben fut", linux: "Linuxos letöltés" };
+    const PLATFORMS = { browser: "Böngészőben fut", "browser-elsewhere": "A készítő oldalán, böngészőben játszható", linux: "Linuxos letöltés", windows: "Letöltés: Windows", macos: "Letöltés: macOS" };
+    const SYSTEMS = { linux: "Linux", windows: "Windows", macos: "macOS" };
+    const own = (map, key) => Object.prototype.hasOwnProperty.call(map, key);
+    // Where a game runs: one platform or a list. Several downloads are named in one phrase.
+    function whereItRuns(platform) {
+        const list = [...new Set((Array.isArray(platform) ? platform : [platform]).filter(x => typeof x === "string").map(x => x.trim()).filter(Boolean))];
+        const names = list.filter(x => own(SYSTEMS, x)).map(x => SYSTEMS[x]);
+        if (names.length > 1 && names.length === list.length) return "Letöltés: " + names.join(", ");
+        return list.map(x => own(PLATFORMS, x) ? PLATFORMS[x] : x).join(" · ");
+    }
 
     function card(g) {
         const id = encodeURIComponent(g.id);
@@ -130,9 +139,10 @@
         const play = external ? g.external_url : "../games/" + id + "/";
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
+        if (g.phone === true) article.append(make("p", { className: "phone-line" }, [glyph("📱 "), "Telefonon is játszható"]));
         article.append(make("p", { className: "vibe-line", text: g.vibe_hu || g.vibe || "" }));
         // Where the game runs and what it was built with; the maker stands at the foot of the card.
-        const where = Object.prototype.hasOwnProperty.call(PLATFORMS, g.platform) ? PLATFORMS[g.platform] : (typeof g.platform === "string" ? g.platform : "");
+        const where = whereItRuns(g.platform);
         const credit = [where, g.built_with ? "ezzel készült: " + g.built_with : ""].filter(Boolean).join(" · ");
         if (credit) article.append(make("p", { className: "credit-line", text: credit }));
         const tags = g.tags || [];
@@ -142,7 +152,7 @@
         if (r && (r.up + r.heart + r.eyes + r.comments) > 0) details.push(ratingNode(r));
         if (isWebLink(g.full_version_url)) details.push(make("span", { className: "paid", text: "demó, teljes változat is elérhető" }));
         const externalNote = g.external_note_hu || g.external_note;
-        if (external && externalNote) details.push(make("span", { className: "external-note", text: externalNote }));
+        if (external) details.push(make("span", { className: "external-note", text: externalNote || "a készítő oldalán elérhető" }));
         const meta = make("p", { className: "meta" });
         details.forEach((item, i) => { if (i) meta.append(" · "); meta.append(item); });
         article.append(meta);
@@ -164,20 +174,26 @@
         return article;
     }
 
+    // The phone filter is not a tag: it shows the games marked "phone": true in games.json.
+    const PHONE = Symbol("phone");
+    const matches = (g, tag) => tag === PHONE ? g.phone === true : (g.tags || []).includes(tag);
+
     function render(tag) {
-        const shown = tag ? games.filter(g => (g.tags || []).includes(tag)) : games;
+        const shown = tag ? games.filter(g => matches(g, tag)) : games;
         if (!shown.length) { emptyState(); return; }
         grid.replaceChildren(...shown.map(card));
     }
 
     function buildFilters() {
         const allTags = [...new Set(games.flatMap(g => g.tags || []))];
-        if (!allTags.length) return;
+        const hasPhone = games.some(g => g.phone === true);
+        if (!allTags.length && !hasPhone) return;
         const buttons = [];
         const choose = (button, tag) => {
             buttons.forEach(b => b.setAttribute("aria-pressed", String(b === button)));
             render(tag);
-            const count = tag ? games.filter(g => (g.tags || []).includes(tag)).length : games.length;
+            const count = tag ? games.filter(g => matches(g, tag)).length : games.length;
+            if (tag === PHONE) { status.textContent = count + " telefonon is játszható játék látható."; return; }
             status.textContent = tag
                 ? count + " játék látható, címke: #" + tagName(tag) + "."
                 : "Minden játék látható.";
@@ -190,6 +206,7 @@
             return button;
         };
         add("Mind", null).setAttribute("aria-pressed", "true");
+        if (hasPhone) add("Telefonon", PHONE).prepend(glyph("📱 "));
         for (const tag of allTags) add("#" + tagName(tag), tag);
     }
 

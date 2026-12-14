@@ -7,7 +7,7 @@
 <link href="https://nmairesearch.com/game-vault/hu/" hreflang="hu" rel="alternate"/>
 <link href="https://nmairesearch.com/game-vault/" hreflang="x-default" rel="alternate"/>
     <meta name="description" content="Game Vault: a community home for games made with any AI model. Play in your browser, share yours, rate the rest.">
-    <meta property="og:title" content="Game Vault: games made with AI, playable in your browser">
+    <meta property="og:title" content="Game Vault: games made with AI, most playable in your browser">
     <meta property="og:description" content="Games made with any AI model are welcome here. Play free browser games people vibe-coded with AI, submit yours, rate the rest. No ads, no accounts, no tracking.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://nmairesearch.com/game-vault/">
@@ -15,7 +15,7 @@
 <meta content="hu_HU" property="og:locale:alternate"/>
     <meta name="twitter:card" content="summary">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b0c10'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8C%8C%3C/text%3E%3C/svg%3E">
-    <title>Game Vault | Games made with AI, playable in your browser</title>
+    <title>Game Vault | Games made with AI, most playable in your browser</title>
     <link rel="stylesheet" href="vault.css">
     <script src="theme.js"></script>
     <script defer src="survey-field.js"></script>
@@ -34,7 +34,7 @@
 <div>
 <p class="eyebrow">Game Vault</p>
 <h1 id="vault-title">Games you can play</h1>
-<p class="lede">A community home for games made with AI, built by describing what you want and shaping it prompt by prompt. Almost every game plays right in your browser: no installs, no accounts, no tracking. A game too big for the site links to its own download page. From one-prompt jam toys to games iterated on for months, both belong here.</p>
+<p class="lede">A community home for games made with AI, built by describing what you want and shaping it prompt by prompt. Almost every game plays right in your browser: no installs, no accounts, no tracking. A game made with an engine such as Unreal or Unity, or too big for the site, links to its own page. From one-prompt jam toys to games iterated on for months, both belong here.</p>
 <p class="no-ads">No ads, in the vault or in any of its games.</p>
 <div class="cta-row">
 <a class="btn btn-primary" href="#games">Play the games</a>
@@ -44,7 +44,7 @@
 <aside class="hero-panel" id="how" aria-labelledby="how-title">
 <h2 id="how-title">How it works</h2>
 <ol class="steps">
-<li><h3>Play</h3><p>Almost every game in the vault runs right in your browser; a game too big for the site links to its own download page.</p></li>
+<li><h3>Play</h3><p>Almost every game in the vault runs right in your browser; an engine game or a game too big for the site links to its own page.</p></li>
 <li><h3>Share</h3><p>Games made with any AI model are welcome. Open a game submission issue on GitHub or send a pull request.</p></li>
 <li><h3>Rate and discuss</h3><p>Most games have their own discussion thread for reactions, ratings, and feedback to the creator. No GitHub account? Each game also has a link to the feedback page.</p></li>
 </ol>
@@ -53,7 +53,7 @@
 
 <section class="games" id="games" aria-labelledby="games-title">
 <div class="section-head"><h2 id="games-title">The games</h2><a href="https://github.com/NMAIResearch/game-vault/issues/new/choose">Submit your game</a></div>
-<div class="filters" id="filters" role="group" aria-label="Filter games by tag"></div>
+<div class="filters" id="filters" role="group" aria-label="Filter games"></div>
 <p class="filter-status" id="filter-status" role="status"></p>
 <div class="grid" id="grid"></div>
 <noscript><p class="notice">The catalogue needs JavaScript to list the games. Browse the <a href="https://github.com/NMAIResearch/game-vault/tree/main/games">games folder on GitHub</a>.</p></noscript>
@@ -118,7 +118,16 @@
         return node;
     }
 
-    const PLATFORMS = { browser: "Runs in your browser", linux: "Linux download" };
+    const PLATFORMS = { browser: "Runs in your browser", "browser-elsewhere": "Plays in the browser on its maker's page", linux: "Linux download", windows: "Windows download", macos: "macOS download" };
+    const SYSTEMS = { linux: "Linux", windows: "Windows", macos: "macOS" };
+    const own = (map, key) => Object.prototype.hasOwnProperty.call(map, key);
+    // Where a game runs: one platform or a list. Several downloads are named in one phrase.
+    function whereItRuns(platform) {
+        const list = [...new Set((Array.isArray(platform) ? platform : [platform]).filter(x => typeof x === "string").map(x => x.trim()).filter(Boolean))];
+        const names = list.filter(x => own(SYSTEMS, x)).map(x => SYSTEMS[x]);
+        if (names.length > 1 && names.length === list.length) return "Download for " + names.join(", ");
+        return list.map(x => own(PLATFORMS, x) ? PLATFORMS[x] : x).join(" · ");
+    }
 
     function card(g) {
         const id = encodeURIComponent(g.id);
@@ -127,9 +136,10 @@
         const play = external ? g.external_url : "games/" + id + "/";
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
+        if (g.phone === true) article.append(make("p", { className: "phone-line" }, [glyph("📱 "), "Plays on phones"]));
         article.append(make("p", { className: "vibe-line", text: g.vibe || "" }));
         // Where the game runs and what it was built with; the maker stands at the foot of the card.
-        const where = Object.prototype.hasOwnProperty.call(PLATFORMS, g.platform) ? PLATFORMS[g.platform] : (typeof g.platform === "string" ? g.platform : "");
+        const where = whereItRuns(g.platform);
         const credit = [where, g.built_with ? "built with " + g.built_with : ""].filter(Boolean).join(" · ");
         if (credit) article.append(make("p", { className: "credit-line", text: credit }));
         const tags = g.tags || [];
@@ -138,7 +148,7 @@
         const r = ratings[g.id];
         if (r && (r.up + r.heart + r.eyes + r.comments) > 0) details.push(ratingNode(r));
         if (isWebLink(g.full_version_url)) details.push(make("span", { className: "paid", text: "demo, full version available" }));
-        if (external && g.external_note) details.push(make("span", { className: "external-note", text: g.external_note }));
+        if (external) details.push(make("span", { className: "external-note", text: g.external_note || "hosted by its maker" }));
         const meta = make("p", { className: "meta" });
         details.forEach((item, i) => { if (i) meta.append(" · "); meta.append(item); });
         article.append(meta);
@@ -160,20 +170,26 @@
         return article;
     }
 
+    // The phone filter is not a tag: it shows the games marked "phone": true in games.json.
+    const PHONE = Symbol("phone");
+    const matches = (g, tag) => tag === PHONE ? g.phone === true : (g.tags || []).includes(tag);
+
     function render(tag) {
-        const shown = tag ? games.filter(g => (g.tags || []).includes(tag)) : games;
+        const shown = tag ? games.filter(g => matches(g, tag)) : games;
         if (!shown.length) { emptyState(); return; }
         grid.replaceChildren(...shown.map(card));
     }
 
     function buildFilters() {
         const allTags = [...new Set(games.flatMap(g => g.tags || []))];
-        if (!allTags.length) return;
+        const hasPhone = games.some(g => g.phone === true);
+        if (!allTags.length && !hasPhone) return;
         const buttons = [];
         const choose = (button, tag) => {
             buttons.forEach(b => b.setAttribute("aria-pressed", String(b === button)));
             render(tag);
-            const count = tag ? games.filter(g => (g.tags || []).includes(tag)).length : games.length;
+            const count = tag ? games.filter(g => matches(g, tag)).length : games.length;
+            if (tag === PHONE) { status.textContent = "Showing " + count + (count === 1 ? " game that plays" : " games that play") + " on phones."; return; }
             status.textContent = tag
                 ? "Showing " + count + (count === 1 ? " game" : " games") + " tagged #" + tag + "."
                 : "Showing all games.";
@@ -186,6 +202,7 @@
             return button;
         };
         add("All", null).setAttribute("aria-pressed", "true");
+        if (hasPhone) add("On phones", PHONE).prepend(glyph("📱 "));
         for (const tag of allTags) add("#" + tag, tag);
     }
 
