@@ -119,7 +119,7 @@
     <div class="label">Options</div>
     <div class="row">
       <label class="opt"><input type="checkbox" id="optBeat"> <span id="beatText">Soft beat</span></label>
-      <label class="opt" id="buzzOption" hidden><input type="checkbox" id="optBuzz"> Vibrate on hit</label>
+      <label class="opt" id="buzzOption" hidden><input type="checkbox" id="optBuzz"> Vibrate on hit (can freeze touch and sound on some phones)</label>
       <label class="opt">Speed <input type="range" id="optSpeed" min="1" max="5" step="1"> <output id="speedOut"></output></label>
       <label class="opt">Volume <input type="range" id="optVol" min="0" max="100" step="5"> <output id="volOut"></output></label>
       <label class="opt">Bass <input type="range" id="optBass" min="0" max="12" step="1"> <output id="bassOut"></output></label>
@@ -389,7 +389,7 @@ function alignSkip(buf, ref) {
 /* ---------- settings and best scores ---------- */
 
 const STORE = "midnight-strings";
-const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, buzz: true, speed: 3, vol: 80, bass: 6, offset: 0, look: "hills", move: true };
+const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, vibrate: false, speed: 3, vol: 80, bass: 6, offset: 0, look: "hills", move: true };
 const settings = Object.assign({}, defaults, read(STORE + ":settings"));
 if (!SONGS.some(s => s.id === settings.song)) settings.song = defaults.song;
 const LOOKS = ["hills", "bigbang", "twin"];
@@ -558,9 +558,10 @@ function feedbackSound(ok) {
   g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
   o.connect(g); g.connect(run.bus); o.start(now); o.stop(now + 0.06); o.onended = () => { o.disconnect(); g.disconnect(); };
 }
+// Off unless the player wants it: some phones freeze the touch screen and cut the sound while they vibrate.
 const HIT_BUZZ_MS = 20;
 function feedbackBuzz() {
-  if (!settings.buzz || typeof navigator.vibrate !== "function") return;
+  if (!settings.vibrate || typeof navigator.vibrate !== "function") return;
   try {
     navigator.vibrate(HIT_BUZZ_MS);
   } catch {
@@ -1180,18 +1181,20 @@ function drawHud(T, now) {
 // How well does the game run on this device? With ?speed at the end of the address a few lines at the bottom say it, for the
 // last seconds and for the whole song. Nothing is sent anywhere.
 const told = new URLSearchParams(location.search).has("speed") ? (() => {
-  const box = document.body.appendChild(document.createElement("pre")), calls = [], list = [], none = { n: 0, late: 0, worst: 0, time: 0 }, whole = { ...none }, ua = navigator.userAgent || "", device = `${(ua.match(/iPhone|iPad|Android|Windows|Mac|Linux/) || [""])[0]} ${(ua.match(/Firefox\/\d+|Edg\/\d+|SamsungBrowser\/\d+|Chrome\/\d+|Version\/\d+/) || [""])[0]}`; let last = 0, beat = 0, at = 0, of = null, off = 0, jump = 0, song = "";
+  const box = document.body.appendChild(document.createElement("pre")), calls = [], list = [], none = { n: 0, late: 0, worst: 0, time: 0 }, whole = { ...none }, ua = navigator.userAgent || "", device = `${(ua.match(/iPhone|iPad|Android/) || ua.match(/Windows|Mac|Linux/) || [""])[0]} ${(ua.match(/Firefox\/\d+|Edg\/\d+|SamsungBrowser\/\d+|Chrome\/\d+|Version\/\d+/) || [""])[0]}`; let last = 0, beat = 0, at = 0, of = null, off = 0, jump = 0, song = "", wait = 0;
   box.style.cssText = "position:fixed;bottom:6px;right:6px;margin:0;padding:3px 6px;font:10px/13px monospace;color:#dfe8ff;background:rgba(0,0,0,.65);pointer-events:none;z-index:9";
+  // How long a touch waits until the game hears of it: long waits mean that the phone itself was busy.
+  addEventListener("pointerdown", (e) => { if (playing()) wait = Math.max(wait, performance.now() - e.timeStamp); }, true);
   const sum = (w) => `${w.time ? Math.round((1000 * w.n) / w.time) : 0}/s, late ${w.late} of ${w.n}, worst ${Math.round(w.worst)} ms`;
   return {
     call(now) { if (beat) calls.push(now - beat); beat = now; if (calls.length > 240) calls.shift(); },
     drew(now, T) {
-      const dt = now - last, o = T * 1000 - now; last = now; if (of !== run) { of = run; off = o; if (run) { Object.assign(whole, none); jump = 0; } }
+      const dt = now - last, o = T * 1000 - now; last = now; if (of !== run) { of = run; off = o; if (run) { Object.assign(whole, none); jump = wait = 0; } }
       if (playing() && T > 0 && dt > 0 && dt < 1000) { const late = dt > Math.max(9, 1.45 * tick); list.push([now, dt, late]); whole.n++; whole.time += dt; whole.late += late; whole.worst = Math.max(whole.worst, dt); jump = Math.max(jump, Math.abs(o - off)); } off = o;
       if (now - at < 1000) return; at = now; while (list.length && now - list[0][0] > 5000) list.shift();
       const own = [...calls].sort((a, b) => a - b)[calls.length >> 2] || 0, part = { n: list.length, late: list.filter((x) => x[2]).length, worst: Math.max(0, ...list.map((x) => x[1])), time: list.reduce((a, x) => a + x[1], 0) };
       if (whole.n) song = `song ${sum(whole)}\n`;
-      box.textContent = `${playing() ? "now  " + sum(part) : "play a song, then read this"}\n${song}screen ${own ? Math.round(1000 / own) : "?"}/s, sound clock jumps ${jump.toFixed(1)} ms\nsharp ${dpr.toFixed(1)} of ${(window.devicePixelRatio || 1).toFixed(1)}, background ${space && !broken[kind()] ? ["full", "half", "quarter", "still"][ease] : "none"}${least ? ", capped" : ""}\n${W}x${H}, ${device}${pen.fast ? "" : ", no graphics card"}`;
+      box.textContent = `${playing() ? "now  " + sum(part) : "play a song, then read this"}\n${song}screen ${own ? Math.round(1000 / own) : "?"}/s, sound clock jumps ${jump.toFixed(1)} ms\nsharp ${dpr.toFixed(1)} of ${(window.devicePixelRatio || 1).toFixed(1)}, background ${space && !broken[kind()] ? ["full", "half", "quarter", "still"][ease] : "none"}${least ? ", capped" : ""}\nlongest wait of a touch ${Math.round(wait)} ms, vibration ${settings.vibrate ? "on" : "off"}\n${W}x${H}, ${device}${pen.fast ? "" : ", no graphics card"}`;
     },
   };
 })() : null;
@@ -1336,7 +1339,7 @@ function renderMenu() {
   $("#optBeat").disabled = false;
   $("#beatText").textContent = "Beat guide: click + pulse";
   $("#buzzOption").hidden = typeof navigator.vibrate !== "function";
-  $("#optBuzz").checked = settings.buzz;
+  $("#optBuzz").checked = settings.vibrate;
   $("#optSpeed").value = settings.speed; $("#speedOut").textContent = ["Slowest", "Slow", "Medium", "Fast", "Fastest"][settings.speed - 1];
   $("#optVol").value = settings.vol; $("#volOut").textContent = settings.vol + "%";
   $("#optBass").value = settings.bass; $("#bassOut").textContent = "+" + settings.bass + " dB";
@@ -1389,7 +1392,7 @@ for (const b of lookButtons) b.addEventListener("click", () => setLook(b.dataset
 for (const b of moveBoxes) b.addEventListener("change", () => { settings.move = b.checked; save(); showLook(); });
 addEventListener("keydown", (e) => { if (e.code === "KeyV" && !e.repeat && !calibration && !e.ctrlKey && !e.metaKey && !e.altKey) setLook(LOOKS[(LOOKS.indexOf(settings.look) + 1) % LOOKS.length]); });
 $("#optBeat").addEventListener("change", (e) => { settings.beat = e.target.checked; save(); });
-$("#optBuzz").addEventListener("change", (e) => { settings.buzz = e.target.checked; save(); });
+$("#optBuzz").addEventListener("change", (e) => { settings.vibrate = e.target.checked; save(); });
 $("#optSpeed").addEventListener("input", (e) => { settings.speed = Number(e.target.value); save(); renderMenu(); });
 $("#optVol").addEventListener("input", (e) => { settings.vol = Number(e.target.value); if (master) master.gain.value = settings.vol / 100; save(); $("#volOut").textContent = settings.vol + "%"; });
 $("#optBass").addEventListener("input", (e) => { settings.bass = Number(e.target.value); if (shelf) shelf.gain.value = settings.bass; save(); $("#bassOut").textContent = "+" + settings.bass + " dB"; });
