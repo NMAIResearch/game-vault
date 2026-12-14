@@ -2,11 +2,11 @@
 
 **Games made with AI, playable in your browser.**
 
-A community home for games made with AI, built by describing what you want and shaping it prompt by prompt. Every game plays right in your browser: no installs, no accounts, no tracking. From one-prompt jam toys to games iterated on for months, both belong here.
+A community home for games made with AI, built by describing what you want and shaping it prompt by prompt. Almost every game plays right in your browser: no installs, no accounts, no tracking. A game too big for the site links to its own download page. From one-prompt jam toys to games iterated on for months, both belong here.
 
-🎮 **Play:** every game in the vault runs right in your browser.
+🎮 **Play:** almost every game in the vault runs right in your browser; a game too big for the site links to its own download page.
 📤 **Share:** built something with Claude (or another model)? Submit it with a game submission issue on GitHub, or send a pull request.
-💬 **Rate and discuss:** each game has its own discussion thread for reactions, ratings, and feedback to the creator. No GitHub account? Each game's card and rating page links to the site's [feedback page](https://nmairesearch.com/feedback/).
+💬 **Rate and discuss:** most games have their own discussion thread for reactions, ratings, and feedback to the creator. No GitHub account? Each game's card and rating page links to the site's [feedback page](https://nmairesearch.com/feedback/).
 
 ---
 
