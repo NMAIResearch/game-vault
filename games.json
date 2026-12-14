@@ -1,5 +1,40 @@
 [
   {
+    "id": "tic-tac-toe",
+    "title": "Tic Tac Toe",
+    "vibe": "well, it is exactly what you expect",
+    "vibe_hu": "nos, pontosan az, amire számít",
+    "tags": ["classic", "casual"],
+    "platform": "browser",
+    "phone": true,
+    "made_by": "DonatOtvosDev",
+    "built_with": "Claude (Sonnet)",
+    "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/3"
+  },
+  {
+    "id": "pond-paths",
+    "title": "Pond Paths",
+    "vibe": "laying paving stones around a pond feels simple until two straight paths want the same corner: four boards, each with a fewest-strips target",
+    "vibe_hu": "egyszerűnek tűnik kikövezni a tó partját, amíg két egyenes ösvény ugyanazt a sarkot nem akarja: négy pálya, mindegyiken cél a lehető legkevesebb sáv",
+    "tags": ["puzzle", "calm"],
+    "platform": "browser",
+    "phone": true,
+    "made_by": "ModuMath team",
+    "built_with": "OpenAI Codex"
+  },
+  {
+    "id": "afterchime",
+    "title": "Afterchime",
+    "vibe": "small rules, living patterns: invent a pattern that walks, then make two copies ring faraway bells on the same beat. A free demo with 13 puzzles and a sandbox",
+    "vibe_hu": "apró szabályok, élő minták: találjon ki egy vándorló mintát, és érje el, hogy két másolata ugyanarra az ütemre szólaltasson meg távoli harangokat. Ingyenes demó 13 fejtörővel és szabad játéktérrel",
+    "tags": ["puzzle", "calm", "music"],
+    "platform": "browser",
+    "phone": true,
+    "made_by": "EHeimiss",
+    "built_with": "OpenAI Codex",
+    "full_version_url": "https://eheimiss.itch.io/afterchime"
+  },
+  {
     "id": "fact-checkmate",
     "title": "Fact Checkmate",
     "vibe": "chess against a bot that talks a big game: check its claims",
@@ -22,18 +57,6 @@
     "made_by": "NMAI Research",
     "built_with": "Claude (Opus 5.5)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/6"
-  },
-  {
-    "id": "tic-tac-toe",
-    "title": "Tic Tac Toe",
-    "vibe": "well, it is exactly what you expect",
-    "vibe_hu": "nos, pontosan az, amire számít",
-    "tags": ["classic", "casual"],
-    "platform": "browser",
-    "phone": true,
-    "made_by": "DonatOtvosDev",
-    "built_with": "Claude (Sonnet)",
-    "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/3"
   },
   {
     "id": "hungry-horizon",
@@ -113,28 +136,5 @@
     "external_label_hu": "Próbálja ki az itch.io-n",
     "external_note": "too big for the NMAI site: a Linux download on itch.io",
     "external_note_hu": "túl nagy az NMAI-oldalhoz: linuxos letöltés az itch.io-n"
-  },
-  {
-    "id": "pond-paths",
-    "title": "Pond Paths",
-    "vibe": "laying paving stones around a pond feels simple until two straight paths want the same corner: four boards, each with a fewest-strips target",
-    "vibe_hu": "egyszerűnek tűnik kikövezni a tó partját, amíg két egyenes ösvény ugyanazt a sarkot nem akarja: négy pálya, mindegyiken cél a lehető legkevesebb sáv",
-    "tags": ["puzzle", "calm"],
-    "platform": "browser",
-    "phone": true,
-    "made_by": "ModuMath team",
-    "built_with": "OpenAI Codex"
-  },
-  {
-    "id": "afterchime",
-    "title": "Afterchime",
-    "vibe": "small rules, living patterns: invent a pattern that walks, then make two copies ring faraway bells on the same beat. A free demo with 13 puzzles and a sandbox",
-    "vibe_hu": "apró szabályok, élő minták: találjon ki egy vándorló mintát, és érje el, hogy két másolata ugyanarra az ütemre szólaltasson meg távoli harangokat. Ingyenes demó 13 fejtörővel és szabad játéktérrel",
-    "tags": ["puzzle", "calm", "music"],
-    "platform": "browser",
-    "phone": true,
-    "made_by": "EHeimiss",
-    "built_with": "OpenAI Codex",
-    "full_version_url": "https://eheimiss.itch.io/afterchime"
   }
 ]
