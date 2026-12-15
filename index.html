@@ -147,7 +147,10 @@
         const details = [];
         const r = ratings[g.id];
         if (r && (r.up + r.heart + r.eyes + r.comments) > 0) details.push(ratingNode(r));
-        if (isWebLink(g.full_version_url)) details.push(make("span", { className: "paid", text: "demo, full version available" }));
+        // A free game may name its full version in its own words (full_version_note); otherwise the card reads as a paid game's demo.
+        if (isWebLink(g.full_version_url)) details.push(g.full_version_note
+            ? make("span", { className: "full-note", text: g.full_version_note })
+            : make("span", { className: "paid", text: "demo, full version available" }));
         if (external) details.push(make("span", { className: "external-note", text: g.external_note || "hosted by its maker" }));
         const meta = make("p", { className: "meta" });
         details.forEach((item, i) => { if (i) meta.append(" · "); meta.append(item); });

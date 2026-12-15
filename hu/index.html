@@ -150,7 +150,11 @@
         const details = [];
         const r = ratings[g.id];
         if (r && (r.up + r.heart + r.eyes + r.comments) > 0) details.push(ratingNode(r));
-        if (isWebLink(g.full_version_url)) details.push(make("span", { className: "paid", text: "demó, teljes változat is elérhető" }));
+        // A free game may name its full version in its own words (full_version_note); otherwise the card reads as a paid game's demo.
+        const fullNote = g.full_version_note_hu || g.full_version_note;
+        if (isWebLink(g.full_version_url)) details.push(fullNote
+            ? make("span", { className: "full-note", text: fullNote })
+            : make("span", { className: "paid", text: "demó, teljes változat is elérhető" }));
         const externalNote = g.external_note_hu || g.external_note;
         if (external) details.push(make("span", { className: "external-note", text: externalNote || "a készítő oldalán elérhető" }));
         const meta = make("p", { className: "meta" });

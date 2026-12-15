@@ -128,13 +128,11 @@
     "vibe": "an auto battler: pick a crew of six fighters and lead them through a league of up to twenty rounds",
     "vibe_hu": "automata csatajáték: válasszon hat harcosból álló csapatot, és vigye végig egy legfeljebb húszfordulós ligán",
     "tags": ["strategy", "action"],
-    "platform": "linux",
+    "platform": ["browser", "linux"],
     "made_by": "NMAI Research",
     "built_with": "OpenAI Codex, Claude",
-    "external_url": "https://nmai-games.itch.io/crew-league-auto-battler",
-    "external_label": "Try it on itch.io",
-    "external_label_hu": "Próbálja ki az itch.io-n",
-    "external_note": "too big for the NMAI site: a Linux download on itch.io",
-    "external_note_hu": "túl nagy az NMAI-oldalhoz: linuxos letöltés az itch.io-n"
+    "full_version_url": "https://nmai-games.itch.io/crew-league-auto-battler",
+    "full_version_note": "browser edition, full game free on itch.io",
+    "full_version_note_hu": "böngészős kiadás, a teljes játék ingyenes az itch.io-n"
   }
 ]
