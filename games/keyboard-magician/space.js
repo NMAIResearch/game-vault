@@ -78,6 +78,12 @@ const Space = (() => {
   const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
 const float PI = 3.14159265358979, TAU = 6.28318530717959, NS = ${NS}.0, NP = ${NP}.0, NU = ${NU}.0, PMAX = ${PMAX}, SPLIT = ${SPLIT}, AMAX = ${AMAX}, UMAX = ${UMAX}, CELLS = ${CELLS}.0;
+// Where the shader language promises nothing (registry.khronos.org/OpenGL-Refpages/es3.0), a strict chip may answer "no
+// number", and the glow would spread it: so a square instead of a power of what may be below zero, an angle whose second
+// part is never 0, and a smooth step written out, which also runs the other way.
+float sq(float x) { return x * x; }
+float angle(float y, float x) { return atan(y, abs(x) < 1e-20 ? 1e-20 : x); }
+float ramp(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 `;
   const QUAD = HEAD + `out vec2 uv; void main() { vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); uv = 0.5 * p + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
   // Smooth random patterns. "per" makes them repeat along z after that many cells (0: never).
@@ -135,7 +141,7 @@ uniform vec3 uHot, uMid, uCool; uniform float uBeam; uniform vec4 uCore; // colo
 out vec4 o;
 vec4 gas(vec3 X, float r, vec3 dir, float on) {
   float rr = max(r, 1.01), left = (pow(rr, 1.5) - pow(uDisc.x, 1.5)) / (1.5 * uInflow.y); // way still to go, in turns of the clock at r = 1
-  vec3 n = around(tGas, vec2((atan(X.z, X.x) * uStreak.y + uInflow.x * log(rr / uDisc.x) / uInflow.y) / TAU, (uTime * uInflow.z + uInflow.x * left) * 0.13 / CELLS)).rgb;
+  vec3 n = around(tGas, vec2((angle(X.z, X.x) * uStreak.y + uInflow.x * log(rr / uDisc.x) / uInflow.y) / TAU, (uTime * uInflow.z + uInflow.x * left) * 0.13 / CELLS)).rgb;
   if (on < 0.5 || r < uDisc.x * 0.9 || r > uDisc.y * 1.25) return vec4(0.0);
   float st = mix(1.0, 0.18 + 1.25 * smoothstep(0.25, 0.8, n.x) * (0.35 + 1.1 * n.y) + 0.5 * pow(n.z, 7.0), uStreak.x);
   float x = (r - uDisc.x) / (uDisc.y - uDisc.x), edge = smoothstep(-0.015, 0.06, x) * (1.0 - smoothstep(0.5, 1.12, x + 0.35 * (n.x - 0.5)));
@@ -147,7 +153,7 @@ vec4 gas(vec3 X, float r, vec3 dir, float on) {
 }
 void main() {
   vec2 p = (gl_FragCoord.xy + uJit - uHole) * uK; float ta = max(length(p), 1e-6), al = atan(ta), s = rayOf(al); vec3 e = (p.x * uR + p.y * uUp) / ta;
-  float ph = atan(-uC.y, e.y); if (ph < 0.0) ph += PI;
+  float ph = angle(-uC.y, e.y); if (ph < 0.0) ph += PI;
   vec3 col = vec3(0.0); float T = 1.0, dp = PMAX / (NP - 1.0);
   for (int k = 0; k < 2; k++) {
     float q = ph + float(k) * PI, u = look(s, q), r = 1.0 / clamp(u, 0.004, 1.5), du = (look(s, q + dp) - look(s, q - dp)) / (2.0 * dp);
@@ -157,9 +163,9 @@ void main() {
   float open = smoothstep(uAc, uAc + 1.5 * uK, al);
   col += T * open * texture(tSky, gl_FragCoord.xy / uRes).rgb;
   if (uCore.a > 0.0) {
-    float b = al / uAc, run = log(b + 0.02), an = atan(p.y, p.x) / TAU;
+    float b = al / uAc, run = log(b + 0.02), an = angle(p.y, p.x) / TAU;
     float boil = around(tRay, vec2(an, run * 0.11 - uTime * 0.008)).a, fine = around(tRay, vec2(an, run * 0.15 - uTime * 0.014)).b;
-    float rim = exp(-pow((1.0 - b) / 0.045, 2.0)) * (0.35 + 1.1 * boil);
+    float rim = exp(-sq((1.0 - b) / 0.045)) * (0.35 + 1.1 * boil);
     col += T * (1.0 - open) * uCore.a * (uCore.rgb * (2.6 * exp(-b * b * 5.0) + (0.12 + 1.5 * boil * boil * (0.35 + 1.3 * fine)) * (1.0 - 0.45 * b)) + vec3(0.75, 0.88, 1.0) * 1.3 * rim);
   }
   o = vec4(col * uGain, T * open * uGain);
@@ -179,7 +185,7 @@ uniform vec3 uGlow;  // brightness of the burst, its reach in mouth radii, brigh
 uniform vec4 uHeart; // the bare heart of light: brightness, size, rays near it, their reach
 out vec4 o;
 void main() {
-  vec2 a = gl_FragCoord.xy - uFrom, b = gl_FragCoord.xy - uTo; float la = max(length(a), 1e-3), q = la / uMouth, t = log(la / max(length(b), 1e-3)), s = atan(a.y * b.x - a.x * b.y, dot(a, b)) / TAU, lq = log(q + 0.05);
+  vec2 a = gl_FragCoord.xy - uFrom, b = gl_FragCoord.xy - uTo; float la = max(length(a), 1e-3), q = la / uMouth, t = log(la / max(length(b), 1e-3)), s = angle(a.y * b.x - a.x * b.y, dot(a, b)) / TAU, lq = log(q + 0.05);
   vec3 n = around(tThread, vec2(s, (t * 0.8 - uFlow * 0.8) / CELLS)).rgb;
   float ray0 = around(tRay, vec2(s, (t * 0.16 - uFlow * 0.16) / CELLS + 0.4)).b, near = around(tRay, vec2(s, (lq * 0.8 - uFlow * 0.8) / CELLS + 0.2)).r, spike = around(tRay, vec2(s, (lq * 0.24 - uFlow * 0.32) / CELLS + 0.7)).g;
   float threads = smoothstep(0.3, 0.75, n.x) * (0.25 + 1.2 * smoothstep(0.3, 0.8, n.y)) + 0.9 * pow(n.z, 9.0) * smoothstep(0.25, 0.6, n.x), far = max(0.0, q - 0.8);
@@ -208,7 +214,7 @@ layout(location = 0) in vec4 aPos; layout(location = 1) in vec4 aCol;
 // quick half way, so that nothing large moves fast at the edge of sight, which is what makes people dizzy.
 float calm(float s) { float h = sin(0.5 * s); return h * h; }
 float way(float f) { return mod(aPos.x + uFlow * f * aPos.w * calm(aPos.y) + uSpan, 2.0 * uSpan) - uSpan; }
-float shown(vec2 at, float t) { vec2 z = (at - uClear.xy) / uClear.zw; return uBright * mix(0.2, 1.0, smoothstep(0.0, 1.0, length(z))) * smoothstep(uSpan, uSpan - 0.6, abs(t)) * smoothstep(uStart, uStart * 1.4, length(at - uFrom) / uMouth); }
+float shown(vec2 at, float t) { vec2 z = (at - uClear.xy) / uClear.zw; return uBright * mix(0.2, 1.0, smoothstep(0.0, 1.0, length(z))) * ramp(uSpan, uSpan - 0.6, abs(t)) * smoothstep(uStart, uStart * 1.4, length(at - uFrom) / uMouth); }
 `;
   const DUST = HEAD + RIDE + `out vec3 vCol;
 void main() {
@@ -277,7 +283,7 @@ vec3 moon(vec2 q) {
   float sea = spot(w, -0.30, 0.50, 0.30, 0.27) + spot(w, 0.25, 0.45, 0.19, 0.18) + spot(w, 0.44, 0.16, 0.24, 0.18) + 0.9 * spot(w, 0.82, 0.29, 0.07, 0.10) + spot(w, 0.70, -0.07, 0.13, 0.18) + 0.9 * spot(w, 0.50, -0.26, 0.09, 0.09)
     + spot(w, -0.68, 0.18, 0.20, 0.38) + spot(w, -0.42, -0.05, 0.22, 0.15) + spot(w, -0.24, -0.32, 0.22, 0.16) + 0.95 * spot(w, -0.58, -0.40, 0.10, 0.11) + 0.75 * spot(w, 0.0, 0.80, 0.50, 0.05) + 0.6 * spot(w, 0.05, 0.22, 0.10, 0.08);
   sea = smoothstep(0.30, 0.72, sea + 0.30 * (fbm(vec3(q * 11.0, 3.0), 5, 0.0) - 0.5));
-  vec2 t = q - vec2(-0.12, -0.70); float an = atan(t.y, t.x), ray = pow(n1(an * 5.0 + 20.0, 3.0), 4.0) * exp(-length(t) * 1.5), bright = exp(-dot(t, t) * 260.0) + 0.6 * exp(-dot(q - vec2(-0.32, 0.15), q - vec2(-0.32, 0.15)) * 420.0) + 0.5 * exp(-dot(q - vec2(-0.66, 0.39), q - vec2(-0.66, 0.39)) * 600.0);
+  vec2 t = q - vec2(-0.12, -0.70); float an = angle(t.y, t.x), ray = pow(n1(an * 5.0 + 20.0, 3.0), 4.0) * exp(-length(t) * 1.5), bright = exp(-dot(t, t) * 260.0) + 0.6 * exp(-dot(q - vec2(-0.32, 0.15), q - vec2(-0.32, 0.15)) * 420.0) + 0.5 * exp(-dot(q - vec2(-0.66, 0.39), q - vec2(-0.66, 0.39)) * 600.0);
   float light = mix(0.92, 0.36, sea) * (0.86 + 0.28 * fbm(vec3(q * 9.0, 4.0), 5, 0.0)) + 0.30 * ray + 0.45 * bright;
   return vec3(1.0, 0.955, 0.86) * light * (0.55 + 0.45 * pow(z, 0.45));
 }
@@ -346,10 +352,10 @@ void main() {
       float lo = at - dz, hi = at; for (int i = 0; i < 6; i++) { float m = 0.5 * (lo + hi); if (range(vec2(X, m)).x > y) hi = m; else lo = m; }
       vec4 r = range(vec2(X, hi)); float up = 1.0 / sqrt(1.0 + r.y * r.y + r.z * r.z), snow = smoothstep(0.50, 0.72, up + 0.25 * (n2(vec2(X, hi) * 60.0) - 0.5)) * smoothstep(0.03, 0.10, y);
       c = mix(vec3(0.20, 0.21, 0.24), vec3(0.85, 0.88, 0.95), snow) * (vec3(0.50, 0.58, 0.78) * 0.17 * r.w + vec3(0.030, 0.044, 0.090) * (0.5 + 0.5 * up));
-      c = mix(c, mist * 0.95, clamp(0.34 + 0.18 * hi + 0.62 * smoothstep(0.085, 0.0, y), 0.0, 0.97)); far = 0.9;
+      c = mix(c, mist * 0.95, clamp(0.34 + 0.18 * hi + 0.62 * ramp(0.085, 0.0, y), 0.0, 0.97)); far = 0.9;
     }
   }
-  if (far < 0.0) { c = heaven(p); far = 1.0; c = mix(c, mist, 0.85 * smoothstep(0.50, 0.40, p.y)); }
+  if (far < 0.0) { c = heaven(p); far = 1.0; c = mix(c, mist, 0.85 * ramp(0.50, 0.40, p.y)); }
   o = vec4(c, far);
 }`;
   // Each picture: wisps of mist drift between the ridges, slower the further away they are.
@@ -375,7 +381,7 @@ void main() {
   const FLYV = HEAD + PLACE + `uniform float uPx, uTime, uPulse; layout(location = 0) in vec4 aPos; layout(location = 1) in vec4 aCol; out vec4 vCol;
 void main() {
   float r = aPos.w, t = uTime * (0.10 + 0.12 * fract(r * 7.0)) + 60.0 * r; vec2 go = vec2(sin(t) + 0.5 * sin(2.3 * t + 9.0 * r), 0.7 * cos(1.2 * t + 3.0 * r) + 0.3 * sin(2.9 * t)) * 0.026 * uZoom * (0.6 + 0.5 * aPos.z), at = vec2(aPos.x * 0.5 * uRes.x / uRes.y, aPos.y) + go;
-  float glow = pow(0.5 + 0.5 * sin(uTime * (0.45 + 0.5 * fract(r * 13.0)) + 90.0 * r), 2.0); gl_Position = vec4(2.0 * (at * uRes.y + vec2(0.5 * uRes.x, 0.0)) / uRes - 1.0, 0.0, 1.0);
+  float glow = sq(0.5 + 0.5 * sin(uTime * (0.45 + 0.5 * fract(r * 13.0)) + 90.0 * r)); gl_Position = vec4(2.0 * (at * uRes.y + vec2(0.5 * uRes.x, 0.0)) / uRes - 1.0, 0.0, 1.0);
   gl_PointSize = max(6.0, aPos.z * uPx * 18.0); vCol = vec4(aCol.rgb, aCol.a * (0.08 + 0.92 * glow) * (0.85 + 0.35 * uPulse));
 }`;
   const FLYF = HEAD + `in vec4 vCol; out vec4 o; void main() { vec2 p = gl_PointCoord * 2.0 - 1.0; float d = dot(p, p); if (d > 1.0) discard; o = vec4(vCol.rgb * vCol.a * (1.7 * exp(-d * 70.0) + 0.17 * exp(-d * 8.0) * (1.0 - d)), 1.0); }`;
