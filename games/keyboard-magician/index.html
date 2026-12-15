@@ -190,7 +190,7 @@
 <script src="timings.js"></script>
 <script src="core.js"></script>
 <script src="space.js?72d2dfbe"></script>
-<script src="stage.js?f9c7f994"></script>
+<script src="stage.js?b9473c44"></script>
 <script>
 (() => {
 "use strict";
@@ -800,15 +800,21 @@ const cv = $("#stage"), back = $("#space"), TAU = Math.PI * 2, PHONE = matchMedi
 let g = null, pen = null, W = 0, H = 0, dpr = 1, geo = null;
 const fx = [], hues = new Map();
 function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
-function blend(hex, to, t) { const key = hex + to + t; let c = hues.get(key); if (!c) { const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16), m = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); hues.set(key, (c = `#${((m(16) << 16) | (m(8) << 8) | m(0)).toString(16).padStart(6, "0")}`)); } return c; }
+function blend(hex, to, t) { let p = hues.get(hex); if (!p) hues.set(hex, (p = new Map())); let q = p.get(to); if (!q) p.set(to, (q = new Map())); let c = q.get(t); if (!c) { const a = parseInt(hex.slice(1), 16), b = parseInt(to.slice(1), 16), m = (s) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); q.set(t, (c = `#${((m(16) << 16) | (m(8) << 8) | m(0)).toString(16).padStart(6, "0")}`)); } return c; }
 function put(p, x, y, r, a = 1, light = true) { pen.image(p, x - r, y - r, x + r, y + r, a, light); }
-const glow = (col) => pen.picture("glow" + col, 128, 128, (x) => {
+// The small pictures of each kind and colour: their names and painters are made once and kept, so that asking for one
+// while playing takes no memory.
+const kinds = new Map();
+function small(kind, col, w, h, paint) { let m = kinds.get(kind); if (!m) kinds.set(kind, (m = new Map())); let e = m.get(col); if (!e) m.set(col, (e = [kind + col, (x) => paint(x, col)])); return pen.picture(e[0], w, h, e[1]); }
+const glow = (col) => small("glow", col, 128, 128, paintGlow);
+function paintGlow(x, col) {
   const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
   for (const [t, a] of [[0, 0.95], [0.25, 0.5], [0.55, 0.14], [1, 0]]) gr.addColorStop(t, rgba(col, a));
   x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-});
+}
 // A note: a ball of saturated light with a bright heart and a crisp white rim, so it stands out from any background.
-const gem = (col) => pen.picture("gem" + col, 256, 256, (x) => {
+const gem = (col) => small("gem", col, 256, 256, paintGem);
+function paintGem(x, col) {
   let gr = x.createRadialGradient(128, 128, 52, 128, 128, 128);
   gr.addColorStop(0, rgba(col, 0.85)); gr.addColorStop(0.25, rgba(col, 0.34)); gr.addColorStop(1, rgba(col, 0)); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
   x.fillStyle = "rgba(0,0,8,0.9)"; x.beginPath(); x.arc(128, 128, 64, 0, TAU); x.fill();
@@ -818,8 +824,9 @@ const gem = (col) => pen.picture("gem" + col, 256, 256, (x) => {
   x.strokeStyle = rgba(blend(col, "#ffffff", 0.35), 0.9); x.lineWidth = 9; x.beginPath(); x.arc(128, 128, 56, 0, TAU); x.stroke();
   x.strokeStyle = "#ffffff"; x.lineWidth = 4.5; x.beginPath(); x.arc(128, 128, 59, 0, TAU); x.stroke();
   x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,0.85)"; x.lineWidth = 5; x.beginPath(); x.arc(128, 128, 43, Math.PI * 1.13, Math.PI * 1.47); x.stroke();
-});
-const flare = (col) => pen.picture("flare" + col, 256, 256, (x) => {
+}
+const flare = (col) => small("flare", col, 256, 256, paintFlare);
+function paintFlare(x, col) {
   x.globalCompositeOperation = "lighter";
   for (const turn of [0, Math.PI / 2]) {
     x.save(); x.translate(128, 128); x.rotate(turn); x.scale(1, 0.045);
@@ -827,15 +834,16 @@ const flare = (col) => pen.picture("flare" + col, 256, 256, (x) => {
     x.fillStyle = gr; x.beginPath(); x.arc(0, 0, 128, 0, TAU); x.fill(); x.restore();
   }
   const gr = x.createRadialGradient(128, 128, 0, 128, 128, 48); gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.35, rgba(col, 0.6)); gr.addColorStop(1, rgba(col, 0)); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
-});
+}
 // A comet's tail: full width at the note (bottom row), drawn to a point at the top.
-const comet = (col) => pen.picture("comet" + col, 64, 256, (x) => {
+const comet = (col) => small("comet", col, 64, 256, paintComet);
+function paintComet(x, col) {
   x.globalCompositeOperation = "lighter";
   for (const [k, a, c] of [[1, 0.2, col], [0.62, 0.3, col], [0.3, 0.5, blend(col, "#ffffff", 0.45)]]) {
     const gr = x.createLinearGradient(0, 256, 0, 0); for (let i = 0; i <= 12; i++) gr.addColorStop(i / 12, rgba(c, a * (1 - i / 12) ** 1.6));
     x.fillStyle = gr; x.beginPath(); x.moveTo(32 - 30 * k, 256); x.quadraticCurveTo(32 - 13 * k, 128, 32, 0); x.quadraticCurveTo(32 + 13 * k, 128, 32 + 30 * k, 256); x.closePath(); x.fill();
   }
-});
+}
 
 /* The background: which look, how fine, and how its work is spread over the screen's pictures. */
 const RAILS = { hills: ["#e9ecff", "#b9c6ff"], bigbang: ["#dfe6ff", "#cfe0ff"], twin: ["#d6dcff", "#c4cfff"] };
@@ -849,7 +857,7 @@ const LAST = LEVELS.length - 1, SHARE = PHONE ? 0.12 : 0.16, gaps = [], opening 
 let tick = 0, least = 0; const playing = () => run && !run.paused && !run.ended, gap = () => (PHONE && tick && !playing() ? 25 : Math.max(1, least));
 const at = { holes: PHONE ? 1 : 0, land: PHONE ? 1 : 0 }, price = { holes: 0, land: 0 }, known = { holes: false, land: false }, broken = { ...known }, kind = () => (settings.look === "hills" ? "land" : "holes"), fine = (k = kind()) => (k === "land" ? LAND : LEVELS)[at[k]];
 let laid = "", scene = null, space = null, dirty = true, pull = null, birth = null, before = 0, mean = 16, shown = 0, showAt = 0, clock = 12, clockAt = 0, spaceAt = 0, ease = 0, owed = 0, calmSince = 0, rest = 30000, tried = -1e9, sharp = 2;
-let song = null, again = true, steady = 0, tired = 0, soften = false, asking = 0, askedAt = 0, own = 0, doubt = 0, settling = 0, vain = false, waited = false, turns = 0, heavy = 0;
+let song = null, again = true, tired = 0, soften = false, asking = 0, askedAt = 0, own = 0, doubt = 0, settling = 0, vain = false, waited = false, heavy = 0, turns = 0;
 // The background moves unless the player switches that off or the device asks for less motion.
 const moving = () => settings.move && !reduceMotion;
 function begin() {
@@ -901,9 +909,12 @@ function settle(d) {
   if (ms > 6 * most) { at[k] = LAST; lay(d); } price[k] = ms; showLook();
 }
 // Watches how evenly the pictures come while a song plays. Screens change their own rhythm, phones often do it to save
-// power; thirty pictures in a row at a new even rhythm make it the new measure. But a device that is too slow can also
-// settle at half the pictures, just as evenly. So three pictures are left out then, to see how soon the screen calls
-// without them (ask). Every ninety pictures the late ones are counted, and when the drawing is too slow it gives way:
+// power, some after a touch; thirty pictures in a row at a new even rhythm make it the new measure. But a device that is
+// too slow can also settle at half the pictures, just as evenly. So three pictures are left out then, to see how soon the
+// screen calls without them (ask); once a phone's screen has been seen to change by itself twice, a new rhythm of 57 a
+// second or more is taken at once. The game never draws fewer pictures because the screen changes: a phone may choose its
+// screen's rhythm from how often a page draws, and would then stay slow. Every ninety pictures the late ones are counted,
+// and when the drawing is too slow it gives way:
 // the background gets half of its time, then a quarter. On a very fast screen that is all as long as three pictures of four
 // come in time, because a late one there is still as fresh as at 60 a second; below that every second picture is left out.
 // On other screens a phone's picture then gets less sharp, at once if it is badly needed, otherwise at the next break,
@@ -912,30 +923,37 @@ function settle(d) {
 const look = (list) => { const s = [...list].sort((a, b) => a - b), mid = s[s.length >> 1], share = (f) => s.filter(f).length / s.length; return { mid, share, even: share((d) => Math.abs(d - mid) < 0.2 * mid) > 0.9 }; };
 function pace(now) {
   const dt = now - before; before = now; if (!playing()) { gaps.length = 0; calmSince = now; if (soften) softer(); return; }
-  if (run !== song) { song = run; settling = 30; vain = false; waited = false; turns = heavy = 0; again = true; if (steady < 3) least = 0; } // each song tries a fast screen's full rhythm again, in its count-in
-  if (dt <= 0 || dt > 250 || settling-- > 0) return; mean += (dt - mean) * 0.04; gaps.push(dt); if (gaps.length % 30 || !pen.fast || !tick) return;
+  if (run !== song) { song = run; settling = 30; vain = false; waited = false; heavy = 0; again = true; least = 0; } // each song tries a fast screen's full rhythm again, in its count-in
+  if (dt <= 0 || dt > 250 || settling-- > 0) return; mean += (dt - mean) * 0.04; gaps.push(dt); if (gaps.length < 30 || gaps.length % 5 || !pen.fast || !tick) return; // the last thirty, looked at every fifth picture
   const last = look(gaps.slice(-30));
   if (last.even && last.mid > 1.45 * tick) {
-    gaps.length = 0; if (last.mid < 17.5 && (least || !PHONE)) { tick = last.mid; calmSince = now; } else { doubt = last.mid; own = 1e9; askedAt = now; asking = 3; } return;
+    gaps.length = 0; if (last.mid < 17.5 && (least || !PHONE || turns > 1)) { tick = last.mid; calmSince = now; } else { doubt = last.mid; own = 1e9; askedAt = now; asking = 3; } return;
   }
   if (gaps.length < 90) return; const end = look(gaps.slice(-8)); waited = !waited && end.even && end.mid > 1.45 * tick; if (waited) { gaps.splice(0, 60); return; } // perhaps a new rhythm: wait and see, once
-  const early = gaps.filter((d, i) => d < 0.7 * tick && !(gaps[i - 1] > 1.2 * tick)).length, all = look(gaps.splice(0)); if (all.mid < 0.75 * tick) { tick = Math.max(4, all.mid); calmSince = now; return; }
-  if (PHONE && !least && tick < 17.5 && early > 3) { least = 9.5; calmSince = now; return; } // now 120, now 60 (an early one that only makes up for a late one does not count): better an even 60
-  judge(now, all.share((d) => d > Math.max(9, 1.45 * tick)));
+  const list = gaps.splice(0), all = look(list), known = PHONE && turns > 1; if (all.mid < 0.75 * tick) { tick = Math.max(4, all.mid); calmSince = now; return; }
+  // Pictures sooner than the measure: eight or more in a row are the screen speeding up for a while (after a touch, say),
+  // and are simply drawn; scattered ones that do not just make up for a late one are a device that is now just fast
+  // enough, now not: better an even 60.
+  let early = 0; for (let i = 0, run = 0, owe = 0; i <= list.length; i++) { if (i < list.length && list[i] < 0.7 * tick) { run++; owe += !(list[i - 1] > 1.2 * tick); continue; } if (run < 8) early += owe; run = owe = 0; }
+  if (PHONE && !least && tick < 17.5 && early > 3) { least = 9.5; calmSince = now; return; }
+  // On a phone whose screen is known to change by itself, eight or more pictures in a row at about 60 a second are its
+  // rhythm for a while, and followed; fewer in a row were late.
+  let late = 0; for (let i = 0, run = 0, owe = 0; i <= list.length; i++) { const d = list[i], over = d > Math.max(9, 1.45 * tick); if (i < list.length && known && tick < 12.5 && d > 14 && d < 19.5) { run++; owe += over; continue; } if (run < 8) late += owe; run = owe = 0; if (over) late++; }
+  judge(now, late / list.length);
 }
 // Leaves pictures out and notes how soon the screen called without them. Says whether this one is to be left out too.
 function ask(now) {
   own = Math.min(own, now - askedAt); askedAt = now; if (--asking) return true; before = now;
   // The screen itself is that slow, or nothing is left that could give way: then this is the rhythm.
   if (own > 0.8 * doubt || (ease > 2 && !(PHONE && dpr > 1.21))) {
-    if (tick < 9.5 && ++turns > 1) { least = 9.5; steady++; } // a phone that keeps changing gets an even 60 for this song, at last for good
+    if (own > 0.8 * doubt) turns++; // the screen itself changed; from the second time on, a new rhythm of 57 or more is taken at once
     tick = doubt; calmSince = now;
   } else judge(now, 1); return false;
 }
 // late: the share of late pictures. More than 4 of 100 at once, or 3 of 100 for several seconds, are too many.
 function judge(now, late) {
   tired += 0.3 * (late - tired); if (late > 0.04 || tired > 0.025) { calmSince = now; tired = 0; if (now - tried < 12000) { rest = Math.min(240000, rest * 2); tried = -1e9; } giveWay(late); }
-  else if (late > 0.02) calmSince = now; else if (now - calmSince > rest) { if (ease > 0) ease--; else if (least && again && steady < 3) { least = 0; again = false; } else return; calmSince = tried = now; }
+  else if (late > 0.02) calmSince = now; else if (now - calmSince > rest) { if (ease > 0) ease--; else if (least && again) { least = 0; again = false; } else return; calmSince = tried = now; }
 }
 function giveWay(late) {
   if (ease < 2) { ease = late > 0.2 ? 2 : ease + 1; return; }
@@ -1163,7 +1181,8 @@ function drawFx(now, under) {
 // The writing: how it looks, and its colours.
 const INK = { title: { font: "650", size: 17 }, mode: { font: "400", colour: "#cdd6f0" }, score: { align: 1, font: "680", size: 30 }, streak: { align: 1, font: "600", colour: "#e1e8fa" }, times: { align: 0.5, font: "750", size: 14, soft: false }, count: { align: 0.5, font: "650", size: 34 }, judge: { align: 0.5, font: "700", size: 24 }, late: { align: 0.5, font: "400", size: 12, colour: "#e6ebff" } };
 const TIMES = ["", "", COLS[5], COLS[0], COLS[2]], WORDS = { Perfect: "#ffffff", Great: COLS[0], Good: COLS[3], Okay: COLS[2] }, OTHER = "#d5d9ea", commas = new Intl.NumberFormat("en-GB");
-const plate = () => pen.picture("plate" + dpr, Math.round(27 * dpr), Math.round(19 * dpr), (c) => { c.scale(dpr, dpr); c.fillStyle = "rgba(0,2,14,0.72)"; c.beginPath(); if (c.roundRect) c.roundRect(0, 0, 27, 19, 6); else c.rect(0, 0, 27, 19); c.fill(); });
+const plate = () => small("plate", dpr, Math.round(27 * dpr), Math.round(19 * dpr), paintPlate);
+function paintPlate(c, k) { c.scale(k, k); c.fillStyle = "rgba(0,2,14,0.72)"; c.beginPath(); if (c.roundRect) c.roundRect(0, 0, 27, 19, 6); else c.rect(0, 0, 27, 19); c.fill(); }
 // Everything a song can need is made before its first note, so that nothing has to be painted while playing.
 function warm() {
   for (const c of COLS.slice(0, geo.L)) { glow(c); gem(c); gem(pale(c)); comet(c); flare(c); } glow("#ffffff"); flare("#ffffff"); plate(); for (const c of pull ? ["#dfe9ff"] : ["#ffd879", "#fffbe8"]) glow(c);
@@ -1192,13 +1211,13 @@ const told = new URLSearchParams(location.search).has("speed") ? (() => {
   return {
     call(now) { if (beat) calls.push(now - beat); beat = now; if (calls.length > 240) calls.shift(); },
     drew(now, T, from) {
-      work += (performance.now() - from - work) * 0.05;
+      const spent = performance.now() - from; work += (spent - work) * 0.05;
       const dt = now - last, o = T * 1000 - now; last = now; if (of !== run) { of = run; off = o; if (run) { Object.assign(whole, none); jump = wait = 0; } }
-      if (playing() && T > 0 && dt > 0 && dt < 1000) { const late = dt > Math.max(9, 1.45 * tick); list.push([now, dt, late]); whole.n++; whole.time += dt; whole.late += late; whole.worst = Math.max(whole.worst, dt); jump = Math.max(jump, Math.abs(o - off)); } off = o;
+      if (playing() && T > 0 && dt > 0 && dt < 1000) { const late = dt > Math.max(9, 1.45 * tick); list.push([now, dt, late, spent]); whole.n++; whole.time += dt; whole.late += late; whole.worst = Math.max(whole.worst, dt); jump = Math.max(jump, Math.abs(o - off)); } off = o;
       if (now - at < 1000) return; at = now; while (list.length && now - list[0][0] > 5000) list.shift();
       const own = [...calls].sort((a, b) => a - b)[calls.length >> 2] || 0, part = { n: list.length, late: list.filter((x) => x[2]).length, worst: Math.max(0, ...list.map((x) => x[1])), time: list.reduce((a, x) => a + x[1], 0) };
       if (whole.n) song = `song ${sum(whole)}\n`;
-      box.textContent = `${playing() ? "now  " + sum(part) : "play a song, then read this"}\n${song}screen ${own ? Math.round(1000 / own) : "?"}/s, sound clock jumps ${jump.toFixed(1)} ms\nsharp ${dpr.toFixed(1)} of ${(window.devicePixelRatio || 1).toFixed(1)}, background ${space && !broken[kind()] ? ["full", "half", "quarter", "still"][ease] : "none"}${least ? ", game holds 60" : ""}\npage ${work.toFixed(1)} ms, background ${price[kind()].toFixed(1)} ms a picture\nlongest wait of a touch ${Math.round(wait)} ms, vibration ${settings.vibrate ? "on" : "off"}\n${W}x${H}, ${device}${pen.fast ? "" : ", no graphics card"}`;
+      box.textContent = `${playing() ? "now  " + sum(part) : "play a song, then read this"}\n${song}screen ${own ? Math.round(1000 / own) : "?"}/s, sound clock jumps ${jump.toFixed(1)} ms\nsharp ${dpr.toFixed(1)} of ${(window.devicePixelRatio || 1).toFixed(1)}, background ${space && !broken[kind()] ? ["full", "half", "quarter", "still"][ease] : "none"}${least ? ", game holds 60" : ""}\npage ${work.toFixed(1)} ms (longest ${Math.max(0, ...list.map((x) => x[3])).toFixed(1)}), background ${price[kind()].toFixed(1)} ms\nlongest wait of a touch ${Math.round(wait)} ms, vibration ${settings.vibrate ? "on" : "off"}\n${W}x${H}, ${device}${pen.fast ? "" : ", no graphics card"}`;
     },
   };
 })() : null;
@@ -1411,7 +1430,7 @@ $("#tracksBtn").addEventListener("click", toMenu);
 
 addEventListener("resize", resize);
 resize(); renderMenu(); requestAnimationFrame(frame);
-if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: settings.look, mean, state: space && space.state, frame: space && space.frame, work: space && space.work, beat: onBeat(performance.now()), fast: pen.fast, price: price[kind()], tick, ease, least, sharp, dpr, shown, drawn: drawnT, rest, steady, soften, softer, sheet: pen.sheet, count: space && space.state && space.state.count, packed: Object.keys(PACKED).length, unpacked: Object.keys(TRACKS).length }), setLook, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
+if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: settings.look, mean, state: space && space.state, frame: space && space.frame, work: space && space.work, beat: onBeat(performance.now()), fast: pen.fast, price: price[kind()], tick, ease, least, sharp, dpr, shown, drawn: drawnT, rest, soften, softer, sheet: pen.sheet, count: space && space.state && space.state.count, packed: Object.keys(PACKED).length, unpacked: Object.keys(TRACKS).length }), setLook, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
 })();
 </script>
 </body>
