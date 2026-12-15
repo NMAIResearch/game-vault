@@ -1,4 +1,10 @@
 {
+  "tic-tac-toe": {
+    "up": 0,
+    "heart": 0,
+    "eyes": 0,
+    "comments": 0
+  },
   "fact-checkmate": {
     "up": 0,
     "heart": 0,
@@ -6,18 +12,6 @@
     "comments": 0
   },
   "keyboard-magician": {
-    "up": 0,
-    "heart": 0,
-    "eyes": 0,
-    "comments": 0
-  },
-  "tic-tac-toe": {
-    "up": 0,
-    "heart": 0,
-    "eyes": 0,
-    "comments": 0
-  },
-  "tideline": {
     "up": 0,
     "heart": 0,
     "eyes": 0,
