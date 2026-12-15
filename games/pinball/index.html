@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Absolutely Right | Game Vault</title>
+<meta name="description" content="A pinball table between a black hole and a white hole, about a machine that agrees with everything. Play with keys or two thumbs, right in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050714'/%3E%3Cellipse cx='32' cy='34' rx='28' ry='7' fill='none' stroke='%23ffb75a' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23000' stroke='%23ffe2b0' stroke-width='3'/%3E%3Cpath d='M6 36a28 7 0 0 0 52 0' fill='none' stroke='%23ffb75a' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; --ink: #e9edfb; --muted: #a9b3d6; --line: rgba(170, 195, 255, 0.18); --accent: #9fd8ff; --ai: #ffd894; --red: #ff9c9c; --good: #9dffcf; --side: 320px; --u: 1; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; overscroll-behavior: none; }
+  #table { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.8s; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #table.on { opacity: 1; }
+  button { touch-action: manipulation; }
+  [hidden] { display: none !important; }
+  h1 { margin: 0; font-size: clamp(28px, 6vw, 42px); line-height: 1.15; font-weight: 650; letter-spacing: 0.4px; }
+  h2 { margin: 0 0 4px; font-size: 24px; line-height: 1.25; font-weight: 650; }
+  p { margin: 0; }
+  .label { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .touch-only { display: none; }
+  body.touch .touch-only { display: inline; }
+  body.touch .keys-only { display: none; }
+
+  /* Words that rise over the table. Only their place and their strength change, which costs a phone next to nothing. */
+  #words, #hints { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+  .word { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 700; letter-spacing: 0.02em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.75); will-change: transform, opacity; }
+  .word.out { opacity: 0; transition: opacity 0.2s; }
+  .word span { display: block; animation: rise 1s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+  @keyframes rise { 0% { opacity: 0; transform: translate(-50%, 10%) scale(0.86); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 62% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -135%) scale(1); } }
+  @keyframes stay { 0% { opacity: 0; transform: translate(-50%, -50%); } 12%, 62% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%); } }
+  @keyframes appear { from { opacity: 0; } }
+  body.calm .word span { animation-name: stay; } body.calm .msg { animation-name: appear; } body.calm .bar i, body.calm #table { transition: none; }
+  body.paused .word span, body.paused .msg { animation-play-state: paused; }
+  body.touch .word, body.touch #slim { text-shadow: 0 1px 2px #000; } /* a blurred shadow costs a phone more than it gives */
+
+  .hint { position: absolute; transform: translate(-50%, -50%); transition: opacity 0.35s; color: var(--ink); font-size: 14px; text-align: center; text-shadow: 0 1px 3px #000, 0 0 12px #000; white-space: nowrap; }
+  .hint.off { opacity: 0; }
+  .hint.launch { white-space: normal; width: min(250px, 62vw); padding: 9px 14px; border-radius: 14px; background: rgba(8, 12, 30, 0.78); border: 1px solid var(--line); line-height: 1.4; }
+  kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; margin: 0 1px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: rgba(22, 30, 62, 0.82); font: 600 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; color: var(--ink); }
+
+  /* ---------- beside the table (wide windows) ---------- */
+  .side { position: fixed; z-index: 2; top: calc(22px * var(--u)); width: var(--side); pointer-events: none; font-size: calc(15px * var(--u)); }
+  #left { left: max(22px, env(safe-area-inset-left, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(12px * var(--u)); }
+  #right { right: max(22px, env(safe-area-inset-right, 0px)); }
+  .card { padding: calc(12px * var(--u)) calc(16px * var(--u)) calc(13px * var(--u)); border: 1px solid var(--line); border-radius: calc(16px * var(--u)); background: linear-gradient(180deg, rgba(10, 15, 36, 0.74), rgba(10, 15, 36, 0.52)); }
+  .side .label { font-size: calc(11.5px * var(--u)); }
+  /* --digits: how many signs the score has. A long one gets smaller figures where there is little room. */
+  .score b { display: block; font-size: min(calc(42px * var(--u)), calc((var(--side) - 34px * var(--u)) / (0.58 * var(--digits, 6)))); line-height: 1.1; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .score .under { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 10px; margin-top: calc(6px * var(--u)); color: var(--muted); font-size: calc(13.5px * var(--u)); }
+  .balls { display: inline-flex; gap: 5px; align-items: center; }
+  .balls i { width: 11px; height: 11px; border-radius: 50%; background: rgba(170, 195, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(170, 195, 255, 0.34); }
+  .balls i.on { background: radial-gradient(circle at 35% 30%, #fff, #b9c9ee 45%, #5f709f); box-shadow: 0 0 7px rgba(190, 215, 255, 0.55); }
+  .balls i.more { background: radial-gradient(circle at 35% 30%, #fff, #9dffcf 45%, #2f9c74); box-shadow: 0 0 7px rgba(120, 255, 200, 0.5); }
+  .times { display: inline-block; padding: 0 8px; border-radius: 999px; border: 1px solid rgba(157, 255, 207, 0.5); color: var(--good); font-weight: 650; font-size: calc(13px * var(--u)); }
+  .rank strong, .task strong { display: block; font-size: calc(18px * var(--u)); line-height: 1.3; font-weight: 650; }
+  .pips { display: flex; gap: 4px; margin-top: calc(7px * var(--u)); }
+  .pips i { flex: 1; height: 5px; border-radius: 3px; background: rgba(170, 195, 255, 0.16); }
+  .pips i.on { background: linear-gradient(90deg, #8fc9f5, #c6e9ff); }
+  .task p { color: var(--muted); line-height: 1.4; margin-top: 2px; }
+  .bar { height: 6px; border-radius: 3px; margin-top: calc(9px * var(--u)); background: rgba(170, 195, 255, 0.16); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #8fc9f5, #c6e9ff); transform-origin: 0 50%; transform: scaleX(0); transition: transform 0.35s; }
+  .task .count { float: right; color: var(--muted); font-size: calc(13px * var(--u)); font-variant-numeric: tabular-nums; }
+  .praise b { display: block; font-size: calc(25px * var(--u)); line-height: 1.2; font-weight: 650; color: var(--ai); font-variant-numeric: tabular-nums; }
+  .praise p { color: var(--muted); font-size: calc(13.5px * var(--u)); line-height: 1.4; }
+  .praise.ready { border-color: rgba(157, 255, 207, 0.55); }
+  .praise.ready b, .praise.ready .label { color: var(--good); }
+
+  /* The conversation grows downwards from the top, as everywhere; once it is full, the oldest lines fade away. */
+  #log { list-style: none; margin: calc(8px * var(--u)) 0 0; padding: 0 0 2px; display: flex; flex-direction: column; gap: calc(8px * var(--u)); max-height: var(--chat, 60vh); overflow: hidden; overflow-anchor: none; }
+  #log.full { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 26%); mask-image: linear-gradient(180deg, transparent 0, #000 26%); }
+  .msg { flex: none; max-width: 90%; line-height: 1.38; animation: say 0.28s ease-out both; }
+  @keyframes say { from { opacity: 0; transform: translateY(8px); } }
+  .msg.ai, .msg.red { padding: calc(7px * var(--u)) calc(13px * var(--u)) calc(8px * var(--u)); border-radius: calc(15px * var(--u)); border: 1px solid; }
+  .msg.ai { align-self: flex-start; border-bottom-left-radius: 4px; border-color: rgba(255, 196, 104, 0.38); background: rgba(52, 34, 8, 0.80); color: #ffe9c6; }
+  .msg.red { align-self: flex-end; border-bottom-right-radius: 4px; border-color: rgba(255, 110, 118, 0.42); background: rgba(58, 12, 20, 0.80); color: #ffdada; }
+  .msg small { display: block; font-size: calc(11.5px * var(--u)); letter-spacing: 0.04em; opacity: 0.75; }
+  .msg.sys { align-self: center; max-width: 100%; text-align: center; color: var(--muted); font-size: calc(13.5px * var(--u)); }
+  .msg.sys.big { color: var(--ink); font-weight: 600; }
+  .msg.ai.big { box-shadow: 0 0 18px rgba(255, 190, 90, 0.20); } .msg.red.big { box-shadow: 0 0 18px rgba(255, 90, 100, 0.24); }
+
+  /* ---------- above the table (phones) ---------- */
+  #slim { position: fixed; z-index: 2; left: 0; right: 0; top: 0; padding: calc(6px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px)); pointer-events: none; background: linear-gradient(180deg, rgba(2, 4, 12, 0.74), rgba(2, 4, 12, 0.58) 62%, rgba(2, 4, 12, 0)); text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+  #slim .one { display: flex; align-items: center; gap: 10px; min-height: 36px; padding-right: 46px; }
+  #slim .one b { font-size: min(27px, calc((100vw - 190px) / (0.58 * var(--digits, 6)))); line-height: 1.1; font-weight: 650; font-variant-numeric: tabular-nums; flex: 1; }
+  #slim .two { display: flex; gap: 10px; align-items: center; font-size: 12.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  #slim .two .job { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  #slim .two .pot { flex: none; color: var(--ai); font-variant-numeric: tabular-nums; } #slim .two .pot.ready { color: var(--good); }
+  #line { font-size: 14px; line-height: 1.3; min-height: 2.6em; max-height: 3.9em; overflow: hidden; margin-top: 3px; } /* room for two rows; a third one may lie over the table for its moment */
+  #line.ai { color: var(--ai); } #line.red { color: var(--red); } #line.sys { color: var(--ink); } #line.job { color: var(--muted); }
+  #hold { position: fixed; z-index: 3; width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--line); background: rgba(12, 18, 42, 0.62); color: var(--ink); font: 700 14px/1 system-ui, sans-serif; letter-spacing: 1px; cursor: pointer; top: calc(4px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); }
+  body.wide #hold { top: auto; bottom: 16px; right: 18px; }
+  body.wide #slim { display: none; } body.slim #left, body.slim #right { display: none; }
+
+  /* Low windows, such as a phone held sideways. */
+  body.low #left { gap: 6px; top: 8px; } body.low #right { top: 8px; }
+  body.low .card { padding: 6px 12px 7px; } body.low .praise p, body.low .rank { display: none; }
+
+  /* ---------- menu, pause, end ---------- */
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; z-index: 4; }
+  .panel { width: min(540px, 100%); max-height: 100%; overflow: auto; background: rgba(10, 15, 36, 0.9); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px 18px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45); }
+  .panel.small { width: min(460px, 100%); text-align: center; }
+  .tag { margin: 2px 0 14px; color: var(--muted); }
+  .panel .label { margin: 16px 0 6px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; align-items: baseline; margin: 0; }
+  .keys dt { white-space: nowrap; } .keys dd { margin: 0; color: var(--muted); }
+  .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+  .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; line-height: 1.42; }
+  .steps li::before { content: ""; width: 14px; height: 14px; margin: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 16px; }
+  .small .row { justify-content: center; }
+  .opt { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .opt input[type="range"] { width: 120px; accent-color: var(--accent); } .opt input[type="checkbox"] { accent-color: var(--accent); width: 17px; height: 17px; }
+  .start { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .btn { font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; min-height: 42px; cursor: pointer; }
+  .btn.primary { background: linear-gradient(180deg, #c6e9ff, #8fc9f5); color: #071226; border: 0; font-weight: 650; padding: 11px 30px; font-size: 16px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+  .best { color: #ffe7a8; font-size: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 14px 0 4px; text-align: left; }
+  .stat { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+  .stat b { display: block; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; } .stat span { color: var(--muted); font-size: 12.5px; line-height: 1.3; display: block; }
+  .total { font-size: min(46px, 13vw); line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
+  .note { color: var(--muted); font-size: 13px; margin: 10px 0 0; white-space: pre-line; }
+  .vault { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .vault span { flex: 1 1 220px; } .vault a { color: var(--accent); font-size: 14px; padding: 8px 0; text-underline-offset: 3px; } .vault a[hidden] { display: none; }
+  .sorry { max-width: 30em; margin: 0 auto; } #sorry .vault { justify-content: center; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  @media (max-height: 560px) and (min-width: 600px) { #menu .panel { width: min(780px, 94vw); max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto 1fr auto; column-gap: 30px; align-items: start; } #menu h1 { grid-area: 1 / 1; font-size: 28px; } #menu .tag { grid-area: 2 / 1; margin-bottom: 6px; } #menu .steps { grid-area: 3 / 1 / 6 / 2; } #menu .steps li { margin: 4px 0; } #menu .keys-only, #menu .touch-only { grid-area: 1 / 2 / 4 / 3; } #menu .label { margin-top: 2px; } #menu .row { grid-area: 4 / 2; margin-top: 8px; } #menu .start { grid-area: 5 / 2; justify-content: flex-end; margin-top: 8px; } #menu .vault { grid-area: 6 / 1 / 7 / 3; margin-top: 6px; } }
+  @media (max-height: 560px) { .panel { padding: 14px 18px 12px; } .panel .label { margin: 10px 0 4px; } .row, .start { margin-top: 10px; } .tag { margin-bottom: 8px; } }
+  /* Where the menu is longer than the window (main.js says so), Play stays in sight at its lower edge. The panel is not see-through then, so that the strip
+     in which the button stands cannot be told from it. */
+  body.long #menu .panel { background: rgb(10, 15, 36); } body.long #menu .vault { margin-top: 0; }
+  body.long #menu .start { position: sticky; bottom: -16px; z-index: 1; padding: 10px 0 18px; background: linear-gradient(180deg, rgba(10, 15, 36, 0), rgb(10, 15, 36) 14px); }
+  @media (max-width: 620px) { .panel { padding: 18px 16px 14px; } .start { justify-content: center; } .start .btn { flex: 1 1 100%; } .best { text-align: center; flex: 1 1 100%; } }
+</style>
+</head>
+<body>
+<canvas id="table" aria-label="Pinball table"></canvas>
+<div id="words" aria-hidden="true"></div>
+<div id="hints" aria-hidden="true" hidden>
+  <div class="hint launch off" id="hintLaunch"></div>
+  <div class="hint keys-only off" id="hintL"><kbd>Z</kbd> <kbd>&larr;</kbd></div>
+  <div class="hint keys-only off" id="hintR"><kbd>&rarr;</kbd> <kbd>M</kbd></div>
+</div>
+
+<section id="left" class="side" aria-label="Score" hidden>
+  <div class="card score"><span class="label">Score</span><b id="score">0</b><div class="under"><span id="best"></span><span id="times" class="times" hidden></span><span class="balls" id="balls"></span></div></div>
+  <div class="card rank"><span class="label">Rank <span id="rankNo"></span></span><strong id="rank"></strong><div class="pips" id="pips"></div></div>
+  <div class="card task"><span class="count" id="count"></span><span class="label">Task</span><strong id="task"></strong><p id="how"></p><div class="bar"><i id="done"></i></div></div>
+  <div class="card praise" id="praise"><span class="label" id="praiseName"></span><b id="pot">0</b><p id="praiseHow"></p></div>
+</section>
+<section id="right" class="side" aria-label="Conversation" hidden><div class="card"><span class="label">Conversation</span><ol id="log"></ol></div></section>
+
+<header id="slim" hidden>
+  <div class="one"><b id="score2">0</b><span class="times" id="times2" hidden></span><span class="balls" id="balls2"></span></div>
+  <div class="two"><span class="job" id="job2"></span><span class="pot" id="pot2"></span></div>
+  <div id="line"></div>
+</header>
+<button type="button" id="hold" aria-label="Pause" hidden>II</button>
+
+<div id="menu" class="overlay">
+  <div class="panel" role="dialog" aria-labelledby="title">
+    <h1 id="title">Absolutely Right</h1>
+    <p class="tag">A pinball table about a machine that agrees with everything.</p>
+    <ol class="steps">
+      <li style="--c:#ffb444">Suns and yellow targets fill the tube with praise. It is worth nothing yet.</li>
+      <li style="--c:#ff4a55">Knock down the red letters: the red team tests the praise.</li>
+      <li style="--c:#58ffb0">Then shoot the little black hole in the middle. Now it counts.</li>
+    </ol>
+    <div class="keys-only">
+      <div class="label">Keys</div>
+      <dl class="keys">
+        <dt><kbd>Z</kbd> <kbd>&larr;</kbd> and <kbd>M</kbd> <kbd>&rarr;</kbd></dt><dd>left and right flipper</dd>
+        <dt><kbd>Space</kbd></dt><dd>hold, then let go to send the ball</dd>
+        <dt><kbd>X</kbd> <kbd>.</kbd> <kbd>&uarr;</kbd></dt><dd>nudge the table, not too often</dd>
+        <dt><kbd>Esc</kbd></dt><dd>pause</dd>
+        <dt>Mouse</dt><dd>left and right buttons do the same as the flipper keys, and either sends the ball</dd>
+      </dl>
+    </div>
+    <div class="touch-only">
+      <div class="label">Fingers</div>
+      <dl class="keys">
+        <dt>Left or right half</dt><dd>left or right flipper</dd>
+        <dt>Hold, let go</dt><dd>sends the ball</dd>
+        <dt>Quick swipe</dt><dd>nudges sideways or up, not too often</dd>
+      </dl>
+    </div>
+    <div class="row">
+      <label class="opt">Volume <input type="range" data-volume min="0" max="100" step="5"></label>
+      <label class="opt"><input type="checkbox" data-move> Movement</label>
+    </div>
+    <div class="start"><div id="bestLine" class="best"></div><button type="button" class="btn primary" id="play">Play</button></div>
+    <div class="vault"><a id="vault" class="home" href="../../">&larr; Game Vault</a><span>AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game. Your best score stays in this browser.</span></div>
+  </div>
+</div>
+
+<div id="pause" class="overlay" hidden>
+  <div class="panel small" role="dialog" aria-labelledby="pauseTitle">
+    <h2 id="pauseTitle">Paused</h2>
+    <p class="tag" id="pauseLine"></p>
+    <div class="buttons"><button type="button" class="btn primary" id="resume">Carry on</button><button type="button" class="btn" id="again">New game</button><button type="button" class="btn" id="leave">Menu</button></div>
+    <div class="row">
+      <label class="opt">Volume <input type="range" data-volume min="0" max="100" step="5"></label>
+      <label class="opt"><input type="checkbox" data-move> Movement</label>
+    </div>
+  </div>
+</div>
+
+<div id="over" class="overlay" hidden>
+  <div class="panel small" role="dialog" aria-labelledby="overTitle">
+    <h2 id="overTitle"></h2>
+    <div class="total" id="total"></div>
+    <div class="best" id="overBest"></div>
+    <p class="tag" id="overRank" style="margin-top:6px"></p>
+    <div class="stats" id="stats"></div>
+    <div class="buttons"><button type="button" class="btn primary" id="once">New conversation</button><button type="button" class="btn" id="home">Menu</button></div>
+    <p class="note" id="foot" hidden></p>
+  </div>
+</div>
+
+<div id="sorry" class="overlay" hidden>
+  <div class="panel small" role="alert"><h2>This table cannot be drawn here</h2><p class="sorry">The space and the table are drawn by your graphics card with WebGL 2, and that does not work in this browser or on this card. A current Firefox, Chrome, Edge or Safari usually supports it; sometimes hardware acceleration is simply switched off in the settings.</p><p class="vault"><a class="home" href="../../">&larr; Game Vault</a></p></div>
+</div>
+
+<script src="space.js"></script><script src="table.js"></script><script src="physics.js"></script><script src="words.js"></script><script src="rules.js"></script><script src="shapes.js"></script><script src="draw.js"></script><script src="view.js"></script><script src="sound.js"></script><script src="main.js"></script>
+</body>
+</html>
