@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#000000"><link rel="icon" href="data:,"><title>Crew League Lite</title>
+<meta name="theme-color" content="#000000"><link rel="icon" href="data:,"><title>Crew League: Auto Battler (browser edition)</title>
 <style>/* Crew League Lite. Colours, panels and card styles follow the desktop game's HUD (YardHUD.cpp):
    Ink F6FAFC, Mute 9FB2BC, Lime D8FF3D, Aqua 1CF2DC (your crew), Ember FF2E43 (rivals),
    Tank 4DA6FF, Healer 3CEB8B, DPS FF5A67, all roles C682FF; black panels, see-through panels in battle. */
@@ -176,6 +176,11 @@ dialog .close{float:right;background:none;border:0;font-size:24px}dialog .credit
  #clock{top:calc(env(safe-area-inset-top) + 60px);font-size:18px;padding:4px 9px}#banner{top:calc(env(safe-area-inset-top) + 98px)}
  .slot{padding-left:48px}.slot img{width:42px;height:42px;top:12px}.slot .nm{font-size:15px}.slot .sub{font-size:10px;padding:1px 5px}
  .notice{font-size:11px;padding:6px 9px}.notice b{font-size:12px}}
+/* Fixes after the review (15 Dec): the IN SIX badge clear of the role pill and above the portrait; where six slots in
+   one row would be too narrow for their names, they take two rows of three; a line still too long ends in an ellipsis. */
+.fcard .badge{top:auto;bottom:42px;z-index:1}
+.slot .sub{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+@media(min-width:861px) and (max-width:1499px){.six-body .slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -652,12 +657,14 @@ function standings(){let rows='';for(let i=0;i<CLUBS;i++){const k=e.sy_ranked(i)
   rows+='<li class="'+(k===0?'you':'')+(hp<=0?' out':'')+'"><b>'+(i+1)+'</b><span>'+esc(clubName(k))+'</span><small>'+(hp>0?hp+' hull':'out')+'</small><small>'+w+' won</small></li>';}
   return '<div class="section">Standings</div><ol class="standings">'+rows+'</ol>';}
 function resultSheet(){const res=L(9),lost=L(10),practice=L(1)<0,due=L(6),heat=L(0);
-  let body='<p>vs '+esc(opponent())+' · '+(res===0?(practice?'Practice won.':'No hull lost.'):res===1?'Your crew lost '+lost+' hull.':'Both crews lose 2 hull.')+'</p>';
+  // A practice round settles nothing (League.cpp, Score): no hull is lost whatever the result.
+  let body='<p>vs '+esc(opponent())+' · '+(practice?(res===0?'Practice won.':res===1?'Practice lost · no hull lost.':'Practice drawn · no hull lost.'):
+    res===0?'No hull lost.':res===1?'Your crew lost '+lost+' hull.':'Both crews lose 2 hull.')+'</p>';
   if(due){body+='<div class="section">Free upgrade · pick one</div><div class="reward"><div class="cards">';
     for(let i=0;i<REWARDS;i++){const id=e.sy_reward(i);if(id>=0)body+=ucard(id,'data-claim="'+i+'"','<span class="price">Free</span>');}body+='</div></div>';}
   if(!practice)body+=standings();
   return '<div class="pad"><div class="res-kind">Round '+(heat+1)+' of '+HEATS+' · '+(practice?'Practice round':'League fight')+'</div><div class="head"><h2 class="'+
-    (res===0?'won':res===1?'lost':'drawn')+'">'+(res===0?'Round won':res===1?'Round lost':'Draw')+'</h2><b class="credits">'+L(2)+' credits</b></div>'+body+
+    (res===0?'won':res===1?'lost':'drawn')+'">'+(res===0?'Round won':res===1?'Round lost':'Draw')+'</h2><b class="credits">'+L(2)+' credit'+(L(2)===1?'':'s')+'</b></div>'+body+
     '<div class="foot">'+(history.length>1?'<button class="btn" data-act="replay">Replay</button>':'')+(due?'':'<button class="btn" data-act="shop">Upgrade draw</button>')+
     '<button class="btn primary" data-act="next"'+(due?' disabled':'')+'>Next round ▶</button></div></div>';}
 function endSheet(){const place=L(11),hp=L(3),heat=L(0);
@@ -691,7 +698,7 @@ function renderHUD(){
   hud.hidden=screen==='title'||screen==='six'||screen==='guide';if(hud.hidden)return;
   const ph=S(0);
   el('hud-round').textContent='ROUND '+(L(0)+1)+'/'+HEATS;el('hud-fight').textContent=(L(1)<0?'Practice round':'League fight')+' · vs '+opponent();
-  el('hull').innerHTML='<small>HULL</small><b>'+L(3)+'</b><span>'+L(2)+' credits</span><span>Place '+L(11)+'/'+CLUBS+'</span>';
+  el('hull').innerHTML='<small>HULL</small><b>'+L(3)+'</b><span>'+L(2)+' credit'+(L(2)===1?'':'s')+'</span><span>Place '+L(11)+'/'+CLUBS+'</span>';
   el('actions').innerHTML=replay!==null?btn('end-replay','Back'):screen?'':ph===1?btn('open-six','Crew')+btn('open-shop','Cards · '+L(2))+btn('launch','▶ Start round','primary')
     :ph===2?btn('pause',paused?'▶ Resume':'❚❚ Pause')+btn('speed','▶▶ '+speed+'×')+btn('open-shop','Cards')+btn('skip','Skip'):'';
   el('hint').textContent=!screen&&ph===1&&replay===null?(armed?'Moving '+roster[e.sy_pick(slot)].name+': tap a tile on your side':'Tap a fighter, then a tile, to move them'):'';
@@ -809,7 +816,7 @@ function loop(now){
 startLeague(pendingSeed||randomSeed());refresh();
 document.documentElement.dataset.render=view.mode;requestAnimationFrame(loop);
 
-} catch(error){console.error(error);document.getElementById('panel').textContent='Could not start the game. Open it in a current browser with JavaScript and WebAssembly enabled.';document.documentElement.dataset.error=String(error);}</script>
+} catch(error){console.error(error);document.documentElement.dataset.error=String(error);const box=document.createElement('div');box.setAttribute('role','alert');box.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:24px;background:#05080a;color:#f6fafc;font:18px/1.4 system-ui,sans-serif;text-align:center';box.textContent='Could not start the game. Open it in a current browser with JavaScript and WebAssembly enabled.';document.body.appendChild(box);}</script>
 <script id="third-party-licences" type="text/plain">The MIT License
 
 Copyright © 2010-2024 three.js authors
