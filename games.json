@@ -142,7 +142,7 @@
     "vibe_hu": "flipper egy fekete lyuk és egy fehér lyuk között: egy gép megdicséri a találatait, a vörös csapat pedig ellenőrzi, hogy valóban megérdemelte-e",
     "tags": ["arcade", "physics", "ai"],
     "platform": "browser",
-    "phone": false,
+    "phone": true,
     "made_by": "NMAI Research",
     "built_with": "Claude (Opus 5.5)"
   }

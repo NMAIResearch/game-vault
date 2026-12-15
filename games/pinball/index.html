@@ -33,6 +33,7 @@
   @keyframes appear { from { opacity: 0; } }
   body.calm .word span { animation-name: stay; } body.calm .msg { animation-name: appear; } body.calm .bar i, body.calm #table { transition: none; }
   body.paused .word span, body.paused .msg { animation-play-state: paused; }
+  body.paused #hints { visibility: hidden; } /* a hint would show through the pause panel */
   body.touch .word, body.touch #slim { text-shadow: 0 1px 2px #000; } /* a blurred shadow costs a phone more than it gives */
 
   .hint { position: absolute; transform: translate(-50%, -50%); transition: opacity 0.35s; color: var(--ink); font-size: 14px; text-align: center; text-shadow: 0 1px 3px #000, 0 0 12px #000; white-space: nowrap; }
@@ -111,7 +112,7 @@
   .row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 16px; }
   .small .row { justify-content: center; }
   .opt { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-  .opt input[type="range"] { width: 120px; accent-color: var(--accent); } .opt input[type="checkbox"] { accent-color: var(--accent); width: 17px; height: 17px; }
+  .opt input[type="range"] { width: 120px; accent-color: var(--accent); } .opt input[type="checkbox"] { accent-color: var(--accent); width: 17px; height: 17px; flex: none; } .opt > span { text-align: left; } .opt .aside { display: block; color: var(--muted); font-size: 0.85em; }
   .start { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
   .btn { font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; min-height: 42px; cursor: pointer; }
   .btn.primary { background: linear-gradient(180deg, #c6e9ff, #8fc9f5); color: #071226; border: 0; font-weight: 650; padding: 11px 30px; font-size: 16px; }
@@ -189,6 +190,7 @@
     <div class="row">
       <label class="opt">Volume <input type="range" data-volume min="0" max="100" step="5"></label>
       <label class="opt"><input type="checkbox" data-move> Movement</label>
+      <label class="opt buzz-only" hidden><input type="checkbox" data-buzz><span>Vibrate on hits and taps <span class="aside">(on some phones it can freeze touch and sound)</span></span></label>
     </div>
     <div class="start"><div id="bestLine" class="best"></div><button type="button" class="btn primary" id="play">Play</button></div>
     <div class="vault"><a id="vault" class="home" href="../../">&larr; Game Vault</a><span>AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game. Your best score stays in this browser.</span></div>
@@ -203,6 +205,7 @@
     <div class="row">
       <label class="opt">Volume <input type="range" data-volume min="0" max="100" step="5"></label>
       <label class="opt"><input type="checkbox" data-move> Movement</label>
+      <label class="opt buzz-only" hidden><input type="checkbox" data-buzz><span>Vibrate on hits and taps <span class="aside">(on some phones it can freeze touch and sound)</span></span></label>
     </div>
   </div>
 </div>

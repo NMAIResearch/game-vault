@@ -7,7 +7,7 @@
   if (TOUCH) { document.body.classList.add("touch"); Words.ready[1] = Words.holdTouch; }
 
   /* ---------- what the browser keeps ---------- */
-  const STORE = "nmai-pinball-1", settings = { volume: 70, move: !LESS, best: 0, rank: 0, games: 0 };
+  const STORE = "nmai-pinball-1", settings = { volume: 70, move: !LESS, buzz: false, best: 0, rank: 0, games: 0 };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE)) || {}); } catch { /* a first visit, or nothing may be kept */ }
   // The best score is kept whenever a game stops, not only at its end: the page may have announced it already.
   let old = 0; // the best score when this game began
@@ -27,15 +27,27 @@
   }
   const moment = (e) => { const now = performance.now(), t = e.timeStamp; return t > 0 && t <= now && now - t < 100 ? t : now; };
 
+  /* ---------- vibration: only on a phone that can, and only if the player switches it on ---------- */
+  // Keyboard Magician found that vibrating at every hit froze the touch screen and cut the sound on a phone (14 December). So it is off
+  // until the player wants it, the pulses are short, at most one every 90 ms, and of all that happened at once only the strongest counts.
+  const CAN_BUZZ = TOUCH && typeof navigator.vibrate === "function";
+  const PULSE = { flip: 10, sun: 18, sling: 20, yes: 14, red: 16, redAll: 24, spinHit: 10, clack: 12, nudge: 22, launch: 16, drain: 30, tilt: 40, multi: 26, extra: 26, well: 18 }; // in ms
+  const hard = { bat: [300, 100, 20], knock: [600, 120, 16] }; // [slowest hit that is felt, speed for each ms more, most ms]
+  let buzzed = -1e9;
+  function buzz() {
+    let ms = 0; for (const e of G.fx) { if (e.felt) continue; e.felt = true; const h = hard[e.kind]; ms = Math.max(ms, h ? (e.speed > h[0] ? Math.min(h[2], 8 + e.speed / h[1]) : 0) : PULSE[e.kind] || 0); }
+    const now = performance.now(); if (!ms || !settings.buzz || !CAN_BUZZ || now - buzzed < 90) return; buzzed = now; try { navigator.vibrate(Math.round(ms)); } catch { /* only an extra */ }
+  }
+
   /* ---------- the player's hands ---------- */
   const held = { L: new Set(), R: new Set() }; let pulling = null; // pulling: the key or finger that holds the launch
   function hand(side, who, down, e) {
     const set = held[side], was = set.size > 0; if (down) { set.add(who); sound.wake(); } else set.delete(who); if (set.size > 0 === was || mode !== "play") return;
-    playTo(moment(e)); G.flip(side, !was); sound.update(G);
+    playTo(moment(e)); G.flip(side, !was); sound.update(G); buzz();
   }
   function pull(who, e) { if (pulling || mode !== "play" || G.phase !== "lane") return false; pulling = who; sound.wake(); playTo(moment(e)); G.press(); return true; }
-  function letGo(who, e) { if (pulling !== who) return false; pulling = null; if (mode === "play") { playTo(moment(e)); G.release(); sound.update(G); } return true; }
-  function push(dx, dy, e) { if (mode !== "play") return; sound.wake(); playTo(moment(e)); G.nudge(dx, dy); sound.update(G); }
+  function letGo(who, e) { if (pulling !== who) return false; pulling = null; if (mode === "play") { playTo(moment(e)); G.release(); sound.update(G); buzz(); } return true; }
+  function push(dx, dy, e) { if (mode !== "play") return; sound.wake(); playTo(moment(e)); G.nudge(dx, dy); sound.update(G); buzz(); }
   function handsOff() { for (const s of ["L", "R"]) { if (held[s].size) G.flip(s, false); held[s].clear(); } if (pulling) { pulling = null; G.charging = false; G.charge = 0; } fingers.clear(); }
 
   const LEFT = new Set(["ArrowLeft", "KeyZ", "KeyA"]), RIGHT = new Set(["ArrowRight", "Slash", "KeyM", "KeyD"]), PULL = new Set(["Space", "ArrowDown", "Enter", "NumpadEnter"]), PUSH = { KeyX: [150, -50], Period: [-150, -50], ArrowUp: [0, -200] };
@@ -92,6 +104,8 @@
   const movement = () => { V.calm = !settings.move; document.body.classList.toggle("calm", V.calm); }; movement();
   for (const c of all("[data-move]")) c.onchange = () => { settings.move = c.checked; for (const o of all("[data-move]")) o.checked = c.checked; movement(); keep(); };
   for (const r of all("[data-volume]")) r.value = settings.volume; for (const c of all("[data-move]")) c.checked = settings.move; sound.volume = settings.volume / 100; best();
+  for (const l of all(".buzz-only")) l.hidden = !CAN_BUZZ; // iPhones and computers cannot vibrate for a page
+  for (const c of all("[data-buzz]")) { c.checked = settings.buzz; c.onchange = () => { settings.buzz = c.checked; for (const o of all("[data-buzz]")) o.checked = c.checked; keep(); if (c.checked && CAN_BUZZ) { buzzed = performance.now(); try { navigator.vibrate(15); } catch { /* only an extra */ } } }; }
   addEventListener("blur", pause); addEventListener("pagehide", bank); document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); sound.sleep(); } });
 
   /* ---------- score, task, voices ---------- */
@@ -247,14 +261,14 @@
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); D = null; pause(); }); canvas.addEventListener("webglcontextrestored", begin);
   addEventListener("resize", () => { clearTimeout(layout.wait); layout.wait = setTimeout(layout, 120); });
 
-  // With ?speed at the end of the address three lines at the lower edge say how the pictures come while playing, to look into a slow
+  // With ?speed at the end of the address three lines at the lower edge (a fourth on a phone that can vibrate) say how the pictures come while playing, to look into a slow
   // phone: the last two seconds, this game, and what the screen and the drawing do. Nothing is sent anywhere.
   const meter = params.has("speed") && (() => {
     const box = document.createElement("pre"); box.style.cssText = "position:fixed;left:4px;bottom:4px;margin:0;padding:3px 6px;font:11px/14px monospace;color:#dfe8ff;background:rgba(0,0,0,0.7);pointer-events:none;z-index:9"; document.body.append(box);
     let part = [0, 0, 0, 0], game = part, number = 0, next = 0; const say = ([n, ms, late, longest]) => (n ? `${((1000 * n) / ms).toFixed(1)} a second, ${((100 * late) / n).toFixed(1)} of 100 late, longest ${Math.round(longest)} ms` : "-"); // pictures, their time, late ones, the longest
     return (gap, now) => {
       if (mode === "play" && gap < 250) { if (number !== settings.games) { number = settings.games; game = [0, 0, 0, 0]; } for (const a of [part, game]) { a[0]++; a[1] += gap; if (gap > 1.45 * (ease === 3 ? 2 : 1) * beat) a[2]++; a[3] = Math.max(a[3], gap); } }
-      if (now > next) { next = now + 2000; box.textContent = `now:  ${say(part)}\ngame: ${say(game)}\nscreen ${Math.round(1000 / tick)} a second, level ${level}, ease ${ease}, ${canvas.width} by ${canvas.height}`; part = [0, 0, 0, 0]; }
+      if (now > next) { next = now + 2000; box.textContent = `now:  ${say(part)}\ngame: ${say(game)}\nscreen ${Math.round(1000 / tick)} a second, level ${level}, ease ${ease}, ${canvas.width} by ${canvas.height}${CAN_BUZZ ? `\nvibration ${settings.buzz ? "on" : "off"}` : ""}`; part = [0, 0, 0, 0]; }
     };
   })();
 
@@ -263,7 +277,7 @@
   function frame(now) {
     requestAnimationFrame(frame); listen(now - called); called = now; if (settled && !dirty && now - before < least()) return;
     const gap = now - before, dt = Math.min(0.05, Math.max(0, gap / 1000)); before = now; if (settings.move) clock += dt;
-    playTo(now); if (mode !== "pause") view.update(G, dt); sound.update(G); panels(dt, now); words(); G.fx.length = 0;
+    playTo(now); if (mode !== "pause") view.update(G, dt); sound.update(G); buzz(); panels(dt, now); words(); G.fx.length = 0;
     if (mode === "play" && G.phase === "over") { overAt ||= now; if (now - overAt > 1500) { overAt = 0; ended(); } } else if (mode !== "play") overAt = 0;
     if (tick && D) try { picture(now, gap); } catch (err) { if (D.gl.isContextLost()) D = null; else sorry(err); } // a lost context is given back, see begin
   }
@@ -272,5 +286,5 @@
   }
   for (const a of all(".home")) a.hidden = location.protocol === "file:"; // a copy on the disk has no vault above it
   layout(); begin(); requestAnimationFrame(frame); $("#play").focus({ preventScroll: true });
-  if (TEST) window.__pin = { G, V, view, sound, settings, play, pause, resume, toMenu, layout, playTo, hand, get D() { return D; }, get mode() { return mode; }, get tick() { return tick; }, get beat() { return beat; }, get ease() { return ease; }, get clock() { return clock; }, cost, get level() { return level; }, set level(v) { level = v; laid = ""; dirty = true; }, LEVELS, get wide() { return wide; }, get plan() { return !!plan; }, get trial() { return trial ? { level: trial.level, seen: trial.seen.length } : null; } };
+  if (TEST) window.__pin = { G, V, view, sound, settings, play, pause, resume, toMenu, layout, playTo, hand, get D() { return D; }, get mode() { return mode; }, get tick() { return tick; }, get beat() { return beat; }, get ease() { return ease; }, get clock() { return clock; }, cost, get level() { return level; }, set level(v) { level = v; laid = ""; dirty = true; }, LEVELS, get wide() { return wide; }, CAN_BUZZ, get plan() { return !!plan; }, get trial() { return trial ? { level: trial.level, seen: trial.seen.length } : null; } };
 })();
