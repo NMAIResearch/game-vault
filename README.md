@@ -1,10 +1,10 @@
 # 🌌 Game Vault
 
-**Games made with AI. Most play right in your browser; engine games and games over 10 MB link to their own page.**
+**Games made with AI. Most play right in your browser; engine games and games over 20 MB link to their own page.**
 
-A community home for games made with AI, built by describing what you want and shaping it prompt by prompt. Almost every game plays right in your browser: no installs, no accounts, no tracking. A game made with an engine such as Unreal, Unity or Godot, or bigger than 10 MB, gets a card that links to its own page. From one-prompt jam toys to games iterated on for months, both belong here.
+A community home for games made with AI, built by describing what you want and shaping it prompt by prompt. Almost every game plays right in your browser: no installs, no accounts, no tracking. A game made with an engine such as Unreal, Unity or Godot, or bigger than 20 MB, gets a card that links to its own page. From one-prompt jam toys to games iterated on for months, both belong here.
 
-🎮 **Play:** almost every game in the vault runs right in your browser; an engine game or a game over 10 MB links to its own page.
+🎮 **Play:** almost every game in the vault runs right in your browser; an engine game or a game over 20 MB links to its own page.
 📤 **Share:** built something with Claude (or another model)? Submit it with a game submission issue on GitHub, or send a pull request.
 💬 **Rate and discuss:** most games have their own discussion thread for reactions, ratings, and feedback to the creator. No GitHub account? Each game's card and rating page links to the site's [feedback page](https://nmairesearch.com/feedback/).
 
@@ -23,13 +23,13 @@ Three ways to be in the vault:
 ### Open games (the default)
 Your game's source lives in this repo, free for anyone to play and learn from.
 
-1. Your game should be a **self-contained browser game**: ideally a single `index.html` (inline JS/CSS), or a small folder with no build step and no external network calls, at most **10 MB** with all its files.
+1. Your game should be a **self-contained browser game**: ideally a single `index.html` (inline JS/CSS), or a small folder with no build step and no external network calls, at most **20 MB** with all its files.
 2. **Open a [game submission issue](../../issues/new/choose)** with your game attached or linked, or send a pull request adding `games/<your-game-name>/index.html`.
 3. Include the game's name, a one-line description of its vibe, the name to credit, and which AI helped you build it. Your credit is shown at the foot of the game's card. The card also says where the game runs, and a game that plays well on a phone gets a phone mark, which visitors can filter by.
 4. The curator plays everything before it's merged. If it runs and it's yours, it's in.
 
 ### Engine games and bigger games (Unreal, Unity, Godot and others)
-Made your game with Unreal, Unity, Godot or another engine, or is it bigger than 10 MB with all its files? It is just as welcome. It cannot be hosted inside the vault, so it gets a **card that links to your own page** (itch.io, Steam or your own site), where people download it or play it.
+Made your game with Unreal, Unity, Godot or another engine, or is it bigger than 20 MB with all its files? It is just as welcome. It cannot be hosted inside the vault, so it gets a **card that links to your own page** (itch.io, Steam or your own site), where people download it or play it.
 
 1. **Open a [game submission issue](../../issues/new/choose)** with the link to the game's page, and say where it runs: Windows, Linux, macOS, or in the browser on your page.
 2. Give the same details as for an open game: name, vibe, credit, and which AI helped you build it.
@@ -37,7 +37,7 @@ Made your game with Unreal, Unity, Godot or another engine, or is it bigger than
 4. A paid engine game is welcome too, as long as your page has a free demo: it is listed this way, with the card linking to your page.
 
 ### Creator listings (paid games)
-Built a browser game you want to charge for? Submit a **playable demo** for the vault (at most 10 MB, like every game hosted here) plus a link to the full version on [itch.io](https://itch.io) (or your own page). The vault is your discovery layer; payment happens entirely on your side, and NMAI Research never touches the money. The demo has to be a complete game on its own, the card carries one link to the full version, and the curator may decline a listing.
+Built a browser game you want to charge for? Submit a **playable demo** for the vault (at most 20 MB, like every game hosted here) plus a link to the full version on [itch.io](https://itch.io) (or your own page). The vault is your discovery layer; payment happens entirely on your side, and NMAI Research never touches the money. The demo has to be a complete game on its own, the card carries one link to the full version, and the curator may decline a listing.
 
 **Submission rules (every listing):**
 - ✅ All assets (art, music, code) are yours, AI-generated by you, or properly licensed; you confirm this on submission.

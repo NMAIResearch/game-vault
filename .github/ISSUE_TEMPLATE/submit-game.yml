@@ -58,7 +58,7 @@ body:
     id: game-link
     attributes:
       label: The game
-      description: Attach a zip of your game folder (at most 10 MB unpacked), paste a gist link, or link a repo/branch. For an engine game or a game over 10 MB, give the link to its download or play page; it needs something to play without paying (the game itself or a free demo). For creator listings, also include the link to the full version (itch.io etc.).
+      description: Attach a zip of your game folder (at most 20 MB unpacked), paste a gist link, or link a repo/branch. For an engine game or a game over 20 MB, give the link to its download or play page; it needs something to play without paying (the game itself or a free demo). For creator listings, also include the link to the full version (itch.io etc.).
     validations:
       required: true
   - type: checkboxes
