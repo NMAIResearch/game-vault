@@ -134,5 +134,16 @@
     "full_version_url": "https://nmai-games.itch.io/crew-league-auto-battler",
     "full_version_note": "browser edition, full game free on itch.io",
     "full_version_note_hu": "böngészős kiadás, a teljes játék ingyenes az itch.io-n"
+  },
+  {
+    "id": "pinball",
+    "title": "Absolutely Right",
+    "vibe": "pinball between a black hole and a white hole: a machine praises your hits, and a red team checks whether you earned it",
+    "vibe_hu": "flipper egy fekete lyuk és egy fehér lyuk között: egy gép megdicséri a találatait, a vörös csapat pedig ellenőrzi, hogy valóban megérdemelte-e",
+    "tags": ["arcade", "physics", "ai"],
+    "platform": "browser",
+    "phone": false,
+    "made_by": "NMAI Research",
+    "built_with": "Claude (Opus 5.5)"
   }
 ]
