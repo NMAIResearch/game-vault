@@ -145,5 +145,18 @@
     "phone": true,
     "made_by": "NMAI Research",
     "built_with": "Claude (Opus 5.5)"
+  },
+  {
+    "id": "leadline",
+    "title": "Leadline",
+    "vibe": "a 3D music lane racer: glide through gates to keep the lead singing across two browser tracks, with all seven tracks in the free Linux edition",
+    "vibe_hu": "3D zenés sávverseny: vezesse át a hajót a kapukon, hogy szóljon a dallam két böngészős pályán, a teljes hét dalos játék pedig ingyenes az itch.io-n",
+    "tags": ["rhythm", "music", "arcade"],
+    "platform": ["browser", "linux"],
+    "made_by": "NMAI Research",
+    "built_with": "Claude, Google Gemini",
+    "full_version_url": "https://nmai-games.itch.io/leadline",
+    "full_version_note": "browser edition (2 songs), full 7-song game free on itch.io",
+    "full_version_note_hu": "böngészős kiadás (2 dal), a teljes 7 dalos játék ingyenes az itch.io-n"
   }
 ]
