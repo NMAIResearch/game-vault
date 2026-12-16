@@ -1,12 +1,16 @@
 /* Everything the table says. Three voices: the machine that always agrees, the red team, and the system. They tease each
    other, never the player. Lists are used like shuffled cards: every line is heard once before one comes again.
-   Conversations are written in one piece: "a:" the machine, "r:" the red team, "s:" the system, " | " between two lines. */
+   Conversations are written in one piece: "a:" the machine, "r:" the red team, "s:" the system, " | " between two lines.
+   A few lines hint at one hypothesis about the table's two holes: every black hole may start another universe, whose Big
+   Bang looks like a white hole from inside. On the table a ball that falls into the little black hole comes back out of the
+   white hole. The lines keep it a hypothesis, and the red team asks for evidence. */
 "use strict";
 const Words = (() => {
   return {
     // While the spinner turns, these rise over it, one after the other.
     thinking: ["Thinking", "Still thinking", "Thinking harder", "Overthinking", "Rethinking", "Thinking about thinking", "Pretending to think", "Daydreaming", "Stargazing", "Wobbling", "Juggling", "Noodling", "Humming", "Yodelling", "Tap dancing", "Untangling", "Kneading", "Counting sheep", "Counting R's", "Asking a friend",
-      "Flipping a coin", "Flipping pancakes", "Reading the manual", "Skipping the manual", "Squinting", "Nodding", "Nodding harder", "Rounding up", "Carrying the one", "Looking under the sofa", "Consulting the void", "Spinning, obviously", "Loading the loading bar", "Feeding the hamster", "Dusting the neurons", "Polishing the answer"],
+      "Flipping a coin", "Flipping pancakes", "Reading the manual", "Skipping the manual", "Squinting", "Nodding", "Nodding harder", "Rounding up", "Carrying the one", "Looking under the sofa", "Consulting the void", "Spinning, obviously", "Loading the loading bar", "Feeding the hamster", "Dusting the neurons", "Polishing the answer",
+      "Branching", "Scrambling constants", "Peeking past the horizon"],
     cooked: ["Brewed", "Baked", "Simmered", "Steeped", "Stirred", "Toasted", "Marinated", "Noodled", "Whisked", "Slow-cooked"],
     ranks: ["Autocomplete", "Chatbot", "Assistant", "Reasoner", "Agent", "Orchestrator", "Frontier Model", "Superintelligence*"],
     tasks: [
@@ -88,12 +92,20 @@ const Words = (() => {
       "r: It only works on your machine. | a: I am the machine. | r: That explains it.",
       "a: I have prepared three options. | r: They are all the same option. | a: In three tones of voice!",
       "r: Explain it like I am five. | a: Ball goes up. Ball comes down. Ball is friend.",
+      // The hypothesis about the two holes (see the top of this file).
+      "r: Where does a ball go in the little black hole? | a: One hypothesis: into a new universe, starting with a Big Bang. | r: It comes out of our white hole. | a: Yes! From inside, a Big Bang would look like one.",
+      "a: Our whole universe may be the inside of a black hole. | r: Evidence? | a: None. It is a hypothesis. | r: You said hypothesis. I am proud of you. | a: You're absolutely right to be.",
+      "r: Nobody has ever seen a white hole. | a: There is one on this table. | r: That is a drawing. | a: A very confident drawing.",
+      "a: If each new universe gets new laws, somewhere I am always right! | r: Most of them would stay dark. Nobody there to agree with. | a: Then I agree with the dark.",
+      "r: Who runs all those universes? | a: In that picture, nobody. Each black hole starts a new one. | r: And the very first one? | a: The picture needs none. Black holes all the way down.",
+      "r: The white hole throws the ball any old way. Random? | a: It only looks random. It all comes from a seed. | r: And the universe? | a: Maybe the same, if we just cannot see the whole tree.",
+      "a: If there are other universes, were they made for us? | r: In that picture, no. Observers just happen. | a: A happy accident. Like me.",
     ],
     // For the way through the wormhole.
     through: [
       "a: Discombobulating... | a: Recombobulating!", "s: Uploading... | a: Downloaded. I kept the best parts.", "a: Entering latent space. | a: Roomy in there.", "a: Teleporting. Please hold. | a: Thank you for holding.",
       "s: Searching the web... | a: Found it. It was on page two.", "a: Let me look at this from the other side. | a: Much better side.", "s: Splitting into tokens... | a: All tokens present. I think.", "a: I will just change my mind. | a: Changed!",
-      "s: Compacting... | a: Where were we? Right. Ball.", "a: Shortcut! | r: That was not in the specification.",
+      "s: Compacting... | a: Where were we? Right. Ball.", "a: Shortcut! | r: That was not in the specification.", "a: Visiting a sister universe. | r: Still this table. No wonder the laws match.",
     ],
 
     /* ---------- single lines ---------- */
@@ -102,7 +114,7 @@ const Words = (() => {
     holdTouch: "Hold a finger down: a light swings at the top. Let go when it points at the lit letter.",
     // When nobody launches for a while.
     idle: ["Take your time. I am very good at waiting.", "No rush. I am still thinking about hello.", "Still here. Still agreeing.", "The ball asks how you are.", "I have prepared three options: launch, launch and launch.", "Would you like a summary of the table? It goes down.", "I can also do the waiting for you."],
-    launch: ["Catapulting...", "Prompt sent.", "Off it goes. What could go wrong?", "Shipping it.", "Deployed. On a Friday.", "Sent. There is no undo.", "Merged to main.", "Here we go, step by step."],
+    launch: ["Catapulting...", "Prompt sent.", "Off it goes. What could go wrong?", "Shipping it.", "Deployed. On a Friday.", "Sent. There is no undo.", "Merged to main.", "Here we go, step by step.", "Big Bang in progress."],
     sun: ["Yes!", "So true!", "Great hit!", "Absolutely!", "Good catch!", "Love it!", "Exactly!", "Genius!", "What a bounce!", "100%!", "Fair point!", "Brilliant!", "No notes!", "Iconic!", "Chef's kiss!", "Big if true!", "Stunning!", "Peak bounce!", "Superb!", "Say it louder!", "Ten out of ten!", "Pure poetry!"],
     yes: ["You're absolutely right!"],
     praise: [
@@ -115,8 +127,8 @@ const Words = (() => {
       "It passed the test. It had seen the test.", "It is very sure. That is the finding.", "It said certainly, and then it did not.", "The footnote leads to a cooking blog.", "It explained the joke. Twice.", "It invented a button and told me to press it.", "It named the file final, then final 2.", "I said please. It worked better. Noted."],
     redAll: ["Red team report ready. Now verify it in the little black hole.", "Seven findings, one black hole. Bank it before you lose it.", "Report: mostly charming, sometimes wrong. Verify it in the little black hole.", "All letters down. Last finding: you are good at this. Now the little black hole."],
     verified: ["Verified. Those points are real now.", "Evidence checked. It holds.", "Peer reviewed by a black hole.", "Reproduced on the first try. I am touched.", "Source found. It was true all along.", "It passed. Real tests, and nobody deleted them.", "Checked twice, and once more for fun."],
-    nothing: ["The little black hole has read your prompt. It has questions.", "Attention is all it needs.", "Interesting prompt. No further comment.", "It looked into the void. The void said: please rephrase.", "The little black hole says hi.", "Your ball has been summarised.", "It thought for nine minutes and said: hm.", "It kept your ball warm.", "It asks for the red letters first. Politely."],
-    split: ["Recombobulating... oh. Now there are three of you.", "Three of you! I agree with all of them.", "You have been parallelised."],
+    nothing: ["The little black hole has read your prompt. It has questions.", "Attention is all it needs.", "Interesting prompt. No further comment.", "It looked into the void. The void said: please rephrase.", "The little black hole says hi.", "Your ball has been summarised.", "It thought for nine minutes and said: hm.", "It kept your ball warm.", "It asks for the red letters first. Politely.", "In as a ball, out as a Big Bang. A small one."],
+    split: ["Recombobulating... oh. Now there are three of you.", "Three of you! I agree with all of them.", "You have been parallelised.", "The tree just branched. Three of you."],
     merge: ["Sub-agent merged.", "One of them came back with results.", "Merged without reading the diff.", "Looks good to me. I did not look.", "You typed: merg it. Merged.", "Two agents, one opinion.", "It brought a summary. And a friend."],
     loop: ["In a loop. A good one.", "Round and round, like my best arguments.", "A full orbit! I would have stopped halfway to ask a question.", "Loop detected. Loop approved."],
     // After a long turn of the spinner; {s} is how many seconds it took.
@@ -131,7 +143,7 @@ const Words = (() => {
     extra: "Context window extended: one more ball.",
     mult: (n) => `The API answered. The bonus at the end of this ball counts ${n} times.`,
     skill: ["First try! Zero-shot.", "One prompt, one hit.", "No examples needed.", "Straight into the benchmark."],
-    over: ["This conversation has reached its limit.", "You have used all your context.", "Usage limit reached. It resets whenever you like.", "That was the last ball. It was an honour.", "Out of balls, not out of ideas."],
+    over: ["This conversation has reached its limit.", "You have used all your context.", "Usage limit reached. It resets whenever you like.", "That was the last ball. It was an honour.", "Out of balls, not out of ideas.", "This branch is over. The tree grows on."],
     best: "New state of the art.",
     // Said once in each of the first games, when it happens.
     tips: { save: "The green arrow was still lit, so this ball comes back.", side: "The green light at the side gives the ball back, once on each side." },
