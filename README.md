@@ -44,6 +44,7 @@ Built a browser game you want to charge for? Submit a **playable demo** for the 
 - ✅ A game hosted in the vault plays in the browser and is self-contained: no installs, no accounts, no tracking, no external network calls.
 - ✅ A game linked from the vault lives on your own page, says where it runs, and has something to play without paying: the game itself or a free demo.
 - ❌ No malware, no crypto-miners, no data collection. Submissions are reviewed before they are listed.
+- ❌ No gambling and no crypto products: no real-money betting, no paid random draws (loot boxes, card packs or gacha bought with money or tokens), and no game whose full version runs on tradable tokens, NFTs or cryptocurrency payments. This covers the game a creator listing links to as well as the demo.
 
 ---
 
