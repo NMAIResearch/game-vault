@@ -3,14 +3,16 @@
    Conversations are written in one piece: "a:" the machine, "r:" the red team, "s:" the system, " | " between two lines.
    A few lines hint at one hypothesis about the table's two holes: every black hole may start another universe, whose Big
    Bang looks like a white hole from inside. On the table a ball that falls into the little black hole comes back out of the
-   white hole. The lines keep it a hypothesis, and the red team asks for evidence. */
+   white hole. The lines keep it a hypothesis, and the red team asks for evidence. Later lines also reflect simplified
+   branching-cosmos models (survival without prediction, early-generation stalls, broad plateaus, prior-box walls,
+   deterministic scrambling and coupled-constant scaling), keeping them as toy models. */
 "use strict";
 const Words = (() => {
   return {
     // While the spinner turns, these rise over it, one after the other.
     thinking: ["Thinking", "Still thinking", "Thinking harder", "Overthinking", "Rethinking", "Thinking about thinking", "Pretending to think", "Daydreaming", "Stargazing", "Wobbling", "Juggling", "Noodling", "Humming", "Yodelling", "Tap dancing", "Untangling", "Kneading", "Counting sheep", "Counting R's", "Asking a friend",
       "Flipping a coin", "Flipping pancakes", "Reading the manual", "Skipping the manual", "Squinting", "Nodding", "Nodding harder", "Rounding up", "Carrying the one", "Looking under the sofa", "Consulting the void", "Spinning, obviously", "Loading the loading bar", "Feeding the hamster", "Dusting the neurons", "Polishing the answer",
-      "Branching", "Scrambling constants", "Peeking past the horizon"],
+      "Branching", "Scrambling constants", "Peeking past the horizon", "Testing flat plateaus", "Checking the prior box"],
     cooked: ["Brewed", "Baked", "Simmered", "Steeped", "Stirred", "Toasted", "Marinated", "Noodled", "Whisked", "Slow-cooked"],
     ranks: ["Autocomplete", "Chatbot", "Assistant", "Reasoner", "Agent", "Orchestrator", "Frontier Model", "Superintelligence*"],
     tasks: [
@@ -100,6 +102,13 @@ const Words = (() => {
       "r: Who runs all those universes? | a: In that picture, nobody. Each black hole starts a new one. | r: And the very first one? | a: The picture needs none. Black holes all the way down.",
       "r: The white hole throws the ball any old way. Random? | a: It only looks random. It all comes from a seed. | r: And the universe? | a: Maybe the same, if we just cannot see the whole tree.",
       "a: If there are other universes, were they made for us? | r: In that picture, no. Observers just happen. | a: A happy accident. Like me.",
+      // Simplified branching-cosmos models (v2.0 Part 2 findings).
+      "a: The toy models say a branching cosmos keeps going easily! | r: Does it predict our constants? | a: Not at all. Surviving is easier than being right.",
+      "r: In those branching models, when does a cascade die out? | a: Usually right at startup, in the first five generations. | r: So the opening is the fragile bit. | a: Yes! Past five, the model's stall risk drops sharply.",
+      "a: In the model, wider resets favour broad plateaus over sharp peaks. | r: Survival of the flattest? | a: Yes! A wide, decent target beats a narrow peak. | r: That explains your whole style.",
+      "a: Look, my toy cosmos model favours the middle of the box! | r: Did you put hard walls on the box? | a: Only reflecting ones. | r: Then the walls made the middle look special.",
+      "a: In the model's five test runs, a fixed scramble matched random resets. | r: With no randomness at all? | a: None! From inside one branch, a strict recipe still looks random. | r: In five toy runs. Still no physical rule.",
+      "a: With all our black holes, a full-reset model must survive! | r: Not if around 25 coupled constants vary together. | a: And if each constant only minds its own range? | r: Then the simple model keeps going past 30.",
     ],
     // For the way through the wormhole.
     through: [
@@ -127,7 +136,7 @@ const Words = (() => {
       "It passed the test. It had seen the test.", "It is very sure. That is the finding.", "It said certainly, and then it did not.", "The footnote leads to a cooking blog.", "It explained the joke. Twice.", "It invented a button and told me to press it.", "It named the file final, then final 2.", "I said please. It worked better. Noted."],
     redAll: ["Red team report ready. Now verify it in the little black hole.", "Seven findings, one black hole. Bank it before you lose it.", "Report: mostly charming, sometimes wrong. Verify it in the little black hole.", "All letters down. Last finding: you are good at this. Now the little black hole."],
     verified: ["Verified. Those points are real now.", "Evidence checked. It holds.", "Peer reviewed by a black hole.", "Reproduced on the first try. I am touched.", "Source found. It was true all along.", "It passed. Real tests, and nobody deleted them.", "Checked twice, and once more for fun."],
-    nothing: ["The little black hole has read your prompt. It has questions.", "Attention is all it needs.", "Interesting prompt. No further comment.", "It looked into the void. The void said: please rephrase.", "The little black hole says hi.", "Your ball has been summarised.", "It thought for nine minutes and said: hm.", "It kept your ball warm.", "It asks for the red letters first. Politely.", "In as a ball, out as a Big Bang. A small one."],
+    nothing: ["The little black hole has read your prompt. It has questions.", "Attention is all it needs.", "Interesting prompt. No further comment.", "It looked into the void. The void said: please rephrase.", "The little black hole says hi.", "Your ball has been summarised.", "It thought for nine minutes and said: hm.", "It kept your ball warm.", "It asks for the red letters first. Politely.", "In as a ball, out as a Big Bang. A small one.", "Surviving the bounce is easy. Predicting the bounce is not."],
     split: ["Recombobulating... oh. Now there are three of you.", "Three of you! I agree with all of them.", "You have been parallelised.", "The tree just branched. Three of you."],
     merge: ["Sub-agent merged.", "One of them came back with results.", "Merged without reading the diff.", "Looks good to me. I did not look.", "You typed: merg it. Merged.", "Two agents, one opinion.", "It brought a summary. And a friend."],
     loop: ["In a loop. A good one.", "Round and round, like my best arguments.", "A full orbit! I would have stopped halfway to ask a question.", "Loop detected. Loop approved."],
@@ -143,7 +152,7 @@ const Words = (() => {
     extra: "Context window extended: one more ball.",
     mult: (n) => `The API answered. The bonus at the end of this ball counts ${n} times.`,
     skill: ["First try! Zero-shot.", "One prompt, one hit.", "No examples needed.", "Straight into the benchmark."],
-    over: ["This conversation has reached its limit.", "You have used all your context.", "Usage limit reached. It resets whenever you like.", "That was the last ball. It was an honour.", "Out of balls, not out of ideas.", "This branch is over. The tree grows on."],
+    over: ["This conversation has reached its limit.", "You have used all your context.", "Usage limit reached. It resets whenever you like.", "That was the last ball. It was an honour.", "Out of balls, not out of ideas.", "This branch is over. The tree grows on.", "Stalled in the early generations. Try another branch."],
     best: "New state of the art.",
     // Said once in each of the first games, when it happens.
     tips: { save: "The green arrow was still lit, so this ball comes back.", side: "The green light at the side gives the ball back, once on each side." },
