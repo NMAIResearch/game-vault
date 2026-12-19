@@ -1,5 +1,5 @@
 // Sound effects made with WebAudio and a repeating playlist. Playback begins after a tap or click.
-export const MUSIC_TRACKS = ['soundtrack.mp3', 'nowhere-to-be.mp3'];
+export const MUSIC_TRACKS = ['soundtrack.mp3', 'nowhere-to-be.mp3', 'reed-boat-at-low-water.mp3'];
 
 export class Audio {
   constructor() {
