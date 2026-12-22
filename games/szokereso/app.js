@@ -10,6 +10,8 @@
       day: 'NAPPALI KIADÁS', night: 'ÉJSZAKAI KIADÁS', light: 'Nappali kiadás', dark: 'Éjszakai kiadás',
       words: 'Keresd meg!', foundCount: 'megtalálva', gesture: 'Húzd végig, vagy koppints a szó két végére.',
       easyDirections: 'Irányok: → ↓', mediumDirections: 'Irányok: → ↓ ↘ ↗', hardDirections: 'Mind a nyolc irányban, visszafelé is.',
+      hint: 'Tipp', hinted: word => word + ' első betűje',
+      hintGiven: (word, row, column) => (/^[AÁEÉIÍOÓÖŐUÚÜŰ]/.test(word) ? 'Az ' : 'A ') + word + ' első betűje: ' + row + '. sor, ' + column + '. oszlop. Bekarikázva látod.',
       reset: 'Újrakezdés', cancelSelection: 'Kijelölés elvetése', solution: 'Megfejtés',
       solutionHelp: 'A megmaradó betűk soronként, balról jobbra adják a megfejtést.',
       solved: 'Minden szó megvan!', solvedMark: 'megfejtve', another: 'Következő rejtvény →',
@@ -20,6 +22,7 @@
       help2: 'A magyar betűk felosztása ugyanaz, mint a Game Vault keresztrejtvényében: a CS, DZ, DZS, GY, LY, NY, SZ, TY és ZS egy-egy mező. Az ékezetek megmaradnak. Az angol rejtvényekben egy mező egy betű.',
       help3: 'Könnyű: jobbra és lefelé. Közepes: ezek mellett a jobbra lefelé és jobbra felfelé futó átlók is. Nehéz: mind a nyolc irány, visszafelé is. A megtalált szót ceruzavonal veszi körül, és áthúzva jelenik meg a listában.',
       help4: 'Az utolsó szó után a fel nem használt mezők sorban felvillannak. Balról jobbra, fentről lefelé olvasva adják a témához illő megfejtést. Az Újrakezdés csak ennek a rejtvénynek a jelöléseit törli, megerősítés után.',
+      help5: 'Ha elakadsz, a Tipp bekarikázza egy hiányzó szó első betűjét. Annyiszor kérheted, ahányszor szeretnéd.',
       keyboardHelp: 'Billentyűzettel: a nyilakkal lépkedhetsz. Enter vagy szóköz: kezdőbetű, majd végbetű kijelölése. Escape: kijelölés elvetése. A Tab kilép a rácsból.',
       storageHelp: 'Automatikus mentés csak ebben a böngészőben. Másik eszközre nem kerül át. A böngésző adatainak törlése vagy a privát ablak bezárása elveszítheti a mentést. Ha nem lehet menteni, figyelmeztetés jelenik meg; továbbra is játszhatsz.',
       saved: '✓ Mentve ebben a böngészőben', cannotSave: 'A mentés nem érhető el. Az új haladás csak a lap bezárásáig marad meg.',
@@ -36,6 +39,8 @@
       day: 'DAY EDITION', night: 'NIGHT EDITION', light: 'Day edition', dark: 'Night edition',
       words: 'Find these words', foundCount: 'found', gesture: 'Drag along a word, or tap its two ends.',
       easyDirections: 'Directions: → ↓', mediumDirections: 'Directions: → ↓ ↘ ↗', hardDirections: 'All eight directions, backwards too.',
+      hint: 'Hint', hinted: word => 'first letter of ' + word,
+      hintGiven: (word, row, column) => 'The first letter of ' + word + ' is circled: row ' + row + ', column ' + column + '.',
       reset: 'Start again', cancelSelection: 'Cancel selection', solution: 'Solution',
       solutionHelp: 'Read the unused letters from left to right, row by row, to find the message.',
       solved: 'Every word found!', solvedMark: 'solved', another: 'Next puzzle →',
@@ -46,6 +51,7 @@
       help2: 'English puzzles use one letter per cell. Hungarian puzzles follow the companion crossword convention: CS, DZ, DZS, GY, LY, NY, SZ, TY and ZS each occupy one cell. Accents are preserved.',
       help3: 'Easy: right and down. Medium: also diagonally right, upwards and downwards. Hard: all eight directions, including backwards. A found word gets a pencil loop and is crossed off the list.',
       help4: 'After the last word, the unused cells light up in order. Read them from left to right, top to bottom, for a message on the theme. Start again clears only this puzzle, after confirmation.',
+      help5: 'If you are stuck, Hint circles the first letter of a word that is still missing. Ask as often as you like.',
       keyboardHelp: 'Keyboard: use the arrow keys to move. Enter or Space selects the first letter, then the last letter. Escape cancels a selection. Tab leaves the grid.',
       storageHelp: 'Progress saves automatically in this browser only. It does not move between devices. Clearing browser data or closing a private window may remove saves. If saving is unavailable, a warning appears; you can still play.',
       saved: '✓ Saved in this browser', cannotSave: 'Saving is unavailable. New progress will only last until you close this page.',
@@ -75,6 +81,8 @@
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let language = prefs.language, game, selection, cells = [], listItems = [], activePointer = null;
+  let hints = []; // the words whose first letter is circled, the newest last
+  let named = null; // the word that the line under the grid gives the first letter of, and that line
   let timer = null, saveOK = prefRead.ok;
   const t = key => strings[language][key];
   const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
@@ -163,6 +171,13 @@
     cells.forEach(cell => cell.classList.remove('phrase-letter', 'revealing'));
     $('solution-result').hidden = true; text($('solution-phrase'), '');
     renderProgress(); picker();
+    // The word that was just named may have been found in another tab. Then the line says that, and no longer where to look.
+    // Where the word is taken away again there, the line is cleared.
+    if (named && named.found !== game.found.has(named.word.id)) {
+      if ($('feedback').textContent !== named.line) named = null;
+      else if (named.found) { notice(''); named = null; }
+      else { notice(t('found') + ' ' + named.word.text + (game.complete ? ' ' + t('reveal') : '')); named = { word: named.word, line: $('feedback').textContent, found: true }; }
+    }
     if (game.complete) reveal(false);
   }
   function drawMarks() {
@@ -208,6 +223,7 @@
       cell.setAttribute('aria-label', p.cells[i] + ', ' + t('row') + ' ' + (Math.floor(i / p.width) + 1) + ', ' +
         t('column') + ' ' + (i % p.width + 1) + (marked.has(i) ? ', ' + t('marked') : ''));
     });
+    renderHints();
     listItems.forEach((li, i) => {
       const found = game.found.has(p.words[i].id);
       li.classList.toggle('found', found);
@@ -216,6 +232,29 @@
     });
     drawMarks();
     renderSelection();
+  }
+  // A circle around the first letter of each word that was asked for, until the word is found.
+  function renderHints() {
+    hints = hints.filter(word => !game.found.has(word.id));
+    cells.forEach((cell, i) => {
+      const words = hints.filter(w => w.path[0] === i); // two words can begin in one cell
+      cell.classList.toggle('hinted', words.length > 0);
+      if (words.length) cell.setAttribute('aria-label', [cell.getAttribute('aria-label'), ...words.map(w => t('hinted')(w.text))].join(', '));
+    });
+    listItems.forEach((li, i) => li.classList.toggle('hinted', hints.includes(game.puzzle.words[i])));
+    $('hint').disabled = game.complete;
+  }
+  // The next missing word on the list; once all of them have their circle, the one asked for longest ago is named again.
+  function hint() {
+    const missing = game.puzzle.words.filter(w => !game.found.has(w.id)); if (!missing.length) return;
+    const word = missing.find(w => !hints.includes(w)) || hints[0], first = word.path[0], p = game.puzzle;
+    hints = [...hints.filter(w => w !== word), word];
+    selection.cancel(); selection.cursor = first; renderProgress();
+    cells[first].scrollIntoView({ block: 'center', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    // The same word again is the same line; a space at its end that nobody sees makes screen readers say it again.
+    const line = t('hintGiven')(word.text, Math.floor(first / p.width) + 1, first % p.width + 1);
+    named = { word, line: line + ($('feedback').textContent === line ? '\u00a0' : ''), found: false };
+    notice(named.line);
   }
   function result(outcome, focus = false) {
     if (!outcome) return;
@@ -241,7 +280,7 @@
     const group = puzzles.filter(p => p.lang === lang), p = group.find(p => p.id === id) || group[0];
     prefs.last[lang] = p.id;
     const saved = readPuzzle(p);
-    game = new C.Game(p, saved.value); selection = new C.Selection(game);
+    game = new C.Game(p, saved.value); selection = new C.Selection(game); hints = []; named = null;
     if (!unkept.has(C.keyFor(p))) seen.set(C.keyFor(p), new Set(game.found));
     labels();
     picker();
@@ -321,6 +360,7 @@
     const outcome = selection.key(event.key);
     if (outcome) { event.preventDefault(); result(outcome, 'keys'); }
   });
+  $('hint').addEventListener('click', hint);
   $('cancel-selection').addEventListener('click', () => { selection.cancel(); notice(t('cancelled')); renderSelection(true); });
   $('puzzle').addEventListener('change', event => loadPuzzle(event.target.value));
   $('previous-puzzle').addEventListener('click', () => nextPuzzle(-1));
@@ -342,7 +382,7 @@
   $('reset-open').addEventListener('click', () => { selection.cancel(); renderSelection(); $('reset-dialog').showModal(); });
   $('reset-cancel').addEventListener('click', () => $('reset-dialog').close());
   $('reset-confirm').addEventListener('click', () => {
-    game.clear(); selection.cancel(); save(); refresh(); notice(t('cleared')); $('reset-dialog').close();
+    game.clear(); hints = []; named = null; selection.cancel(); save(); refresh(); notice(t('cleared')); $('reset-dialog').close();
   });
   window.addEventListener('pagehide', stopReveal);
   window.addEventListener('pageshow', event => { if (event.persisted && game.complete) reveal(false); });

@@ -6,10 +6,10 @@
   <meta name="description" content="Magyar és angol szókeresők, egy rejtett mondattal a sorok között.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Szókereső | Game Vault</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script defer src="core.js"></script>
-  <script defer src="puzzles.js"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="puzzles.js?v=3"></script>
+  <script defer src="app.js?v=8"></script>
 </head>
 <body>
   <a class="skip" href="#grid" data-text="skip">Ugrás a rejtvényhez</a>
@@ -53,7 +53,7 @@
           <div class="section-heading"><h2 id="words-title" data-text="words">Keresd meg!</h2><span aria-hidden="true">✎</span></div>
           <ul id="word-list" class="word-list"></ul>
           <p id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-          <div class="actions"><button id="reset-open" type="button" data-text="reset">Újrakezdés</button><button id="cancel-selection" type="button" data-text="cancelSelection" hidden>Kijelölés elvetése</button></div>
+          <div class="actions"><button id="hint" type="button" data-text="hint">Tipp</button><button id="reset-open" type="button" data-text="reset">Újrakezdés</button><button id="cancel-selection" type="button" data-text="cancelSelection" hidden>Kijelölés elvetése</button></div>
           <p id="save-status" class="save-status" role="status"></p>
           <p class="pencil-note" data-text="note">Egy ceruzányi figyelem, egy mondatnyi meglepetés.</p>
         </aside>
@@ -68,7 +68,7 @@
   </div>
   <dialog id="help" aria-labelledby="help-title">
     <div class="dialog-top"><h2 id="help-title" data-text="how">Útmutató</h2><button id="help-close" type="button" data-text="close">Bezárás</button></div>
-    <ol class="instructions"><li data-text="help1"></li><li data-text="help2"></li><li data-text="help3"></li><li data-text="help4"></li></ol>
+    <ol class="instructions"><li data-text="help1"></li><li data-text="help2"></li><li data-text="help3"></li><li data-text="help4"></li><li data-text="help5"></li></ol>
     <p class="help-callout" data-text="keyboardHelp"></p><p class="fine" data-text="storageHelp"></p>
   </dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title"><h2 id="reset-title" data-text="resetTitle">Újrakezded ezt a rejtvényt?</h2><p data-text="resetBody">Csak ennek a rejtvénynek a jelölései törlődnek. A többi rejtvény megmarad.</p><div class="dialog-actions"><button id="reset-cancel" type="button" autofocus data-text="cancel">Mégse</button><button id="reset-confirm" class="primary" type="button" data-text="resetConfirm">Igen, újrakezdem</button></div></dialog>
