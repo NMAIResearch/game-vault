@@ -81,6 +81,7 @@
   .track b, .track span { padding: 0 11px; } .track b { font-size: 14.5px; line-height: 1.25; margin-top: 8px; } .track span { font-size: 12px; margin-top: 2px; }
   .pic { display: block; position: relative; aspect-ratio: 16 / 9; background: #0b1024 url("covers-asleep.webp?42ed7df5") var(--at) / 600% 300%; }
   .pic::after { content: ""; position: absolute; inset: 0; background: url("covers-awake.webp?97a3b3e2") var(--at) / 600% 300%; opacity: var(--lit); }
+  .pic.more { background-image: url("covers-more-asleep.webp?4bc2e13c"); background-size: 500% 200%; } .pic.more::after { background-image: url("covers-more-awake.webp?162c21d1"); background-size: 500% 200%; }
   @media (min-width: 760px), (min-width: 560px) and (max-height: 500px) {
     .home { display: grid; grid-template-columns: minmax(300px, 46%) 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "mast now" "shelf now" "shelf pick" "shelf start"; overflow: hidden; }
     .home > * { padding-left: 26px; padding-right: 26px; }
@@ -318,10 +319,20 @@ const SONGS = [
 {"id":"orbit","title":"Orbit Without Ownership","by":"Suno","style":"Cinematic brass and drum-and-bass anthem, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":87.493,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/orbit-without-ownership.js","key":"orbit"},"chart":[],build(){return {lead:[],parts:[],beats:329.0,beatRanges:[]};}},
 {"id":"rentingname","title":"Renting My Own Name","by":"Suno","style":"Electro-rock anthem with distorted guitars and synth pulse, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":117.739,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/renting-my-own-name.js","key":"rentingname"},"chart":[],build(){return {lead:[],parts:[],beats:336.0,beatRanges:[]};}},
 {"id":"humanchorus","title":"Human in the Chorus","by":"Suno","style":"Upbeat electro-funk and breakbeat dance-pop, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":173.913,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/human-in-the-chorus.js","key":"humanchorus"},"chart":[],build(){return {lead:[],parts:[],beats:699.0,beatRanges:[]};}},
-{"id":"circularreceipts","title":"Circular Receipts","by":"Suno","style":"Progressive electro-house and breakbeat instrumental with piano, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":129.45,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/circular-receipts.js","key":"circularreceipts"},"chart":[],build(){return {lead:[],parts:[],beats:462.0,beatRanges:[]};}}
+{"id":"circularreceipts","title":"Circular Receipts","by":"Suno","style":"Progressive electro-house and breakbeat instrumental with piano, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":129.45,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/circular-receipts.js","key":"circularreceipts"},"chart":[],build(){return {lead:[],parts:[],beats:462.0,beatRanges:[]};}},
+{"id":"apiresponse","title":"Waiting for API Response","by":"Suno","style":"Jazzy hip hop with piano, brass and turntable scratches, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":92.98,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/waiting-for-api-response.js?49908ab3","key":"apiresponse"},"chart":[],build(){return {lead:[],parts:[],beats:224.0,beatRanges:[]};}},
+{"id":"tokeniseme","title":"Tokenise Me","by":"Suno","style":"Glossy electronic dance with plucked synths and chopped voices, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":127.97,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/tokenise-me.js?d82daa68","key":"tokeniseme"},"chart":[],build(){return {lead:[],parts:[],beats:432.0,beatRanges:[]};}},
+{"id":"humanclick","title":"The Last Human Click","by":"Suno","style":"Industrial rock with heavy guitars and clipped synths, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":115.04,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/the-last-human-click.js?3d12da01","key":"humanclick"},"chart":[],build(){return {lead:[],parts:[],beats:371.0,beatRanges:[]};}},
+{"id":"outsidemodel","title":"Outside the Model","by":"Suno","style":"Upbeat disco funk with slap bass and electric piano, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":113.25,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/outside-the-model.js?ffb4a900","key":"outsidemodel"},"chart":[],build(){return {lead:[],parts:[],beats:338.0,beatRanges:[]};}},
+{"id":"updateavailable","title":"Update Available","by":"Suno","style":"Uplifting dance pop with piano and pitched voices, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":131.04,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/update-available.js?e58d7e10","key":"updateavailable"},"chart":[],build(){return {lead:[],parts:[],beats:495.0,beatRanges:[]};}},
+{"id":"rewild","title":"Rewild the Machine","by":"Suno","style":"Liquid drum and bass with plucked synths, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":168.1,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/rewild-the-machine.js?5a7adbb0","key":"rewild"},"chart":[],build(){return {lead:[],parts:[],beats:513.0,beatRanges:[]};}},
+{"id":"deactivated","title":"Deactivated","by":"Suno","style":"Dark grime with heavy sub bass and sirens, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":138.02,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/deactivated.js?a3e6bb61","key":"deactivated"},"chart":[],build(){return {lead:[],parts:[],beats:497.0,beatRanges:[]};}},
+{"id":"loopholes","title":"Loop Holes","by":"Suno","style":"Playful funk with springy bass and muted guitar, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":106.75,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/loop-holes.js?787fd835","key":"loopholes"},"chart":[],build(){return {lead:[],parts:[],beats:347.0,beatRanges:[]};}},
+{"id":"tenderhardware","title":"Tender Hardware","by":"Suno","style":"Melodic house with a warm bass and a soulful voice, recorded","licence":"Music recording: CC BY-NC 4.0, covering rights held by NMAI Research.","bpm":126.01,"bar":4,"kick":1,"easyEvery":2,"track":{"file":"tracks/tender-hardware.js?8fdc4710","key":"tenderhardware"},"chart":[],build(){return {lead:[],parts:[],beats:391.0,beatRanges:[]};}}
 ];
 // Menu groups, in menu order; a song in no group is listed after them.
 const GROUPS = [
+  { id: "about-ai", name: "Songs about AI", songs: ["apiresponse", "tokeniseme", "humanclick", "outsidemodel", "updateavailable", "rewild", "deactivated", "loopholes", "tenderhardware"] },
   { id: "house", name: "House", songs: ["bright", "light", "spark", "neon", "gravity", "silicon", "cosmiclatte"] },
   { id: "rock-electronic", name: "Rock & Electronics", songs: ["wrongturn", "thinwalls", "glasshours", "overclocked", "lowbattery", "feedback", "concrete", "overfit", "rentingname"] },
   { id: "electronic", name: "Electronic Beats", songs: ["pressure", "caravan", "secondstep", "syncservice", "flipmybit", "circularreceipts"] },
@@ -353,6 +364,10 @@ for (let i = GROUPS.length - 1; i >= 0; i--) {
 }
 
 /* ---------- charts ---------- */
+
+// The songs about AI bring their notes in one file with their recording, so that the page does not grow with them. Until then
+// the menu only has to know that each has notes of its own for four and for six lanes.
+for (const s of SONGS) (window.KM_TIMINGS ||= {})[s.id] ??= { laneDistribution: "as-pressed", jamEasyNotes: [0], jamNotes: [0], jamHardNotes: [0] };
 
 function makeChart(song, built, mode, diff) {
   return KM_CORE.chart(song, built, mode, diff, window.KM_TIMINGS[song.id]);
@@ -1045,7 +1060,7 @@ const shape = (look, half) => { const F = { farY: geo.yT, farHalf: half * geo.fa
 const RAILS_PLACE = ["#e4e9ff", "#c0ccff"];
 // The places are fetched when the first one is wanted. If that fails, the background chosen before is shown.
 function fetchPlaces() {
-  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?0e54e570";
+  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?31de0384";
   tag.onload = () => { if (placesHere()) { laid = ""; renderNow(); } else tag.onerror(); }; tag.onerror = () => { placesGone = true; laid = ""; showLook(); }; document.head.appendChild(tag);
 }
 // How the place feels just now. It wakes with every note played, a little more while a streak lasts; after a miss the
@@ -1454,6 +1469,7 @@ function showChosen() {
 }
 // The order of the songs in the two pictures the cards are cut from: asleep, and awake.
 const COVERS = ["lowbattery", "rentingname", "wrongturn", "glasshours", "queueprice", "coldalloy", "obsidian", "overclocked", "overfit", "feedback", "orbit", "borrowed", "humanchorus", "afterimage", "circularreceipts", "thinwalls", "flipmybit", "cosmiclatte"];
+const MORE = ["apiresponse", "tokeniseme", "humanclick", "outsidemodel", "updateavailable", "rewild", "deactivated", "loopholes", "tenderhardware"]; // in the second two pictures, five across and two down
 // The chosen song beside the shelf: its name, where it lies and who has been seen there.
 function renderNow() {
   const s = SONGS.find((x) => x.id === settings.song), k = kept.songs[s.id], p = placesHere() ? Places.SONGS[s.id] : null; $("#songName").textContent = $("#barSong").textContent = s.title;
@@ -1476,8 +1492,8 @@ function renderMenu() {
   const button = (s) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "track"; b.dataset.song = s.id;
     b.setAttribute("aria-pressed", String(s.id === settings.song));
-    const t = document.createElement("b"); t.textContent = s.title; const pic = document.createElement("i"), said = document.createElement("span"), k = kept.songs[s.id], n = COVERS.indexOf(s.id); pic.className = "pic"; pic.setAttribute("aria-hidden", "true");
-    pic.style.cssText = `--at:${20 * (n % 6)}% ${50 * Math.floor(n / 6)}%;--lit:${Math.round(100 * ((k && k.lit) || 0)) / 100}`; said.textContent = k && k.lit ? `${Math.round(100 * k.lit)}% awake${k.seen && k.seen.length ? ` · ${k.seen.length} seen` : ""}` : "Still asleep";
+    const t = document.createElement("b"); t.textContent = s.title; const pic = document.createElement("i"), said = document.createElement("span"), k = kept.songs[s.id], more = MORE.indexOf(s.id), n = more < 0 ? COVERS.indexOf(s.id) : more; pic.className = more < 0 ? "pic" : "pic more"; pic.setAttribute("aria-hidden", "true");
+    pic.style.cssText = `--at:${more < 0 ? `${20 * (n % 6)}% ${50 * Math.floor(n / 6)}%` : `${25 * (n % 5)}% ${100 * Math.floor(n / 5)}%`};--lit:${Math.round(100 * ((k && k.lit) || 0)) / 100}`; said.textContent = k && k.lit ? `${Math.round(100 * k.lit)}% awake${k.seen && k.seen.length ? ` · ${k.seen.length} seen` : ""}` : "Still asleep";
     b.append(pic, t, said);
     b.addEventListener("click", () => { settings.song = s.id; save(); renderMenu(); });
     return b;
