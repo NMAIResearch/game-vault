@@ -61,13 +61,13 @@
   {
     "id": "hungry-horizon",
     "title": "Hungry Horizon",
-    "vibe": "be a small, hungry black hole: swallow your way through a town, a harbour, a farm and a fairground, growing with every bite",
-    "vibe_hu": "legyen egy kicsi, éhes fekete lyuk: falja fel egy kisváros, egy kikötő, egy tanya és egy vidámpark mindenét, és nőjön minden falattal",
+    "vibe": "be a small, hungry black hole: swallow your way through a town, a harbour, a farm, a moonbase, a dinosaur valley, an alien garden and a sunken city, with a new map every visit",
+    "vibe_hu": "legyen egy kicsi, éhes fekete lyuk: falja fel egy kisváros, egy kikötő, egy tanya, egy holdbázis, egy dinoszauruszvölgy, egy földönkívüli kert és egy elsüllyedt város mindenét, minden alkalommal új térképen",
     "tags": ["arcade", "physics", "casual"],
     "platform": "browser",
     "phone": true,
     "made_by": "NMAI Research",
-    "built_with": "Codex (GPT-6 Astra)",
+    "built_with": "Codex (GPT-6 Astra), Claude (Opus 5.5 and 5.6)",
     "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/10"
   },
   {

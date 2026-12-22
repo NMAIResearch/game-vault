@@ -1,0 +1,1031 @@
+import {
+  MAPS, TIERS, TYPES, LOOKS, generateMap, World, Stopwatch, Store, BestTimes, newUnlocks, formatTime,
+  tierLabels, tierProgress, EraseConfirmation, SaveThrottle, PERKS, RUSH_SECONDS,
+} from './logic.js';
+
+import { landAt } from './places.js';
+import { HOME_TOWN, isNewTown, rollTown } from './town.js';
+import { changes, placeInfo } from './maps.js';
+import { CURIOS } from './curios.js';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+
+if (params.has('selftest')) {
+  const { runChecks } = await import('./checks.js');
+  const results = runChecks();
+  const el = $('selftest');
+  el.hidden = false;
+  const failed = results.filter(r => !r.pass).length;
+  el.innerHTML = `<h2>Self-test: ${results.length - failed}/${results.length} passed</h2>` + results.map(r =>
+    `<div class="${r.pass ? 'pass' : 'fail'}">${r.pass ? 'PASS' : 'FAIL'} &nbsp; ${r.name}${r.pass ? '' : ` (${r.error})`}</div>`).join('');
+  window.__selftest = results;
+  $('menu').hidden = true;
+} else {
+  await boot();
+}
+
+async function boot() {
+  const { Renderer } = await import('./render.js');
+  const { Audio } = await import('./audio.js');
+  const { ENDGAME_LEFT, RADAR_LEFT } = await import('./view.js');
+
+  const store = new Store();
+  store.bringOld();
+  const bests = new BestTimes(store);
+  let mode = store.get('mode', 'rush') === 'classic' ? 'classic' : 'rush';
+  let perk = store.get('perk', 'drift');
+  if (!Object.hasOwn(PERKS, perk)) perk = 'drift';
+  const bestKey = (id = map.id, m = mode, p = perk) => m === 'rush' ? `rush.${p}.${id}` : id;
+  const savedMapId = store.get('map', null);
+  let def = Object.hasOwn(MAPS, params.get('map'))
+    ? MAPS[params.get('map')]
+    : (savedMapId && Object.hasOwn(MAPS, savedMapId) ? MAPS[savedMapId] : MAPS.downtown);
+  const seedParam = params.get('seed');
+  // Each world is a new map on every visit. Its last map is remembered, and its original layout is always one press away.
+  let seeds = {};
+  const seedOf = id => seeds[id] ??= rollTown();
+  const lastKey = id => id === 'downtown' ? 'town' : `place.${id}`, lastOf = id => +store.get(lastKey(id), HOME_TOWN) || HOME_TOWN;
+  const nounOf = id => placeInfo(id, HOME_TOWN)?.noun || 'route';
+  const calcSeed = d => seedParam !== null && seedParam !== '' && isFinite(+seedParam) ? (Math.floor(+seedParam) >>> 0) : changes(d.id) ? seedOf(d.id) : d.defaultSeed;
+  let seed = calcSeed(def);
+  // 'fair' is a retired map: a player whose only clear was there has not cleared Downtown.
+  const legacyDowntownClear = +store.get('clears', 0) > 0 && [...Object.keys(MAPS), 'fair'].every(id => !store.get(`cleared.${id}`, false));
+  if (legacyDowntownClear) store.set('cleared.downtown', true);
+  // Calm view: slower turns and zooms, and a softer picture, so that scenery rushing past flickers less (style.css). It starts on
+  // for players whose device asks for reduced motion.
+  const FRESH = { music: true, sfx: true, calm: Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches), detail: 'auto' };
+  const settings = Object.assign({ ...FRESH }, store.get('settings', {}));
+  // The version before stored Calm view as off without being asked, so a device's wish counts until it is switched here.
+  if (FRESH.calm && !store.get('calmchosen', false)) settings.calm = true;
+  let curios = store.get('curios', []);
+  if (!Array.isArray(curios)) curios = [];
+  let owned = store.get('looks', ['classic']);
+  if (!Array.isArray(owned)) owned = ['classic'];
+  if (!owned.includes('classic')) owned.unshift('classic');
+  let look = store.get('look', 'classic');
+  if (!owned.includes(look)) look = 'classic';
+
+  const audio = new Audio();
+  audio.setMusic(settings.music); audio.setSfx(settings.sfx);
+
+  const canvas = $('view');
+  const touchPad = $('touch-pad');
+  const touchKnob = $('touch-knob');
+  // Without 3D graphics there is no game; say so instead of leaving an empty page.
+  let renderer, lost = false;
+  const trouble = text => { $('trouble').textContent = text; $('trouble').hidden = !text; };
+  try { renderer = new Renderer(canvas); } catch {
+    $('menu').hidden = true;
+    trouble('This game needs 3D graphics (WebGL), and this browser does not offer them. Please try another browser or device.'); return;
+  }
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; pause(); trouble('The graphics have stopped. Your progress is saved. If the picture does not come back, please reload the page.'); });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; trouble(''); });
+  const forcedPR = params.has('pr') ? +params.get('pr') : null;
+  if (forcedPR) renderer.setPixelRatio(forcedPR);
+
+  let touchMode = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  renderer.touchBias = touchMode ? 0.16 : 0;
+
+  let phase = 'menu';
+  const watch = new Stopwatch();
+  let run = null;
+  let hasSavedRun = false;
+  const saveThrottle = new SaveThrottle();
+  const eraseDialog = $('erase-dialog');
+  const eraseConfirmation = new EraseConfirmation(resetAllProgress);
+
+  function buildMapSig(m) {
+    let sig = 0;
+    for (const o of m.objects) sig = (Math.imul(sig, 31) + Math.round(o.x * 100) * 7 + Math.round(o.z * 100) + o.type) | 0;
+    return sig;
+  }
+
+  let map = generateMap(seed, def);
+  let mapSig = buildMapSig(map);
+  let world = new World(map);
+
+  const initialSaved = store.get('run', null);
+  if (initialSaved && Object.hasOwn(MAPS, initialSaved.map)
+      && (!params.has('map') || params.get('map') === initialSaved.map)
+      && (!params.has('seed') || seed === initialSaved.seed)) {
+    def = MAPS[initialSaved.map];
+    seed = typeof initialSaved.seed === 'number' && isFinite(initialSaved.seed) ? (initialSaved.seed >>> 0) : calcSeed(def);
+    map = generateMap(seed, def);
+    mapSig = buildMapSig(map);
+    const candidate = new World(map);
+    if (candidate.restore(initialSaved)) {
+      seeds[map.id] = seed;
+      world = candidate;
+      mode = world.round ? 'rush' : 'classic';
+      if (world.round) perk = world.round.perk;
+      const el = typeof initialSaved.elapsed === 'number' && isFinite(initialSaved.elapsed) && initialSaved.elapsed >= 0 ? initialSaved.elapsed : world.t;
+      watch.reset();
+      watch.acc = el * 1000;
+      run = {
+        map: map.id,
+        maxTier: world.stats.maxTier,
+        people: world.stats.people,
+        cleared: false,
+        beatPrevious: false,
+        time: 0,
+        eats: typeof initialSaved.eats === 'number' ? initialSaved.eats : initialSaved.eaten.length,
+        unlocked: Array.isArray(initialSaved.unlocked) ? initialSaved.unlocked.slice() : [],
+        clears: +store.get('clears', 0) || 0,
+        abyssAt: typeof initialSaved.abyssAt === 'number' ? initialSaved.abyssAt : 0,
+      };
+      hasSavedRun = true;
+    } else {
+      store.del('run');
+    }
+  }
+
+  renderer.setWorld(world);
+  renderer.rv = world.hole.r;
+  renderer.dist = renderer.viewDistance(world.hole.r);
+  renderer.setLook(look);
+  renderer.setCalm(settings.calm);
+  document.body.classList.toggle('calm', settings.calm);
+
+  let t = 0, last = performance.now();
+  // The picture steps down to suit the device: resolution first, then shadow detail, then painted shadows.
+  const RUNGS = [[2, 2], [2, 1.5], [1, 1.25], [1, 1], [0, 1], [0, 0.8], [0, 0.65]];
+  const slow = (navigator?.hardwareConcurrency || 8) <= 4 || (navigator?.deviceMemory || 8) <= 3;
+  let rung = touchMode ? (slow ? 3 : 1) : 0, highest = 0;
+  function setRung(i) {
+    const [lo, hi] = { full: [0, 1], light: [4, 6] }[settings.detail] || [0, 6];
+    rung = Math.max(lo, Math.min(hi, i));
+    if (changes(map.id)) { renderer.setDetail(RUNGS[rung][0]); if (!forcedPR) renderer.setPixelRatio(RUNGS[rung][1]); }
+  }
+  setRung(rung);
+  let fps = 60, fCount = 0, fTime = 0, perfWindow = [], prHold = 0;
+
+  function resize() { renderer.resize(window.innerWidth, window.innerHeight); }
+  window.addEventListener('resize', resize); resize();
+
+  function saveRunState(force = true) {
+    if (!run || world.left <= 0 || phase === 'cleared' || (world.round && world.round.status !== 'playing')) return;
+    if (!saveThrottle.due(performance.now(), force)) return;
+    const snap = world.snapshot({
+      elapsed: +watch.elapsed.toFixed(2),
+      eats: run.eats,
+      abyssAt: +run.abyssAt.toFixed(2),
+      unlocked: run.unlocked.slice(),
+    });
+    store.set('run', snap);
+    store.set('map', map.id);
+    hasSavedRun = true;
+  }
+
+  // ---------------------------------------------------------------- input
+  const keys = new Set();
+  const ptr = { x: 0, y: 0, ox: 0, oy: 0, active: false, type: touchMode ? 'touch' : 'mouse', id: null };
+  const KEYMAP = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+
+  function syncTouchUi() {
+    renderer.touchBias = touchMode ? 0.16 : 0;
+    if (touchPad) touchPad.hidden = !(touchMode && (phase === 'playing' || phase === 'paused'));
+  }
+
+  function setKnob(nx, ny) {
+    if (!touchKnob) return;
+    const maxK = 28;
+    touchKnob.style.transform = `translate(${(nx * maxK).toFixed(1)}px, ${(ny * maxK).toFixed(1)}px)`;
+  }
+
+  function startTouchAt(x, y, id = null) {
+    audio.unlock();
+    touchMode = true;
+    syncTouchUi();
+    ptr.type = 'touch';
+    ptr.id = id;
+    ptr.x = x;
+    ptr.y = y;
+    ptr.ox = x;
+    ptr.oy = y;
+    if (touchPad && !touchPad.hidden) {
+      const ring = touchPad.querySelector('.touch-ring') || touchPad;
+      const r = ring.getBoundingClientRect();
+      if (r.width > 0) {
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d <= r.width * 0.75 && d >= 6) { ptr.ox = cx; ptr.oy = cy; }
+      }
+    }
+    ptr.active = true;
+  }
+
+  function moveTouchAt(x, y) {
+    touchMode = true;
+    syncTouchUi();
+    ptr.type = 'touch';
+    ptr.x = x;
+    ptr.y = y;
+    if (!ptr.active) { ptr.ox = x; ptr.oy = y; ptr.active = true; }
+    const maxR = Math.max(42, Math.min(window.innerWidth, window.innerHeight) * 0.13);
+    const dx = ptr.x - ptr.ox, dy = ptr.y - ptr.oy, d = Math.hypot(dx, dy);
+    if (d > maxR) {
+      ptr.ox = ptr.x - dx / d * maxR;
+      ptr.oy = ptr.y - dy / d * maxR;
+    }
+  }
+
+  function endTouch() {
+    ptr.active = false;
+    ptr.id = null;
+    setKnob(0, 0);
+  }
+
+  window.addEventListener('keydown', e => {
+    if (eraseDialog.open) return;
+    if (KEYMAP[e.code] && phase === 'playing') { touchMode = false; syncTouchUi(); keys.add(e.code); e.preventDefault(); }
+    if (e.code === 'KeyP' || e.code === 'Escape') { if (phase === 'playing') pause(); else if (phase === 'paused') resume(); }
+    if ((e.code === 'Enter' || e.code === 'Space') && phase === 'menu' && document.activeElement === document.body) { e.preventDefault(); playFromMenu(); }
+  });
+  window.addEventListener('keyup', e => keys.delete(e.code));
+  window.addEventListener('blur', () => { keys.clear(); if (ptr.type !== 'mouse') endTouch(); });
+
+  const onPtrDown = e => {
+    if (e.pointerType === 'mouse') {
+      audio.unlock();
+      touchMode = false; syncTouchUi();
+      ptr.type = 'mouse'; ptr.x = e.clientX; ptr.y = e.clientY; ptr.active = true;
+    } else {
+      startTouchAt(e.clientX, e.clientY, e.pointerId);
+    }
+  };
+  const onPtrMove = e => {
+    if (e.pointerType === 'mouse') {
+      if (touchMode && ptr.active && ptr.type !== 'mouse') return;
+      touchMode = false; syncTouchUi();
+      ptr.type = 'mouse'; ptr.x = e.clientX; ptr.y = e.clientY; ptr.active = true;
+    } else if (ptr.active && (ptr.id === null || ptr.id === e.pointerId)) {
+      moveTouchAt(e.clientX, e.clientY);
+    }
+  };
+  const onPtrUp = e => {
+    if (e.pointerType !== 'mouse' && (ptr.id === null || ptr.id === e.pointerId)) endTouch();
+  };
+
+  for (const surf of [canvas, touchPad]) {
+    if (!surf) continue;
+    surf.addEventListener('pointerdown', onPtrDown);
+    surf.addEventListener('pointermove', onPtrMove);
+    surf.addEventListener('pointerup', onPtrUp);
+    surf.addEventListener('pointercancel', onPtrUp);
+    if (window.PointerEvent) continue;
+    surf.addEventListener('touchstart', e => {
+      if (e.changedTouches && e.changedTouches.length) {
+        const tc = e.changedTouches[0];
+        startTouchAt(tc.clientX, tc.clientY, tc.identifier);
+      }
+    }, { passive: true });
+    surf.addEventListener('touchmove', e => {
+      if (e.changedTouches && e.changedTouches.length) {
+        const tc = e.changedTouches[0];
+        moveTouchAt(tc.clientX, tc.clientY);
+      }
+    }, { passive: true });
+    surf.addEventListener('touchend', () => endTouch(), { passive: true });
+    surf.addEventListener('touchcancel', () => endTouch(), { passive: true });
+  }
+  window.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' && ptr.active && (ptr.id === null || ptr.id === e.pointerId)) moveTouchAt(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', onPtrUp);
+  window.addEventListener('pointercancel', onPtrUp);
+  document.addEventListener('pointerleave', () => { if (ptr.type === 'mouse') ptr.active = false; });
+  document.documentElement.addEventListener('mouseleave', () => { if (ptr.type === 'mouse') ptr.active = false; });
+
+  function steer() {
+    let x = 0, z = 0;
+    for (const k of keys) { x += KEYMAP[k][0]; z += KEYMAP[k][1]; }
+    if (x || z) { setKnob(x, z); return [x, z]; }
+    if (!ptr.active) { setKnob(0, 0); return [0, 0]; }
+    if (ptr.type !== 'mouse') {
+      const dx = ptr.x - ptr.ox, dy = ptr.y - ptr.oy, d = Math.hypot(dx, dy);
+      const dead = 5;
+      if (d < dead) { setKnob(0, 0); return [0, 0]; }
+      const full = Math.max(30, Math.min(window.innerWidth, window.innerHeight) * 0.10);
+      const mag = Math.min(1, (d - dead) / full);
+      const nx = dx / d * mag, nz = dy / d * mag;
+      setKnob(nx, nz);
+      return [nx, nz];
+    }
+    const h = renderer.project(world.hole.x, world.hole.z);
+    const dx = ptr.x - h.x, dy = ptr.y - h.y, d = Math.hypot(dx, dy);
+    const dead = 6;
+    if (d < dead) return [0, 0];
+    const full = Math.min(window.innerWidth, window.innerHeight) * 0.11;
+    const mag = Math.min(1, (d - dead) / full);
+    return [dx / d * mag, dy / d * mag];
+  }
+
+  // ---------------------------------------------------------------- settings and menu
+  function saveSettings() { store.set('settings', settings); }
+  const TOG_TEXT = { music: 'Music', sfx: 'Sounds', calm: 'Calm view', detail: 'Detail' };
+  const DETAILS = { auto: 'Auto', full: 'Full', light: 'Light' };
+  function syncToggles() {
+    for (const b of document.querySelectorAll('.tog')) {
+      const k = b.dataset.set;
+      if (k === 'detail') { b.textContent = `${TOG_TEXT[k]}: ${DETAILS[settings[k]] || 'Auto'}`; continue; }
+      b.textContent = `${TOG_TEXT[k]}: ${settings[k] ? 'On' : 'Off'}`;
+      b.setAttribute('aria-pressed', String(!!settings[k]));
+    }
+  }
+  for (const b of document.querySelectorAll('.tog')) b.addEventListener('click', () => {
+    const k = b.dataset.set;
+    if (k === 'detail') { const all = Object.keys(DETAILS); settings.detail = all[(all.indexOf(settings.detail) + 1) % all.length]; highest = 0; saveSettings(); syncToggles(); setRung(settings.detail === 'auto' && touchMode ? 1 : 0); audio.unlock(); audio.click(); return; }
+    settings[k] = !settings[k]; saveSettings(); syncToggles();
+    audio.unlock();
+    if (k === 'music') audio.setMusic(settings.music);
+    if (k === 'sfx') { audio.setSfx(settings.sfx); audio.click(); }
+    if (k === 'calm') { store.set('calmchosen', true); renderer.setCalm(settings.calm); document.body.classList.toggle('calm', settings.calm); }
+  });
+  syncToggles();
+
+  const LOOK_ICON = { classic: '', googly: 'oo', chomp: 'VV', duck: 'Q', burp: 'b', donut: 'O', hat: '^', stache: '~', captain: '⚓', scarecrow: '✿', jester: '◈', lunar: '☾', 'fern-crown': '❧', cosmic: '✧', diver: '♆' };
+  function renderLooks() {
+    const row = $('looks-row'); row.innerHTML = '';
+    for (const l of LOOKS) {
+      const have = owned.includes(l.id);
+      const b = document.createElement('button');
+      b.className = 'look' + (have ? '' : ' locked') + (l.id === look ? ' on' : '');
+      b.innerHTML = have ? `<span class="ic">${LOOK_ICON[l.id]}</span>` : '?';
+      b.title = have ? l.name : `Locked: ${l.how}`;
+      b.setAttribute('aria-label', b.title);
+      const tell = () => { $('look-how').textContent = have ? `${l.name}${l.id === look ? ' (wearing)' : ''}` : `Locked: ${l.how}`; };
+      b.addEventListener('mouseenter', tell);
+      b.addEventListener('click', () => {
+        audio.unlock();
+        if (have) { look = l.id; store.set('look', look); renderer.setLook(look); renderLooks(); audio.click(); }
+        tell();
+      });
+      row.appendChild(b);
+    }
+    const cur = LOOKS.find(l => l.id === look);
+    $('look-how').textContent = `${cur.name} (wearing). ${owned.length}/${LOOKS.length} found`;
+  }
+  function renderBest() {
+    const b = bests.get(bestKey(), seed);
+    const label = mode === 'rush' ? `Gold rush, ${PERKS[perk].name}` : 'Free roam';
+    $('best-line').textContent = b ? `${label}: best ${formatTime(b)}` : `${label}: no best time yet`;
+    $('best-small').textContent = world.round ? 'Time left' : (b ? `Best ${formatTime(b)}` : '');
+  }
+  function canContinue() {
+    return hasSavedRun && run && run.map === map.id && world.left > 0
+      && (world.round ? world.round.status === 'playing' : world.left < world.total);
+  }
+  // A round starts, and its clock with it, only when its world is on the screen. A press before that counts once it is; a world
+  // that could not be loaded is tried again by the next press or choice.
+  let lookMissing = false, onceShown = null;
+  function awaitLook() {
+    lookMissing = false;
+    if (!renderer.idle) return;
+    const shown = world;
+    renderer.looking.then(here => {
+      if (world !== shown) return;
+      const start = onceShown; onceShown = null; lookMissing = !here; syncMenuButtons();
+      if (here && start) requestAnimationFrame(() => requestAnimationFrame(() => { if (world === shown && phase === 'menu') start(); })); // after its first picture
+    });
+  }
+  function whenShown(start) {
+    if (lost) return;
+    if (!renderer.idle) { start(); return; }
+    onceShown = start;
+    if (lookMissing) { renderer.setWorld(world); awaitLook(); syncMenuButtons(); }
+  }
+  function syncMenuButtons() {
+    const waiting = renderer.idle && !lookMissing;
+    $('play').textContent = waiting ? 'Loading this world…' : canContinue()
+      ? `Continue ${world.round ? 'Gold rush' : 'Free roam'}`
+      : `Play ${mode === 'rush' ? 'Gold rush' : 'Free roam'}`;
+    $('play').setAttribute('aria-busy', String(waiting));
+    $('world-note').textContent = lookMissing ? 'This world could not be loaded. Please try again.' : '';
+    const newRunBtn = $('new-run');
+    if (newRunBtn) newRunBtn.hidden = !canContinue();
+  }
+  function renderChoices() {
+    for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    $('mode-description').textContent = mode === 'rush'
+      ? `Swallow the 3 gold targets before ${formatTime(RUSH_SECONDS)}. Eat smaller things to grow. Filled gold markers fit now.`
+      : 'Swallow the whole map at your own pace. No time limit. Your old saves and best times live here.';
+    $('menu-loadout').hidden = mode !== 'rush';
+    for (const id of ['menu-perks', 'done-perks']) {
+      const row = $(id); row.innerHTML = '';
+      for (const [key, choice] of Object.entries(PERKS)) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'perk-choice'; b.dataset.perk = key;
+        b.setAttribute('aria-pressed', String(key === perk));
+        b.innerHTML = `<strong>${choice.name}</strong><small>${choice.description}</small>`;
+        b.addEventListener('click', () => { perk = key; store.set('perk', perk); renderChoices(); renderBest(); renderMaps(); });
+        row.appendChild(b);
+      }
+    }
+  }
+  // The map picked for the next round: its name, sky and whether its curio is already on your shelf.
+  function renderTown() {
+    const row = $('town-row'), here = CURIOS.filter(c => c.world === def.id), found = here.filter(c => curios.includes(c.id)), noun = nounOf(def.id); row.hidden = !changes(def.id);
+    $('curio-count').textContent = here.length ? `Curios ${found.length} of ${here.length}${found.length ? `: ${found.map(c => c.name.replace(/^the /, '')).join(', ')}` : `, one hidden in each new ${noun}`}. ${curios.length} of ${CURIOS.length} in all.` : `Curios ${curios.length} of ${CURIOS.length} in all`;
+    if (row.hidden) return;
+    const info = placeInfo(def.id, seed);
+    $('town-name').textContent = info.name;
+    $('town-about').textContent = `${info.about}${isNewTown(seed) ? `, ${noun} ${seed}` : ''}`;
+    $('town-curio').textContent = !info.curio ? `No curio here. Each new ${noun} hides one.` : curios.includes(info.curio) ? `You have found the curio of this ${noun}.` : 'A curio you do not have is hidden here.';
+    for (const b of document.querySelectorAll('[data-town]')) { const last = lastOf(def.id), to = { last, home: HOME_TOWN }[b.dataset.town]; b.hidden = to === seed || (b.dataset.town === 'last' && last === HOME_TOWN); b.textContent = `${{ new: 'New', last: 'Last', home: 'Home' }[b.dataset.town]} ${noun}`; }
+  }
+  function goTown(n) { seeds[def.id] = n; selectMap(def, n); }
+  for (const b of document.querySelectorAll('[data-town]')) b.addEventListener('click', () => {
+    if (phase !== 'menu') return;
+    audio.unlock(); audio.click();
+    goTown({ new: () => rollTown(Math.random, seed), last: () => lastOf(def.id), home: () => HOME_TOWN }[b.dataset.town]());
+  });
+  function selectMap(d, town = null) {
+    def = d;
+    const saved = store.get('run', null);
+    const matches = saved && saved.map === d.id && (saved.round ? 'rush' : 'classic') === mode;
+    seed = town !== null ? town : matches && !params.has('seed') && Number.isFinite(saved.seed) ? (saved.seed >>> 0) : calcSeed(def);
+    if (changes(def.id)) seeds[def.id] = seed;
+    store.set('map', d.id);
+    map = generateMap(seed, def);
+    mapSig = buildMapSig(map);
+    run = null;
+    if (matches && saved.seed === seed) {
+      const candidate = new World(map);
+      if (candidate.restore(saved)) {
+        world = candidate;
+        watch.reset();
+        watch.acc = (typeof saved.elapsed === 'number' && isFinite(saved.elapsed) && saved.elapsed >= 0 ? saved.elapsed : world.t) * 1000;
+        run = {
+          map: map.id,
+          maxTier: world.stats.maxTier,
+          people: world.stats.people,
+          cleared: false,
+          beatPrevious: false,
+          time: 0,
+          eats: typeof saved.eats === 'number' ? saved.eats : saved.eaten.length,
+          unlocked: Array.isArray(saved.unlocked) ? saved.unlocked.slice() : [],
+          clears: +store.get('clears', 0) || 0,
+          abyssAt: typeof saved.abyssAt === 'number' ? saved.abyssAt : 0,
+        };
+        hasSavedRun = true;
+      } else {
+        world = new World(map);
+        hasSavedRun = false;
+      }
+    } else {
+      world = new World(map);
+      hasSavedRun = false;
+    }
+    renderer.setWorld(world); setRung(rung);
+    onceShown = null; awaitLook();
+    renderer.rv = world.hole.r;
+    leftoversAt = -1;
+    renderMaps();
+    renderBest();
+  }
+  function renderMaps() {
+    const row = $('map-picker'); row.innerHTML = '';
+    for (const d of Object.values(MAPS)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'map-choice'; b.dataset.map = d.id;
+      b.style.setProperty('--map-colour', d.colour); b.setAttribute('aria-pressed', String(d.id === map.id));
+      const dSeed = calcSeed(d);
+      const time = bests.get(bestKey(d.id), d.id === map.id ? seed : dSeed);
+      // A new map has no time yet; the time kept for the original layout still shows.
+      const homeTime = changes(d.id) && !time ? bests.get(bestKey(d.id), HOME_TOWN) : null;
+      const cleared = mode === 'rush' ? store.get(`rushwon.${d.id}`, false)
+        : store.get(`cleared.${d.id}`, false) || !!time || !!homeTime || (d.id === 'downtown' && legacyDowntownClear);
+      const mark = mode === 'rush' ? (cleared ? '✓ Gold rush won' : '○ Gold awaits') : (cleared ? '✓ Cleared' : '○ Not cleared');
+      b.innerHTML = `<span class="map-picture ${d.id}" aria-hidden="true"><img src="v2/cards/${d.id}.jpg" alt="" decoding="async" draggable="false"></span><span class="map-info"><strong>${d.name}</strong><small>${time ? `Best ${formatTime(time)}` : homeTime ? `Home ${nounOf(d.id)} best ${formatTime(homeTime)}` : 'No best time yet'}</small><small>${mark}</small></span>`;
+      b.addEventListener('click', () => {
+        if (phase !== 'menu') return;
+        selectMap(d);
+        row.querySelector(`[data-map="${d.id}"]`).focus();
+      });
+      b.addEventListener('keydown', e => {
+        const buttons = [...row.children], i = buttons.indexOf(b);
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.code];
+        if (step) { e.preventDefault(); buttons[(i + step + buttons.length) % buttons.length].focus(); }
+      });
+      row.appendChild(b);
+    }
+    $('map-description').textContent = def.description; $('map-description').hidden = changes(def.id);
+    renderTown();
+    syncMenuButtons();
+  }
+  for (const b of document.querySelectorAll('[data-mode]')) b.addEventListener('click', () => {
+    mode = b.dataset.mode; store.set('mode', mode); selectMap(def); renderChoices();
+  });
+  renderLooks(); renderBest(); renderMaps(); renderChoices(); awaitLook();
+
+  function playFromMenu() {
+    audio.unlock();
+    whenShown(() => { if (canContinue()) resumeSavedRun(); else startRun(); });
+  }
+
+  function resumeSavedRun() {
+    audio.unlock();
+    renderer.dist = renderer.viewDistance(world.hole.r);
+    phase = 'playing';
+    watch.resume();
+    audio.duck(false);
+    show(null);
+    leftoversAt = -1; keys.clear(); endTouch(); lastTier = -1; hintTarget = null; hintTimer = 0;
+    endgameAnnounced = world.left <= ENDGAME_LEFT;
+    last = performance.now();
+    updateHud(true);
+    saveRunState();
+  }
+
+  function resetAllProgress() {
+    audio.unlock();
+    watch.reset();
+    store.clear();
+    bests.clear();
+    owned = ['classic'];
+    mode = 'rush'; perk = 'drift';
+    look = 'classic'; curios = []; seeds = {}; highest = 0;
+    Object.assign(settings, FRESH);
+    audio.setMusic(settings.music);
+    audio.setSfx(settings.sfx);
+    renderer.setCalm(settings.calm);
+    document.body.classList.toggle('calm', settings.calm);
+    syncToggles();
+    def = Object.hasOwn(MAPS, params.get('map')) ? MAPS[params.get('map')] : MAPS.downtown;
+    seed = calcSeed(def);
+    map = generateMap(seed, def);
+    mapSig = buildMapSig(map);
+    world = new World(map);
+    run = null;
+    hasSavedRun = false;
+    leftoversAt = -1;
+    keys.clear();
+    endTouch();
+    renderer.setWorld(world); onceShown = null; awaitLook();
+    renderer.setLook(look); setRung(touchMode ? 1 : 0);
+    renderer.rv = world.hole.r;
+    renderer.dist = renderer.viewDistance(world.hole.r);
+    phase = 'menu';
+    audio.duck(false);
+    renderLooks();
+    renderBest();
+    renderMaps();
+    renderChoices();
+    updateHud(true);
+    show('menu');
+    toast('Saved progress cleared. Ready for a fresh start!');
+  }
+
+  $('play').addEventListener('click', () => playFromMenu());
+  if ($('new-run')) $('new-run').addEventListener('click', () => { audio.unlock(); whenShown(startRun); });
+  function requestErase() {
+    eraseConfirmation.request();
+    eraseDialog.showModal();
+    $('erase-cancel').focus();
+  }
+  $('start-over').addEventListener('click', requestErase);
+  $('pause-start-over').addEventListener('click', requestErase);
+  $('erase-cancel').addEventListener('click', () => { eraseConfirmation.cancel(); eraseDialog.close(); });
+  eraseDialog.addEventListener('cancel', () => eraseConfirmation.cancel());
+  eraseDialog.addEventListener('close', () => eraseConfirmation.cancel());
+  $('erase-confirm').addEventListener('click', () => {
+    if (!eraseDialog.open) return;
+    eraseConfirmation.confirm();
+    eraseDialog.close();
+  });
+  $('resume').addEventListener('click', () => resume());
+  $('restart').addEventListener('click', () => startRun());
+  $('to-menu').addEventListener('click', () => toMenu());
+  $('again').addEventListener('click', () => startRun());
+  $('next-route').addEventListener('click', () => {
+    seed = changes(def.id) ? rollTown(Math.random, seed) : (seed + 1) >>> 0; if (changes(def.id)) seeds[def.id] = seed;
+    map = generateMap(seed, def); mapSig = buildMapSig(map); startRun();
+  });
+  $('done-menu').addEventListener('click', () => toMenu());
+  $('pause-btn').addEventListener('click', () => { if (phase === 'playing') pause(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (phase === 'playing') pause();
+      else if (phase === 'paused') saveRunState();
+    }
+  });
+  window.addEventListener('pagehide', () => { if (phase === 'playing' || phase === 'paused') saveRunState(); });
+  window.addEventListener('beforeunload', () => { if (phase === 'playing' || phase === 'paused') saveRunState(); });
+
+  function show(screen) {
+    document.body.classList.toggle('rush', !!world.round);
+    for (const id of ['menu', 'pause', 'done']) $(id).hidden = id !== screen;
+    $('hud').hidden = !(phase === 'playing' || phase === 'paused');
+    syncTouchUi();
+  }
+
+  function startRun() {
+    if (lost) return;
+    audio.unlock();
+    store.del('run');
+    store.set('map', map.id);
+    hasSavedRun = false;
+    world = new World(map, { mode, perk });
+    renderer.setWorld(world); setRung(rung);
+    if (changes(map.id)) store.set(lastKey(map.id), seed);
+    renderer.rv = world.hole.r;
+    renderer.dist = renderer.viewDistance(world.hole.r) * 1.6;
+    run = { map: map.id, maxTier: 0, people: 0, cleared: false, beatPrevious: false, time: 0, eats: 0, unlocked: [], clears: 0, abyssAt: 0 };
+    phase = 'playing';
+    watch.start();
+    audio.duck(false);
+    show(null);
+    leftoversAt = -1; keys.clear(); endTouch(); lastTier = -1; hintTarget = null; hintTimer = 0; endgameAnnounced = false;
+    updateHud(true);
+    renderBest();
+    saveRunState();
+    if (changes(map.id)) { const info = placeInfo(map.id, seed); banner(info.name, info.about); }
+    if (world.round) toast('Eat to grow. Swallow the 3 gold targets before time runs out.');
+  }
+  function pause() {
+    if (phase !== 'playing') return;
+    phase = 'paused'; watch.pause(); keys.clear(); endTouch(); audio.duck(true);
+    saveRunState();
+    show('pause');
+  }
+  function resume() {
+    if (phase !== 'paused' || lost) return;
+    phase = 'playing'; watch.resume(); audio.duck(false); show(null); last = performance.now();
+  }
+  function toMenu() {
+    if (phase === 'playing' || phase === 'paused') {
+      watch.pause();
+      saveRunState();
+    } else {
+      watch.reset();
+      world = new World(map);
+      renderer.setWorld(world);
+    }
+    phase = 'menu'; audio.duck(false);
+    renderLooks(); renderBest(); renderMaps(); show('menu');
+  }
+
+  function grant(ids) {
+    if (!ids.length) return;
+    for (const id of ids) {
+      if (owned.includes(id)) continue;
+      owned.push(id); run.unlocked.push(id);
+      toast(`New look unlocked: ${LOOKS.find(l => l.id === id).name}! Try it from the menu.`);
+    }
+    store.set('looks', owned);
+  }
+
+  function finish() {
+    watch.stop();
+    store.del('run');
+    hasSavedRun = false;
+    updateHud(true);
+    const time = watch.elapsed;
+    const res = bests.submit(map.id, seed, time);
+    store.set(`cleared.${map.id}`, true);
+    $('done-title').textContent = `${changes(map.id) ? placeInfo(map.id, seed).name : map.name} swallowed!`;
+    $('done-loadout').hidden = true; $('done-detail').hidden = true; $('next-route').hidden = !changes(map.id); $('next-route').textContent = `New ${nounOf(map.id)}`;
+    $('again').textContent = changes(map.id) ? `Same ${nounOf(map.id)} again` : 'Play again';
+    const clears = (+store.get('clears', 0) || 0) + 1; store.set('clears', clears);
+    Object.assign(run, { cleared: true, time, beatPrevious: res.beatPrevious, clears });
+    grant(newUnlocks(owned, run));
+    phase = 'cleared';
+    audio.fanfare();
+    $('done-time').textContent = formatTime(time);
+    $('done-best').innerHTML = res.isNew
+      ? `<span class="new">${res.prev ? `New best! (was ${formatTime(res.prev)})` : 'First clear! That is your time to beat.'}</span>`
+      : `Best: ${formatTime(res.best)} (${formatTime(time - res.best)} slower)`;
+    $('done-unlocks').innerHTML = run.unlocked.map(id => `<div>Unlocked look: ${LOOKS.find(l => l.id === id).name}</div>`).join('');
+    renderBest();
+    syncMenuButtons();
+    setTimeout(() => { if (phase === 'cleared') show('done'); }, 1400);
+  }
+
+  function finishRush() {
+    watch.stop(); store.del('run'); hasSavedRun = false;
+    const won = world.round.status === 'won';
+    grant(newUnlocks(owned, { ...run, cleared: false, beatPrevious: false }));
+    phase = won ? 'won' : 'lost';
+    $('done-title').textContent = won ? 'Gold rush won!' : 'Time is up!';
+    $('done-time').textContent = formatTime(world.t);
+    if (won) {
+      const res = bests.submit(bestKey(map.id, 'rush', world.round.perk), seed, world.t);
+      store.set(`rushwon.${map.id}`, true);
+      $('done-best').textContent = `${res.isNew ? 'New gold rush best' : 'Gold rush best'}: ${formatTime(res.best)}`;
+      audio.fanfare();
+    } else $('done-best').textContent = `${3 - world.goldLeft}/3 gold targets swallowed`;
+    $('done-detail').textContent = won
+      ? `Choose a boost and try a new ${nounOf(map.id)}, or beat your time on this one.`
+      : `Bigger snacks grow you faster. Filled gold markers fit now. Try another boost or ${nounOf(map.id)}.`;
+    $('done-detail').hidden = false; $('done-loadout').hidden = false; $('next-route').hidden = false;
+    $('again').textContent = changes(map.id) ? `Same ${nounOf(map.id)} again` : 'Try this route again'; $('next-route').textContent = `New ${nounOf(map.id)}`;
+    $('done-unlocks').innerHTML = run.unlocked.map(id => `<div>Unlocked look: ${LOOKS.find(l => l.id === id).name}</div>`).join('');
+    renderChoices(); renderBest(); syncMenuButtons(); show('done');
+  }
+
+  // ---------------------------------------------------------------- feedback
+  let toastTimer = 0;
+  function toast(msg) {
+    const el = $('toast'); el.hidden = true; void el.offsetWidth; el.textContent = msg; el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3300);
+  }
+  let bannerTimer = 0;
+  function banner(big, small) {
+    const el = $('banner'); el.hidden = true; void el.offsetWidth;
+    el.querySelector('.b1').textContent = big; el.querySelector('.b2').textContent = small;
+    el.hidden = false; clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { el.hidden = true; }, 2450);
+  }
+  function floater(text) {
+    const p = renderer.project(world.hole.x, world.hole.z);
+    const el = document.createElement('div'); el.className = 'floater'; el.textContent = text;
+    el.style.left = `${p.x}px`; el.style.top = `${p.y - 30}px`;
+    $('floaters').appendChild(el); setTimeout(() => el.remove(), 1300);
+  }
+  function burp() { renderer.burpT = t; audio.burp(); floater('BURP!'); }
+
+  function handle(events) {
+    renderer.onEvents(events, t);
+    for (const e of events) {
+      switch (e.type) {
+        case 'eat':
+          audio.swallow(e.o.s / e.to, e.o.s, changes(map.id) ? TYPES[e.o.type].id : null, map.id);
+          run.eats++;
+          if (TYPES[e.o.type].id === 'person') run.people = world.stats.people;
+          if (look === 'burp' && e.o.s > e.to * 0.6 && run.eats % 6 === 0) burp();
+          if (look === 'hat' && e.o.s > e.to * 0.5) renderer.burst(world.hole.x, world.hole.z, world.hole.r, 4);
+          break;
+        case 'tier': {
+          run.maxTier = Math.max(run.maxTier, e.tier);
+          if (e.tier === TIERS.length - 1) run.abyssAt = watch.elapsed;
+          audio.tierUp(e.tier);
+          const top = e.tier === TIERS.length - 1;
+          banner(`${TIERS[e.tier].name}!`, top ? (world.round ? 'Everything fits. Find the gold targets!' : `Now everything fits. Clear ${map.name}!`) : `Now you can swallow ${tierLabels(e.tier, map).join(', ')}`);
+          if (look === 'burp') setTimeout(burp, 500);
+          break;
+        }
+        case 'bump': audio.bump(); break;
+        case 'yelp': audio.yelp(); break;
+        case 'yip': audio.yelp(); break;
+        case 'bark': audio.bark(); break;
+        case 'honk': audio.honk(); break;
+        case 'flutter': audio.coo(); break;
+        case 'cleared': finish(); break;
+        case 'arrive': if (e.happening) { toast(e.happening.text); audio.arrive(); } break;
+        case 'curio': {
+          const c = CURIOS.find(x => x.id === e.id), fresh = !curios.includes(e.id);
+          if (fresh) { curios.push(e.id); store.set('curios', curios); }
+          audio.curio(); toast(fresh ? `Curio found: ${c.name}! ${curios.length} of ${CURIOS.length} on your shelf.` : `${c.name[0].toUpperCase()}${c.name.slice(1)} again. You have this one.`);
+          break;
+        }
+        case 'gold': audio.tierUp(1); floater(`${3 - e.left}/3 gold!`); break;
+        case 'round-end': finishRush(); break;
+      }
+    }
+    if (phase === 'playing' || phase === 'cleared') grant(newUnlocks(owned, { ...run, cleared: false, beatPrevious: false, people: world.stats.people }));
+  }
+
+  // ---------------------------------------------------------------- HUD and hints
+  let lastTier = -1, hudTimer = 0, hintTarget = null, hintTimer = 0;
+  function updateHud(force = false) {
+    const h = world.hole;
+    $('clock').textContent = formatTime(world.round ? Math.max(0, world.round.limit - world.t) : watch.elapsed);
+    $('clock').classList.toggle('urgent', !!world.round && world.round.limit - world.t <= 20);
+    $('goal-hint').hidden = !world.round;
+    if (world.round) $('goal-hint').textContent = world.round.targets.some(id => world.objs[id].alive && world.objs[id].s <= h.r)
+      ? 'A gold target fits. Follow its marker.' : 'Grow, then swallow the gold targets.';
+    hudTimer -= 1;
+    if (!force && hudTimer > 0) return;
+    hudTimer = 6;
+    if (h.tier !== lastTier) {
+      lastTier = h.tier;
+      const top = h.tier >= TIERS.length - 1;
+      $('tier-name').textContent = TIERS[h.tier].name;
+      $('tier-next').textContent = top ? 'MAX' : TIERS[h.tier + 1].name;
+      $('eats-now').textContent = tierLabels(h.tier, map).join(', ') + (h.tier > 0 ? ' and smaller' : '');
+      $('eats-next').textContent = top ? (world.round ? 'find the gold targets!' : 'nothing bigger: clear the map!') : tierLabels(h.tier + 1, map).join(', ');
+    }
+    const p = tierProgress(h.r);
+    $('tier-bar').querySelector('i').style.width = `${(p * 100).toFixed(1)}%`;
+    $('tier-bar').querySelector('span').textContent = h.tier >= TIERS.length - 1 ? 'MAX' : `${Math.floor(p * 100)}%`;
+    const eaten = world.total - world.left;
+    $('left').textContent = world.round ? `${3 - world.goldLeft}/3 gold` : `${world.left.toLocaleString('en-GB')} left`;
+    $('left-bar').querySelector('i').style.width = `${((world.round ? (3 - world.goldLeft) / 3 : eaten / world.total) * 100).toFixed(1)}%`;
+  }
+
+  function updateYou() {
+    const el = $('you');
+    const on = phase === 'playing' && watch.elapsed < 5;
+    el.hidden = !on;
+    if (!on) return;
+    const p = renderer.project(world.hole.x, world.hole.z);
+    el.style.transform = `translate(${p.x}px, ${p.y - 34 - (settings.calm ? 0 : Math.abs(Math.sin(t * 5)) * 10)}px)`;
+  }
+
+  function updateHint(dt) {
+    const el = $('hint-arrow');
+    if (phase !== 'playing') { el.hidden = true; return; }
+    // In the endgame the pins, edge arrows and radar take over from this arrow.
+    const lost = world.t - world.lastEat > 6;
+    if (!lost || world.left <= ENDGAME_LEFT) { el.hidden = true; hintTarget = null; return; }
+    hintTimer -= dt;
+    if (hintTimer <= 0 || !hintTarget || !hintTarget.alive) { hintTimer = 0.3; hintTarget = world.nearestAlive(true); }
+    const o = hintTarget; const h = world.hole;
+    if (!o || Math.hypot(o.x - h.x, o.z - h.z) < h.r * 1.4 + 2) { el.hidden = true; return; }
+    const hs = renderer.project(h.x, h.z), ts = renderer.project(o.x, o.z), rim = renderer.project(h.x + renderer.rv, h.z);
+    const a = Math.atan2(ts.y - hs.y, ts.x - hs.x);
+    const rad = Math.abs(rim.x - hs.x) + 44;
+    el.hidden = false;
+    el.style.transform = `translate(${hs.x + Math.cos(a) * rad}px, ${hs.y + Math.sin(a) * rad}px) rotate(${a}rad)`;
+  }
+
+  // ---------------------------------------------------------------- endgame guidance
+  // From RADAR_LEFT objects left: a radar of the whole island with a dot per leftover. From ENDGAME_LEFT: also a pin
+  // over every leftover on screen and arrows at the screen edge to the nearest ones off screen, with their distance.
+  // A pin or dot is filled when the leftover fits now, hollow when it does not yet.
+  const pinsEl = $('pins'), arrowsEl = $('edge-arrows'), radarBox = $('radar-box'), radar = $('radar');
+  const pinPool = [], arrowPool = [];
+  let leftovers = [], leftoversAt = -1, safe = null, safeTimer = 0, endgameAnnounced = false;
+  const guide = { pins: 0, arrows: 0, radar: false, endgame: false };
+  function pool(arr, parent, html, cls) {
+    return i => {
+      while (arr.length <= i) { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; el.hidden = true; parent.appendChild(el); arr.push(el); }
+      return arr[i];
+    };
+  }
+  const pinAt = pool(pinPool, pinsEl, '<i></i><span></span>', 'pin');
+  const arrowAt = pool(arrowPool, arrowsEl, '<div class="tri"></div><span></span>', 'edge');
+  function safeRect() {
+    // The part of the screen not covered by the HUD; arrows sit just inside it.
+    const W = window.innerWidth, H = window.innerHeight;
+    let top = 12, bottom = H - 12;
+    for (const el of document.querySelectorAll('#hud .pill')) {
+      if (el.hidden || el.closest('[hidden]')) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      if (r.top < H / 2) top = Math.max(top, Math.min(r.bottom, H * 0.3) + 8); else bottom = Math.min(bottom, r.top - 8);
+    }
+    const rb = radarBox.hidden ? null : radarBox.getBoundingClientRect();
+    return { l: 26, r: W - 26, t: top + 22, b: bottom - 36, radar: rb && rb.width ? rb : null };
+  }
+  function updateGuide(dt) {
+    const radarOn = (phase === 'playing' || phase === 'paused') && world.left > 0 && (!!world.round || world.left <= RADAR_LEFT);
+    const on = radarOn && (!!world.round || world.left <= ENDGAME_LEFT);
+    if (radarOn !== guide.radar) { guide.radar = radarOn; radarBox.hidden = !radarOn; document.body.classList.toggle('endgame', radarOn); safe = null; }
+    guide.endgame = on;
+    if (!on) {
+      for (const el of pinPool) el.hidden = true;
+      for (const el of arrowPool) el.hidden = true;
+      guide.pins = guide.arrows = 0;
+    }
+    if (!radarOn) return;
+    if (leftoversAt !== world.left) { leftoversAt = world.left; leftovers = world.round ? world.round.targets.map(id => world.objs[id]) : world.remaining(); }
+    const h0 = world.hole;
+    if (!on) { drawRadar(leftovers.filter(o => o.alive).map(o => [Math.hypot(o.x - h0.x, o.z - h0.z), o]).sort((a, b) => a[0] - b[0])); return; }
+    if (!world.round && !endgameAnnounced && phase === 'playing') { endgameAnnounced = true; banner('Final sweep!', 'Every leftover is marked. Follow the arrows.'); }
+    safeTimer -= dt;
+    if (!safe || safeTimer <= 0) { safe = safeRect(); safeTimer = 0.5; }
+    const h = world.hole, hs = renderer.project(h.x, h.z);
+    const cx = Math.max(safe.l, Math.min(safe.r, hs.x)), cy = Math.max(safe.t, Math.min(safe.b, hs.y));
+    const byDist = leftovers.filter(o => o.alive).map(o => [Math.hypot(o.x - h.x, o.z - h.z), o]).sort((a, b) => a[0] - b[0]);
+    let np = 0, na = 0;
+    const placed = [];
+    for (const [d, o] of byDist) {
+      // The pin marks the spot on the ground where the hole has to go, not the top of a tall thing.
+      const p = renderer.project(o.x, o.z);
+      const onScreen = !p.behind && p.x >= 0 && p.x <= window.innerWidth && p.y >= 0 && p.y <= window.innerHeight;
+      if (onScreen) {
+        const el = pinAt(np++);
+        el.hidden = false;
+        el.classList.toggle('big', o.s > h.r);
+        el.lastChild.textContent = world.round ? String(world.round.targets.indexOf(o.id) + 1) : '';
+        el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+      }
+      if (na < 3 && (!onScreen || p.x < safe.l || p.x > safe.r || p.y < safe.t || p.y > safe.b) && d > h.r) {
+        // From the hole towards the target, stopped at the edge of the safe area.
+        let dx = p.x - cx, dy = p.y - cy;
+        if (p.behind) { dx = o.x - h.x; dy = o.z - h.z; }
+        const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+        const k = Math.min(dx > 0 ? (safe.r - cx) / dx : dx < 0 ? (safe.l - cx) / dx : Infinity, dy > 0 ? (safe.b - cy) / dy : dy < 0 ? (safe.t - cy) / dy : Infinity);
+        let ax = cx + dx * k, ay = cy + dy * k;
+        // Keep arrows out from under the radar in the corner.
+        if (safe.radar && ax > safe.radar.left - 34 && ax < safe.radar.right + 34 && ay < safe.radar.bottom + 34 && ay > safe.radar.top - 34) {
+          if (ay < safe.radar.top) ax = Math.min(ax, safe.radar.left - 34); else ay = safe.radar.bottom + 34;
+        }
+        if (placed.some(([x, y]) => Math.hypot(x - ax, y - ay) < 56)) continue;  // one arrow per direction: the nearest
+        placed.push([ax, ay]);
+        const el = arrowAt(na++);
+        el.hidden = false;
+        el.style.transform = `translate(${ax.toFixed(1)}px, ${ay.toFixed(1)}px)`;
+        el.firstChild.style.transform = `rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
+        el.lastChild.textContent = `${world.round ? `${world.round.targets.indexOf(o.id) + 1}: ` : ''}${Math.max(1, Math.round(d - h.r))} m`;
+      }
+    }
+    for (let i = np; i < pinPool.length; i++) pinPool[i].hidden = true;
+    for (let i = na; i < arrowPool.length; i++) arrowPool[i].hidden = true;
+    guide.pins = np; guide.arrows = na;
+    drawRadar(byDist);
+  }
+  let radarLand = null, radarMap = null;
+  function drawRadar(byDist) {
+    const css = radar.clientWidth || 120, dpr = Math.min(2, window.devicePixelRatio || 1), px = Math.round(css * dpr);
+    if (radar.width !== px) { radar.width = px; radar.height = px; }
+    const g = radar.getContext('2d'), e = world.map.edge, pad = 8 * dpr, k = (px - 2 * pad) / (2 * e);
+    const X = x => pad + (x + e) * k;
+    g.clearRect(0, 0, px, px);
+    if (map.shaped) {
+      if (radarMap !== `${map.id}:${seed}`) {
+        radarMap = `${map.id}:${seed}`; radarLand = document.createElement('canvas'); radarLand.width = radarLand.height = 64;
+        const bg = radarLand.getContext('2d');bg.fillStyle = def.water || '#35a4bd';bg.fillRect(0,0,64,64);bg.fillStyle = def.land || (map.id === 'harbour' ? '#e6c581' : '#8fc65b');
+        if (map.tone) { for (let x = 0; x < 64; x++) for (let z = 0; z < 64; z++) { bg.fillStyle = map.tone((x / 64 * 2 - 1) * e, (z / 64 * 2 - 1) * e); bg.fillRect(x, z, 1, 1); } }
+        else for(let x=0;x<64;x++) for(let z=0;z<64;z++) if(landAt(map.id,(x/64*2-1)*e,(z/64*2-1)*e)) bg.fillRect(x,z,1,1);
+      }
+      g.drawImage(radarLand,pad,pad,2*e*k,2*e*k);
+    } else {
+      g.fillStyle = 'rgba(92, 84, 104, 0.85)'; g.fillRect(pad, pad, 2 * e * k, 2 * e * k);
+      const kinds = { plaza: '#e2b98a', park: '#7fb06f', gardens: '#5fa39a', downtown: '#a9a4b8', commercial: '#d19a7c', oldquarter: '#b9786a', works: '#8d8790', market: '#d9a565', residential: '#a3bd7f' };
+      for (const b of map.blocks) { g.fillStyle = kinds[b.kind]; g.fillRect(X(b.cx - b.half), X(b.cz - b.half), 2 * b.half * k, 2 * b.half * k); }
+    }
+    g.strokeStyle = 'rgba(255, 255, 255, 0.35)'; g.lineWidth = dpr; g.strokeRect(pad, pad, 2 * e * k, 2 * e * k);
+    const h = world.hole;
+    g.fillStyle = '#120a24'; g.strokeStyle = '#c9a6ff'; g.lineWidth = 2 * dpr;
+    g.beginPath(); g.arc(X(h.x), X(h.z), Math.max(4 * dpr, h.r * k), 0, Math.PI * 2); g.fill(); g.stroke();
+    byDist.forEach(([, o], i) => {
+      const r = (i === 0 ? 4 : 3) * dpr;
+      g.beginPath(); g.arc(X(o.x), X(o.z), r, 0, Math.PI * 2);
+      g.lineWidth = 1.5 * dpr; g.strokeStyle = '#1b1430';
+      if (o.s <= h.r) { g.fillStyle = '#ffe08a'; g.fill(); g.stroke(); } else { g.strokeStyle = '#ffe08a'; g.stroke(); }
+      if (i === 0) { g.beginPath(); g.arc(X(o.x), X(o.z), r + 3 * dpr, 0, Math.PI * 2); g.strokeStyle = '#ffffff'; g.lineWidth = dpr; g.stroke(); }
+    });
+    $('radar-cap').textContent = world.round ? 'Gold targets' : `${world.left} left`;
+  }
+  window.addEventListener('resize', () => { safe = null; });
+
+  // ---------------------------------------------------------------- loop
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    t += dt;
+    fCount++; fTime += dt;
+    if (fTime >= 0.5) {
+      fps = fCount / fTime; fCount = 0; fTime = 0;
+      if (!forcedPR) {
+        // Adaptive resolution with a cool-down, so the picture does not keep stepping between sharp and soft.
+        perfWindow.push(fps); if (perfWindow.length > 4) perfWindow.shift();
+        const avg = perfWindow.reduce((a, b) => a + b, 0) / perfWindow.length;
+        prHold = Math.max(0, prHold - 0.5);
+        if (changes(map.id)) {
+          if (perfWindow.length >= 3 && avg < 48 && prHold <= 3) { highest = Math.min(6, rung + 1); setRung(rung + 1); perfWindow = []; prHold = 6; }
+          else if (perfWindow.length >= 4 && avg > 58.5 && prHold <= 0 && rung > highest) { setRung(rung - 1); perfWindow = []; prHold = 6; }
+        } else if (perfWindow.length >= 3 && avg < (map.shaped ? 54 : 46) && renderer.pr > 0.5) { renderer.setPixelRatio(renderer.pr - 0.15); perfWindow = []; prHold = 6; }
+        else if (perfWindow.length >= 4 && avg > 58.5 && prHold <= 0 && renderer.pr < renderer.maxPR) { renderer.setPixelRatio(renderer.pr + 0.1); perfWindow = []; prHold = 3; }
+      }
+    }
+    if (phase === 'playing') {
+      const [ix, iz] = steer();
+      const n = dt > 1 / 40 ? 2 : 1;
+      for (let i = 0; i < n && phase === 'playing'; i++) handle(world.step(dt / n, ix, iz));
+      if (phase === 'playing') saveRunState(false);
+    } else if (phase === 'menu') {
+      for (const m of world.movers) if (m.alive) world.moveMover(m, dt);
+    }
+    renderer.frame(dt, t, phase === 'menu' ? 'menu' : 'play');
+    if (phase === 'playing' || phase === 'paused') updateHud();
+    updateHint(dt);
+    updateGuide(dt);
+    updateYou();
+    requestAnimationFrame(frame);
+  }
+  show('menu');
+  requestAnimationFrame(frame);
+  renderer.fetchRest?.();
+
+  // ---------------------------------------------------------------- read-only test hooks
+  const screenOf = o => { if (!o) return null; const p = renderer.project(o.x, o.z); return { x: p.x, y: p.y, dist: Math.hypot(o.x - world.hole.x, o.z - world.hole.z) }; };
+  window.__game = Object.freeze({
+    get phase() { return phase; },
+    get elapsed() { return watch.elapsed; },
+    get size() { return world.hole.r; },
+    get tier() { return world.hole.tier; },
+    get tierName() { return TIERS[world.hole.tier].name; },
+    get left() { return world.left; },
+    get total() { return world.total; },
+    get fps() { return fps; },
+    get seed() { return seed; },
+    get map() { return map.id; },
+    get pixelRatio() { return renderer.pr; },
+    get detail() { return RUNGS[rung].slice(); },
+    get town() { return changes(map.id) ? placeInfo(map.id, seed) : null; },
+    get curios() { return curios.slice(); },
+    get looks() { return owned.slice(); },
+    get hole() { return { x: world.hole.x, z: world.hole.z }; },
+    get mapSignature() { return mapSig; },
+    get hasSavedRun() { return hasSavedRun; },
+    get round() { return world.round ? { ...world.round, targets: world.round.targets.slice(), left: world.goldLeft, remaining: Math.max(0, world.round.limit - world.t) } : null; },
+    holeScreen() { return screenOf(world.hole); },
+    touchPadScreen() {
+      if (!touchPad || touchPad.hidden) return null;
+      const r = touchPad.getBoundingClientRect();
+      return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    },
+    diagnostics() { return { ...renderer.diagnostics(), pins: guide.pins, arrows: guide.arrows, radar: guide.radar, endgame: guide.endgame, pr: renderer.pr }; },
+    nearestEdibleScreen() { return screenOf(world.nearestAlive(true)); },
+  });
+}

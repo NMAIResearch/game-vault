@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#1b1430">
 <title>Hungry Horizon</title>
-<link rel="stylesheet" href="style.css">
+<!-- Everything that belongs to this version sits in v2/, so a page and scripts kept by a browser from different days can never mix. -->
+<link rel="stylesheet" href="v2/style.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -52,6 +53,14 @@
     <p class="tag">Get growing. Find the gold. Beat the clock.</p>
     <div id="map-picker" role="group" aria-label="Choose a map"></div>
     <p id="map-description"></p>
+    <div id="town-row" hidden>
+      <div class="town-text"><strong id="town-name"></strong> <span id="town-about"></span><small id="town-curio"></small></div>
+      <div class="town-buttons" role="group" aria-label="Choose a town">
+        <button type="button" data-town="new">New town</button>
+        <button type="button" data-town="last">Last town</button>
+        <button type="button" data-town="home">Home town</button>
+      </div>
+    </div>
     <div id="mode-picker" class="row" role="group" aria-label="Choose how to play">
       <button type="button" data-mode="rush">Gold rush</button>
       <button type="button" data-mode="classic">Free roam</button>
@@ -61,6 +70,7 @@
       <p class="perk-heading">Boost for new rounds</p>
       <div id="menu-perks" class="perk-picker" role="group" aria-label="Choose a boost"></div>
     </div>
+    <p id="world-note" role="status"></p>
     <button id="play" class="big">Play</button>
     <div class="row menu-actions">
       <button id="new-run" type="button" hidden>New game</button>
@@ -72,15 +82,18 @@
       <div class="sub">Looks <small>(earned by playing)</small></div>
       <div id="looks-row"></div>
       <div id="look-how"></div>
+      <div id="curio-count"></div>
     </div>
     <div class="toggles">
       <button class="tog" data-set="music"></button>
       <button class="tog" data-set="sfx"></button>
       <button class="tog" data-set="calm"></button>
+      <button class="tog" data-set="detail"></button>
     </div>
+    <p class="controls">Calm view dims the picture and stills its marks, if flicker troubles you.</p>
     <p class="controls">Steer with the lower thumb pad or by dragging on touch screens, or with the mouse, arrow keys, or WASD. P or Esc pauses.</p>
     <p class="credit">Music: Pocket Gravity</p>
-    <p class="credit">Also playing: Nowhere to Be</p>
+    <p class="credit">Also playing: Long Read</p>
     <p class="credit">Also playing: Reed Boat at Low Water, made with Flow Music (Lyria 4)</p>
     </div>
   </div>
@@ -124,7 +137,8 @@
   </div>
 </dialog>
 
+<p id="trouble" role="alert" hidden></p>
 <div id="selftest" hidden></div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="v2/main.js"></script>
 </body>
 </html>
