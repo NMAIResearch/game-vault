@@ -248,6 +248,7 @@
     $('levels-open').disabled = busy;
     $('next').disabled = busy;
     $('win').hidden = !won || busy;
+    $('instructions').hidden = won && !busy;
     if (won) {
       $('win-title').textContent = session.level === levels.length - 1 ? 'A lovely place to finish.' : 'Beautifully sorted.';
       $('win-detail').textContent = session.moves + ' pours, and everything in its place.';
@@ -316,7 +317,10 @@
         (C.won(session.board) ? $('next') : $('board').children[index]).focus({preventScroll:true});
       }
       say(C.won(session.board) ? 'Level complete. Beautifully sorted!' : 'Poured ' + count + ' ' + (count===1?'layer':'layers') + ' of ' + colours[colour].name + '.');
-      if (C.won(session.board)) { celebrate(); pulse('win'); }
+      if (C.won(session.board)) {
+        $('win').scrollIntoView({block:'nearest', behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+        celebrate(); pulse('win');
+      }
     }
   }
 
