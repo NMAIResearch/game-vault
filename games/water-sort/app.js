@@ -65,18 +65,20 @@
     if (!progress) return;
     known = text; progress.finished.forEach(level => finished.add(level));
     symbols = progress.symbols; sound = progress.sound; vibration = C.restoreSettings(raw).vibration;
-    if (saved) { stopCelebration(); cancelHint(); selected = null; session = saved.session; say('This puzzle went on in another tab. Here it is.'); }
+    if (saved) { stopCelebration(); cancelHint(); $('restart-dialog').close(); selected = null; session = saved.session; say('This puzzle went on in another tab. Here it is.'); }
     render();
   }
 
-  function save() {
+  // A change of a preference (progress: false) leaves the puzzle as another tab has saved it since.
+  function save(progress = true) {
     const resumeLimited = session.history.length >= 5000;
     try {
-      const now = localStorage.getItem(STORAGE);
-      if (now !== known) { const other = C.restoreProgress(parsed(now), levels); if (other) other.finished.forEach(level => finished.add(level)); }
-      const text = JSON.stringify({version:1, session:resumeLimited ? null : session, finished:[...finished], symbols, sound,
+      const now = localStorage.getItem(STORAGE), raw = now !== known ? parsed(now) : null, other = C.restoreProgress(raw, levels);
+      if (other) other.finished.forEach(level => finished.add(level));
+      const theirs = !progress && other && C.restore(raw, levels);
+      const text = JSON.stringify({version:1, session:theirs ? theirs.session : resumeLimited ? null : session, finished:[...finished], symbols, sound,
         vibration, theme: theme ? theme.choice() : themeFallback});
-      localStorage.setItem(STORAGE, text); known = text;
+      localStorage.setItem(STORAGE, text); if (!theirs) known = text; // else catchUp still has something to show
       saveAvailable = true;
     } catch (error) { saveAvailable = false; }
     $('save-status').textContent = !saveAvailable ? 'Saving unavailable. You can still play.'
@@ -166,7 +168,7 @@
         osc.start(start); osc.stop(start + .25);
       });
     } catch (error) {
-      sound = false; save(); renderPreferences(); say('Sound is unavailable. The puzzle is ready to play.');
+      sound = false; save(false); renderPreferences(); say('Sound is unavailable. The puzzle is ready to play.');
     }
   }
 
@@ -310,6 +312,7 @@
 
   async function selectTube(index) {
     if (busy) return;
+    const was = known; catchUp(); if (known !== was) return; // the board has just changed under the finger
     if (C.won(session.board)) { say('All sorted. Choose the next level when you’re ready.'); return; }
     const tube = session.board[index];
     if (selected === null) {
@@ -343,6 +346,7 @@
       if (C.won(session.board)) {
         showWin(); celebrate(); pulse('win');
       }
+      catchUp(); // what another tab has saved during the pour
     }
   }
 
@@ -434,15 +438,15 @@
   $('restart-open').addEventListener('click',()=>openDialog('restart-dialog'));
   $('restart-confirm').addEventListener('click',()=>{$('restart-dialog').close();startLevel(session.level);});
   document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>$(button.dataset.close).close()));
-  $('symbols').addEventListener('click',()=>{symbols=!symbols;renderPreferences();save();});
-  $('sound').addEventListener('click',()=>{sound=!sound;renderPreferences();save();if(sound)tone();});
+  $('symbols').addEventListener('click',()=>{symbols=!symbols;renderPreferences();save(false);});
+  $('sound').addEventListener('click',()=>{sound=!sound;renderPreferences();save(false);if(sound)tone();});
   $('music').addEventListener('click',toggleMusic);
   player.addEventListener('playing',()=>{if(!musicWanted){player.pause();return;}musicPlaying=true;renderMusic();});
   player.addEventListener('pause',()=>{musicPlaying=false;renderMusic();});
   player.addEventListener('ended',()=>{if(musicWanted)stopMusic();});
   player.addEventListener('error',()=>{if(player.error&&musicWanted)stopMusic(true);});
-  $('vibration').addEventListener('click',()=>{vibration=!vibration;if(!vibration)stopPulses();renderPreferences();save();});
-  $('theme').addEventListener('click',()=>{if(!theme)return;theme.toggle();renderPreferences();save();});
+  $('vibration').addEventListener('click',()=>{vibration=!vibration;if(!vibration)stopPulses();renderPreferences();save(false);});
+  $('theme').addEventListener('click',()=>{if(!theme)return;theme.toggle();renderPreferences();save(false);});
   if(theme)theme.follow(renderPreferences);
   document.addEventListener('keydown',event=>{
     if(document.querySelector('dialog[open]')||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
