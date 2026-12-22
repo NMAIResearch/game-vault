@@ -74,7 +74,7 @@ select { width: 100%; min-height: 44px; background: var(--paper); border: 1px so
 .zoom-controls { display: flex; align-items: center; gap: 4px; }
 .zoom-controls button { width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
 #zoom-label { min-width: 68px; text-align: center; font-size: 12px; }
-#play-exit { display: none; }
+#play-exit, #room { display: none; }
 .music-title { text-align: right; font: italic .75rem/1.5 var(--serif); padding-top: 3px; }
 .music-credit { flex-basis: 100%; }
 #music[aria-pressed="true"] { background: var(--heading); color: var(--bg); }
@@ -304,6 +304,32 @@ dialog::backdrop { background: #161711bb; }
   /* The count and the line about letters that can go on give up their room, and stay for screen readers. */
   :root[data-playing="true"] #progress, :root[data-playing="true"] .compose { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   :root[data-playing="true"] #zoom-label { min-width: 0; }
+}
+/* The player's choice on phones: a larger grid with lower keys, or larger keys. */
+@media screen and (max-width: 1100px) {
+  :root[data-playing="true"] #room { display: block; line-height: 1.15; }
+  :root[data-playing="true"][data-room="grid"] .key { min-height: 32px; }
+  :root[data-playing="true"][data-room="grid"] .multigraphs .key, :root[data-playing="true"][data-room="grid"] .key-footer button { min-height: 34px; }
+  :root[data-playing="true"][data-room="grid"] .multigraphs summary { min-height: 26px; padding: 3px 0; }
+  :root[data-playing="true"][data-room="keys"] .key { min-height: 52px; font-size: 19px; }
+  :root[data-playing="true"][data-room="keys"] .multigraphs .key { min-height: 46px; font-size: 14px; }
+  :root[data-playing="true"][data-room="keys"] .key-footer button { min-height: 44px; }
+}
+@media screen and (max-width: 1100px) and (max-height: 740px) {
+  :root[data-playing="true"][data-room="grid"] .key, :root[data-playing="true"][data-room="grid"] .multigraphs .key { min-height: 28px; font-size: 15px; }
+  :root[data-playing="true"][data-room="grid"] .key-footer button { min-height: 32px; }
+  :root[data-playing="true"][data-room="keys"] .key { min-height: 44px; }
+}
+/* Side by side only where both fit: a whole cell beside the keys. */
+@media screen and (max-width: 1100px) and (max-height: 520px) and (orientation: landscape) {
+  :root[data-playing="true"][data-room="grid"] .workspace { grid-template-columns: minmax(0, 1fr) minmax(272px, 39%); }
+  :root[data-playing="true"][data-room="grid"] .key { min-height: 36px; }
+  :root[data-playing="true"][data-room="grid"] .multigraphs .key { font-size: 11px; }
+  :root[data-playing="true"][data-room="keys"] .workspace { grid-template-columns: minmax(0, 1fr) minmax(290px, 56%); }
+  :root[data-playing="true"][data-room="keys"] .key { min-height: 48px; }
+}
+@media screen and (max-width: 479px) and (max-height: 520px) and (orientation: landscape) {
+  :root[data-playing="true"][data-room="grid"] .workspace, :root[data-playing="true"][data-room="keys"] .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: "board" "keyboard"; grid-template-rows: minmax(162px, 1fr) minmax(0, auto); gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 @media print {

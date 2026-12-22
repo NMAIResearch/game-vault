@@ -5,6 +5,7 @@
   const $ = id => document.getElementById(id);
   const PREFS = C.PREFIX + 'preferences:v1';
   const ZOOM_KEY = C.PREFIX + 'zoom:v1';
+  const ROOM_KEY = C.PREFIX + 'room:v1';
   const ZOOM_LEVELS = ['overview', 'compact', 'reading'];
   const PLAYLIST = [
     { src: 'music/beautiful-interference.mp3', title: 'Beautiful Interference' },
@@ -30,7 +31,7 @@
       check: 'Ellenőrzés', revealLetter: 'Egy betű', revealWord: 'A teljes szó', clear: 'Újrakezdés',
       allClues: 'Minden meghatározás', note: 'Nincs időmérő. Csak te, a betűk és egy kis kíváncsiság.',
       keyboard: 'Betűk', keyboardLabel: 'Képernyő-billentyűzet', hideKeys: 'Elrejtés', showKeys: 'Billentyűzet',
-      multiKeys: 'CS, GY, SZ… egy mezőbe', prevWord: '‹ Előző szó', nextWord: 'Következő ›', advance: 'Tovább →',
+      multiKeys: 'CS, GY, SZ… egy mezőbe', prevWord: '‹ Előző szó', nextWord: 'Következő ›', advance: 'Tovább →', largerGrid: 'Nagyobb rács', largerKeys: 'Nagyobb gombok',
       privacy: 'A haladásod ezen az eszközön marad.', care: 'Karbantartás: Claude Opus 5.6, 2026. december', close: 'Bezárás',
       clearTitle: 'Újrakezded ezt a rejtvényt?', clearBody: 'Csak ennek a rejtvénynek a betűi és segítségjelölései törlődnek. A többi rejtvény megmarad.',
       cancel: 'Mégse', clearConfirm: 'Igen, újrakezdem',
@@ -38,7 +39,7 @@
       help2: 'A CS, DZ, DZS, GY, LY, NY, SZ, TY és ZS egy-egy mezőt foglal. Gépeld sorban a betűiket, időkorlát nélkül, vagy használd a külön gombjaikat. Ha egy összetett betű betűit külön mezőbe szánod, nyomj köztük szóközt. Például: S, Z → SZ egy mezőben; S, szóköz, Z → két mező.',
       help3: 'Az ékezetes és ékezet nélküli bevitel is jó: például O helyett Ó, Ö vagy Ő is elfogadható. A megfejtés végén az eredeti írásmód jelenik meg.',
       help4: 'Az Ellenőrzés felkiáltójellel jelöli a hibás betűket, a helyes választ nem írja be. Az Egy betű és A teljes szó segítséget ad; a megadott mezőket kis sarokjel mutatja. Az Újrakezdés megerősítést kér.',
-      help5: 'A számozott, szürke mezők adják a rejtett kifejezést. Olvasd őket számsorrendben; alul összegyűjtve is láthatók. A játék akkor gratulál, ha a teljes rács helyes. Telefonon egy mezőre koppintva a meghatározás, a rács és a billentyűzet együtt látszik. A Vissza a laphoz gombbal éred el a többi vezérlőt. A − és + gombbal három rácsméret közül választhatsz; a kezdőméret a középső. Az Áttekintés az egész rácsot mutatja. Ha a szöveg túl kicsi lenne vagy nem férne el, csak a szürke mező és a nyíl látszik. Koppints rá vagy a szóra: a teljes meghatározás a felső sávban olvasható. A rács húzással mozgatható.',
+      help5: 'A számozott, szürke mezők adják a rejtett kifejezést. Olvasd őket számsorrendben; alul összegyűjtve is láthatók. A játék akkor gratulál, ha a teljes rács helyes. Telefonon egy mezőre koppintva a meghatározás, a rács és a billentyűzet együtt látszik. A betűk alatt választhatsz a nagyobb rács és a nagyobb gombok között. A Vissza a laphoz gombbal éred el a többi vezérlőt. A − és + gombbal három rácsméret közül választhatsz; a kezdőméret a középső. Az Áttekintés az egész rácsot mutatja. Ha a szöveg túl kicsi lenne vagy nem férne el, csak a szürke mező és a nyíl látszik. Koppints rá vagy a szóra: a teljes meghatározás a felső sávban olvasható. A rács húzással mozgatható.',
       helpKeyboard: 'Billentyűzettel: nyilak = mozgás a rácsban; Enter = másik szó a kereszteződésben; szóköz = következő mező; Home / End = a szó eleje / vége; Backspace = törlés; Delete = a kijelölt mező törlése. A Tab szabadon kilép a rácsból. A Minden meghatározás listából is választhatsz szót.',
       helpStorage: 'Automatikus mentés ebben a böngészőben. Másik eszközre nem kerül át. A böngésző adatainak törlése vagy a privát ablak bezárása elveszítheti a mentést. Ha nem lehet menteni, figyelmeztetés jelenik meg; a játék akkor is folytatható.',
       gridInstructions: 'A nyilakkal lépkedhetsz. Enter: másik szó a kereszteződésben. Szóköz: következő mező. Tab: kilépés a rácsból.',
@@ -71,7 +72,7 @@
       check: 'Check', revealLetter: 'Reveal letter', revealWord: 'Reveal word', clear: 'Start again',
       allClues: 'All the clues', note: 'No ticking clock. Just you, the letters and a little curiosity.',
       keyboard: 'Letters', keyboardLabel: 'On-screen keyboard', hideKeys: 'Hide', showKeys: 'Show keyboard',
-      multiKeys: 'CS, GY, SZ… in one cell', prevWord: '‹ Previous', nextWord: 'Next word ›', advance: 'Next cell →',
+      multiKeys: 'CS, GY, SZ… in one cell', prevWord: '‹ Previous', nextWord: 'Next word ›', advance: 'Next cell →', largerGrid: 'Larger grid', largerKeys: 'Larger keys',
       privacy: 'Your progress stays on this device.', care: 'Looked after by Claude Opus 5.6, December 2026', close: 'Close',
       clearTitle: 'Start this puzzle again?', clearBody: 'Only the letters and hint marks in this puzzle will be cleared. Your other puzzles will stay as they are.',
       cancel: 'Cancel', clearConfirm: 'Yes, start again',
@@ -79,7 +80,7 @@
       help2: 'English puzzles use one letter per cell. Hungarian puzzles also use CS, DZ, DZS, GY, LY, NY, SZ, TY and ZS as single cells. In Hungarian, type those letters in sequence without a time limit, or use their dedicated keys. Use Space between letters that would otherwise combine but belong in separate cells.',
       help3: 'Letters with or without accents count as matches. For example, O, Ó, Ö and Ő are treated alike. The final phrase is shown with its original spelling.',
       help4: 'Check marks incorrect letters with an exclamation mark without entering the answer. Reveal letter and Reveal word add help; small corner marks identify revealed cells. Start again asks for confirmation.',
-      help5: 'The numbered grey cells spell a hidden phrase. Read them in numerical order; they are also collected below the grid. The whole grid must be correct before the puzzle is confirmed. On a phone, tapping a cell brings the clue, grid and keyboard into one view. Back to page returns to the other controls. Use − and + to choose from three grid sizes, starting at Compact. Overview shows the whole grid. If text would be too small or would not fit, the grey clue cell shows only its arrow. Tap it or its word to read the full clue in the bar above. Pan the grid to see more cells.',
+      help5: 'The numbered grey cells spell a hidden phrase. Read them in numerical order; they are also collected below the grid. The whole grid must be correct before the puzzle is confirmed. On a phone, tapping a cell brings the clue, grid and keyboard into one view. Below the letters you can choose between a larger grid and larger keys. Back to page returns to the other controls. Use − and + to choose from three grid sizes, starting at Compact. Overview shows the whole grid. If text would be too small or would not fit, the grey clue cell shows only its arrow. Tap it or its word to read the full clue in the bar above. Pan the grid to see more cells.',
       helpKeyboard: 'Keyboard: arrows = move around the grid; Enter = switch word at a crossing; Space = next cell; Home / End = start / end of the word; Backspace = erase; Delete = erase the selected cell. Tab leaves the grid freely. You can also select a word from All the clues.',
       helpStorage: 'Progress saves automatically in this browser. It does not move between devices. Clearing browser data or closing a private window may remove saves. If saving is unavailable, a warning appears; you can still play.',
       gridInstructions: 'Use arrow keys to move. Enter switches word at a crossing. Space moves to the next cell. Tab leaves the grid.',
@@ -121,6 +122,9 @@
   const zoomRead = C.readStorage(storage, ZOOM_KEY);
   let zoom = ZOOM_LEVELS.includes(zoomRead.value) ? zoomRead.value : smallScreen.matches ? 'compact' : 'reading';
   let playing = false;
+  // On phones: which of the two gets more room. Until the player chooses, it is shared as it always was.
+  const roomRead = C.readStorage(storage, ROOM_KEY);
+  let room = ['grid', 'keys'].includes(roomRead.value) ? roomRead.value : '';
   const player = $('music-player');
   let musicWanted = false, musicPlaying = false, musicIndex = 0, musicAttempt = 0, musicUnavailable = false;
   const failedTracks = new Set();
@@ -167,8 +171,15 @@
   const isSolved = p => {
     try { return (p.id === game.puzzle.id ? game : new C.Game(p, readPuzzle(p).value)).complete; } catch { return false; }
   };
-  function save() { saveOK = writePuzzle(); saveStatus(); }
-  function savePrefs() { saveOK = C.writeStorage(storage, PREFS, prefs) && !unkept.size; saveStatus(); }
+  // What was chosen (colours, size of the grid, larger grid or keys) and could not be kept is tried again each time something is saved.
+  const owed = new Set();
+  function writeChoices(...keys) {
+    const values = { [PREFS]: prefs, [ZOOM_KEY]: zoom, [ROOM_KEY]: room };
+    for (const key of new Set([...keys, ...owed])) C.writeStorage(storage, key, values[key]) ? owed.delete(key) : owed.add(key);
+    return !owed.size;
+  }
+  function save() { const letters = writePuzzle(); saveOK = writeChoices() && letters; saveStatus(); }
+  function savePrefs(key = PREFS) { saveOK = writeChoices(key) && !unkept.size; saveStatus(); }
   function applyTheme() {
     const dark = prefs.theme === 'dark' || prefs.theme === 'system' && systemTheme.matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -188,7 +199,7 @@
     $('switch-direction').title = t('switchDirection');
     $('multigraphs').hidden = currentLanguage !== 'hu';
     text($('keyboard-toggle'), t(keysVisible ? 'hideKeys' : 'showKeys'));
-    zoomLabels(); musicLabels();
+    zoomLabels(); roomLabel(); musicLabels();
     applyTheme();
   }
   // The list of puzzles, with a tick for each one that is solved in this browser.
@@ -260,7 +271,17 @@
     const at = ZOOM_LEVELS.indexOf(zoom), next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, at + step));
     if (next === at) return;
     zoom = ZOOM_LEVELS[next]; zoomLabels(); sizeGrid(); keepCellInView();
-    if (!C.writeStorage(storage, ZOOM_KEY, zoom)) { saveOK = false; saveStatus(); }
+    savePrefs(ZOOM_KEY);
+  }
+  function roomLabel() {
+    document.documentElement.dataset.room = room;
+    text($('room'), t(room === 'grid' ? 'largerKeys' : 'largerGrid'));
+  }
+  function changeRoom() {
+    room = room === 'grid' ? 'keys' : 'grid';
+    roomLabel(); sizeGrid(); keepCellInView();
+    savePrefs(ROOM_KEY);
+    if (byKeys) nodes[game.cell].button.focus({ preventScroll: true }); // whoever types goes on in the cell
   }
   function setKeys(visible) {
     keysVisible = visible; $('keyboard-keys').hidden = !visible;
@@ -551,6 +572,7 @@
   $('clear-open').addEventListener('click', () => $('clear-dialog').showModal());
   $('clear-cancel').addEventListener('click', () => $('clear-dialog').close());
   $('clear-confirm').addEventListener('click', () => { $('clear-dialog').close(); spoilt = false; act(() => game.clear(), t('cleared'), false); });
+  $('room').addEventListener('click', changeRoom);
   $('zoom-out').addEventListener('click', () => changeZoom(-1));
   $('zoom-in').addEventListener('click', () => changeZoom(1));
   $('play-exit').addEventListener('click', () => { playView(false); $('puzzle').focus({ preventScroll: true }); });
