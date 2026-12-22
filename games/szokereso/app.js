@@ -85,14 +85,28 @@
   }
   // What the browser cannot keep stays in memory until the page is closed, so that changing puzzles loses nothing.
   const unkept = new Map();
+  // The finds of each puzzle as this page last read or wrote them. What differs from that in the browser was changed in another tab.
+  const seen = new Map();
   function readPuzzle(p) {
     const key = C.keyFor(p);
-    return unkept.has(key) ? { ok: true, value: unkept.get(key) } : C.readStorage(storage, key);
+    return unkept.has(key) ? { ok: true, value: unkept.get(key).serialise() } : C.readStorage(storage, key);
   }
+  // Takes in what another tab has found or cleared since, and leaves the finds made here.
+  function join(key, g) {
+    const theirs = new C.Game(g.puzzle, C.readStorage(storage, key).value), before = seen.get(key) || new Set();
+    if (theirs.restoreStatus !== 'restored') return;
+    for (const id of theirs.found) if (!before.has(id)) g.found.add(id);
+    for (const id of before) if (!theirs.found.has(id)) g.found.delete(id);
+    seen.set(key, new Set(theirs.found));
+  }
+  // Writes this puzzle and every one that could not be kept before; true when nothing is left over.
   function writePuzzle() {
-    const key = C.keyFor(game.puzzle), value = game.serialise(), ok = C.writeStorage(storage, key, value);
-    if (ok) unkept.delete(key); else unkept.set(key, value);
-    return ok;
+    unkept.set(C.keyFor(game.puzzle), game);
+    for (const [key, g] of unkept) {
+      join(key, g);
+      if (C.writeStorage(storage, key, g.serialise())) { unkept.delete(key); seen.set(key, new Set(g.found)); }
+    }
+    return !unkept.size;
   }
   const isSolved = p => {
     try { return (p.id === game.puzzle.id ? game : new C.Game(p, readPuzzle(p).value)).complete; } catch { return false; }
@@ -142,6 +156,14 @@
       else { timer = null; showSolution(); }
     }
     step();
+  }
+  // Shows the puzzle as it stands now, without touching the place, the selection or the preferences.
+  function refresh() {
+    stopReveal();
+    cells.forEach(cell => cell.classList.remove('phrase-letter', 'revealing'));
+    $('solution-result').hidden = true; text($('solution-phrase'), '');
+    renderProgress(); picker();
+    if (game.complete) reveal(false);
   }
   function drawMarks() {
     const svg = $('marks'), p = game.puzzle;
@@ -220,6 +242,7 @@
     prefs.last[lang] = p.id;
     const saved = readPuzzle(p);
     game = new C.Game(p, saved.value); selection = new C.Selection(game);
+    if (!unkept.has(C.keyFor(p))) seen.set(C.keyFor(p), new Set(game.found));
     labels();
     picker();
     text($('edition-number'), p.id.slice(-2));
@@ -304,14 +327,14 @@
   $('next-puzzle').addEventListener('click', () => nextPuzzle(1));
   $('another').addEventListener('click', () => { nextPuzzle(1); $('puzzle').focus(); });
   for (const lang of ['hu', 'en']) $('lang-' + lang).addEventListener('click', () => { if (lang !== language) loadPuzzle(prefs.last[lang], lang); });
-  // Another tab has played on: the same puzzle is shown as it stands now, and the ticks follow.
+  // Another tab has played on: its finds are joined to those on this page, and the ticks follow.
   window.addEventListener('storage', event => {
-    if (activePointer !== null || !event.key) return;
-    if (event.key === C.keyFor(game.puzzle)) { unkept.delete(event.key); loadPuzzle(game.puzzle.id); }
+    if (!event.key) return;
+    if (event.key === C.keyFor(game.puzzle)) { join(event.key, game); refresh(); }
     else if (puzzles.some(p => C.keyFor(p) === event.key)) picker();
   });
   $('theme').addEventListener('click', () => {
-    prefs.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save();
+    prefs.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save(false);
   });
   systemTheme.addEventListener('change', () => { if (prefs.theme === 'system') applyTheme(); });
   $('help-open').addEventListener('click', () => { selection.cancel(); renderSelection(); $('help').showModal(); });
@@ -319,10 +342,7 @@
   $('reset-open').addEventListener('click', () => { selection.cancel(); renderSelection(); $('reset-dialog').showModal(); });
   $('reset-cancel').addEventListener('click', () => $('reset-dialog').close());
   $('reset-confirm').addEventListener('click', () => {
-    stopReveal(); game.clear(); selection.cancel();
-    cells.forEach(cell => cell.classList.remove('phrase-letter', 'revealing'));
-    $('solution-result').hidden = true; text($('solution-phrase'), '');
-    renderProgress(); save(); picker(); notice(t('cleared')); $('reset-dialog').close();
+    game.clear(); selection.cancel(); save(); refresh(); notice(t('cleared')); $('reset-dialog').close();
   });
   window.addEventListener('pagehide', stopReveal);
   window.addEventListener('pageshow', event => { if (event.persisted && game.complete) reveal(false); });
