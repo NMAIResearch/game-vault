@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fact Checkmate</title>
+<title>Fact Checkmate | Game Vault</title>
+<meta name="description" content="Chess against a bot that talks a big game. Check its claims: some of them are false.">
+<meta name="theme-color" content="#080a14">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b0e1c'/%3E%3Ctext x='50' y='72' font-size='64' text-anchor='middle' fill='%23e8ecff'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
 <style>
   :root {
@@ -24,7 +26,8 @@
   header.top h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: -0.02em; }
   header.top h1 span { color: var(--accent); }
   header.top p { margin: 0; color: var(--muted); }
-  .back { font-size: 0.9rem; text-decoration: none; flex-basis: 100%; }
+  .back { font-size: 0.9rem; text-decoration: none; margin: -8px 0 -10px; padding: 11px 16px 11px 0; }
+  .break { flex-basis: 100%; height: 0; }
   .layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(280px, 1fr); gap: 26px; align-items: start; }
 
   .board-wrap { position: relative; width: min(560px, 100%); }
@@ -41,14 +44,14 @@
   .sq .dot { position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(15, 20, 45, 0.32); z-index: 2; pointer-events: none; }
   .sq .ring { position: absolute; inset: 6%; border-radius: 50%; border: 5px solid rgba(15, 20, 45, 0.32); z-index: 2; pointer-events: none; }
   .pc { position: relative; z-index: 1; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", "Arial Unicode MS", serif;
-    font-size: min(8.4vw, 50px); line-height: 1; pointer-events: none; }
+    font-size: min(8.4vw, 50px); line-height: 1; pointer-events: none; transform: translateY(var(--lift, 0)); }
   .pc.w { color: #fbf8f0; -webkit-text-stroke: 1.4px #1c2033; paint-order: stroke fill; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35); }
   .pc.b { color: #1a1d2e; -webkit-text-stroke: 0.6px #1a1d2e; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 3px rgba(0, 0, 0, 0.3); }
-  .coord { position: absolute; font-size: 0.68rem; font-weight: 700; pointer-events: none; z-index: 1; }
+  .coord { position: absolute; font-size: 0.75rem; font-weight: 700; pointer-events: none; z-index: 1; }
   .coord.rank { top: 3px; left: 4px; }
   .coord.file { bottom: 2px; right: 5px; }
-  .sq.light .coord { color: var(--dark); }
-  .sq.dark .coord { color: var(--light); }
+  .sq.light .coord { color: #43558a; }
+  .sq.dark .coord { color: #fff; }
 
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; background: rgba(8, 10, 20, 0.72); backdrop-filter: blur(3px); z-index: 5; text-align: center; padding: 20px; }
   .overlay .card { background: #12162b; border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; max-width: 380px; }
@@ -58,6 +61,7 @@
   .promo-row button { width: 64px; height: 64px; border-radius: 12px; border: 1px solid var(--line); background: var(--light); cursor: pointer; }
   .promo-row button:hover, .promo-row button:focus-visible { outline: 3px solid var(--accent); }
   .overlay .card p:last-child { margin: 14px 0 0; }
+  .choice { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
   .panel { display: grid; gap: 14px; }
   .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
@@ -76,7 +80,7 @@
   .claim { margin: 0; font-size: 1.12rem; font-weight: 600; min-height: 3.2em; }
   .quip { margin: 4px 0 0; color: var(--muted); font-style: italic; min-height: 1.4em; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
-  .btn { border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 9px 16px; cursor: pointer; font-weight: 650; }
+  .btn { border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 9px 16px; min-height: 44px; cursor: pointer; font-weight: 650; }
   .btn:hover:not(:disabled) { border-color: var(--accent); }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #0b0e1c; }
   .btn:disabled { opacity: 0.45; cursor: default; }
@@ -92,13 +96,14 @@
   .rules { margin: 10px 0 0; color: var(--muted); font-size: 0.86rem; text-align: center; }
   .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
   .controls label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); }
-  .controls select { background: #12162b; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
-  details summary { cursor: pointer; font-weight: 650; }
+  .controls select { background: #12162b; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-height: 44px; }
+  details summary { cursor: pointer; font-weight: 650; margin: -10px 0; padding: 10px 0; }
+  details[open] summary { margin-bottom: 0; }
   details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; }
   details li { margin-bottom: 6px; }
   .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 260px; overflow: auto; }
   .log li { font-size: 0.88rem; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.035); }
-  .log .tag { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 6px; margin-right: 6px; }
+  .log .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 1px 7px; border-radius: 6px; margin-right: 6px; }
   .tag.caught { background: rgba(52, 211, 153, 0.2); color: var(--good); }
   .tag.slipped { background: rgba(251, 191, 36, 0.18); color: var(--warn); }
   .tag.wrong { background: rgba(248, 113, 113, 0.18); color: var(--bad); }
@@ -108,6 +113,7 @@
   .status { margin: 10px 0 0; text-align: center; color: var(--muted); min-height: 1.5em; }
   footer { margin-top: 30px; color: var(--muted); font-size: 0.8rem; }
   footer p { margin: 0 0 6px; }
+  footer p a { display: inline-block; padding: 6px 2px; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .board-wrap { margin: 0 auto; } .pc { font-size: min(10.4vw, 50px); } }
   @media (prefers-reduced-motion: reduce) { .eye, .avatar.thinking { animation: none; } }
   [hidden] { display: none !important; }
@@ -116,7 +122,7 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="back" href="../../"><span aria-hidden="true">←</span> Game Vault</a>
+    <a class="back" href="../../"><span aria-hidden="true">←</span> Game Vault</a><span class="break"></span>
     <h1>Fact <span>Checkmate</span></h1>
     <p>Play chess against Sir Claims-a-Lot. It talks a big game. Check its claims.</p>
   </header>
@@ -135,7 +141,14 @@
         <div class="card">
           <h2 id="resultTitle"></h2>
           <p id="resultText"></p>
-          <button class="btn primary" id="againBtn" type="button">New game</button>
+          <div class="choice"><button class="btn primary" id="againBtn" type="button">New game</button><button class="btn" id="lookBtn" type="button">See the board</button></div>
+        </div>
+      </div>
+      <div id="fresh" class="overlay" hidden>
+        <div class="card" role="dialog" aria-labelledby="freshTitle">
+          <h2 id="freshTitle">Start a new game?</h2>
+          <p>The game on the board ends here.</p>
+          <div class="choice"><button class="btn primary" id="freshYes" type="button">New game</button><button class="btn" id="freshNo" type="button">Keep playing</button></div>
         </div>
       </div>
       <p class="status" id="status" aria-live="polite"></p>
@@ -153,7 +166,7 @@
         </div>
         <div class="actions">
           <button class="btn primary" id="checkBtn" type="button" disabled>Check that claim</button>
-          <span class="hint" id="checkHint">or just make your move</span>
+          <span class="hint" id="checkHint">After its move comes a claim. True or false?</span>
         </div>
         <p class="verdict" id="verdict" hidden aria-live="polite"></p>
       </div>
@@ -210,7 +223,7 @@
   </main>
 
   <footer>
-    <p>AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game for Vibe Vault.</p>
+    <p>AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game for the Game Vault.</p>
     <p>Chess rules: <a href="https://github.com/jhlywa/chess.js">chess.js</a> 1.4.0 by Jeff Hlywa, BSD-2-Clause (<a href="LICENSE-chess.js.txt">licence</a>).</p>
   </footer>
 </div>
@@ -224,7 +237,7 @@ const rng = params.has("seed") ? mulberry32(Number(params.get("seed"))) : Math.r
 const LIE_RATE = 0.4;
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const TEXT_STYLE = "\uFE0E"; // ask for the plain symbol, not an emoji
-const STORE = "fact-checkmate:settings";
+const STORE = "fact-checkmate:settings", GAME = "fact-checkmate:game";
 const $ = (s) => document.querySelector(s);
 const pick = (list) => list[Math.floor(rng() * list.length)];
 
@@ -242,6 +255,42 @@ const settings = Object.assign({ level: "gentle", side: "w" }, read());
 
 let game = null, squares = {}, botTimer = null;
 
+/* ---------- the game on the board is kept, so that a closed page or a phone call does not end it ---------- */
+
+function keepGame() {
+  if (game.test) return;
+  try {
+    if (game.over || !game.chess.history().length) { localStorage.removeItem(GAME); return; }
+    const moves = game.chess.history({ verbose: true }).map((m) => ({ from: m.from, to: m.to, promotion: m.promotion }));
+    localStorage.setItem(GAME, JSON.stringify({ version: 1, player: game.player, moves, scores: game.scores, claim: game.claim, log: game.log }));
+  } catch (e) { /* The game goes on without it. */ }
+}
+
+// Gives back the kept game, or null when there is none or it cannot be read.
+function keptGame() {
+  try {
+    const k = JSON.parse(localStorage.getItem(GAME) || "null");
+    if (!k || k.version !== 1 || k.player !== settings.side || !Array.isArray(k.moves) || !k.moves.length || !Array.isArray(k.log)) return null;
+    const chess = new Chess();
+    for (const m of k.moves) chess.move(m);
+    const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0), told = (c) => c && typeof c.text === "string" && Array.isArray(c.squares);
+    return chess.isGameOver() ? null : { chess, scores: { you: count(k.scores?.you), bot: count(k.scores?.bot) }, claim: told(k.claim) ? k.claim : null, log: k.log.filter((l) => Array.isArray(l) && told(l[0])) };
+  } catch (e) { return null; }
+}
+
+// Pieces come from whatever font a device has, and fonts place them at different heights. So the ink is measured, and all
+// pieces are moved by the same amount that puts the tallest one in the middle of its square.
+function centrePieces() {
+  const ctx = document.createElement("canvas").getContext("2d"), probe = document.createElement("span");
+  if (!ctx) return;
+  probe.className = "pc"; probe.hidden = true; $("#board").append(probe);
+  ctx.font = `100px ${getComputedStyle(probe).fontFamily}`; probe.remove();
+  let up = 0, down = 0, box = null;
+  for (const g of Object.values(GLYPH)) { const m = ctx.measureText(g + TEXT_STYLE); up = Math.max(up, m.actualBoundingBoxAscent); down = Math.max(down, m.actualBoundingBoxDescent); box = m; }
+  const base = 50 + (box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 2, lift = 50 - (base + (down - up) / 2);
+  if (Number.isFinite(lift)) document.documentElement.style.setProperty("--lift", Math.max(-30, Math.min(30, lift)).toFixed(1) + "%");
+}
+
 /* ---------- board ---------- */
 
 function buildBoard() {
@@ -255,6 +304,7 @@ function buildBoard() {
       btn.type = "button";
       btn.className = "sq " + ((r + c) % 2 === 0 ? "light" : "dark");
       btn.dataset.square = sq;
+      btn.tabIndex = sq === game.at ? 0 : -1;
       if (c === 0) btn.insertAdjacentHTML("beforeend", `<span class="coord rank">${rank}</span>`);
       if (r === 7) btn.insertAdjacentHTML("beforeend", `<span class="coord file">${file}</span>`);
       squares[sq] = btn;
@@ -314,7 +364,7 @@ function verdict(text, kind) {
 function scores() { $("#youScore").textContent = game.scores.you; $("#botScore").textContent = game.scores.bot; }
 function setCheckable(on) {
   $("#checkBtn").disabled = !on;
-  $("#checkHint").hidden = !on;
+  $("#checkHint").textContent = on ? "or just make your move" : game.chess.history().length ? "" : "After its move comes a claim. True or false?";
 }
 
 function logClaim(c, outcome) {
@@ -327,20 +377,22 @@ function logClaim(c, outcome) {
   small.textContent = (c.truth ? "True: " : "False: ") + c.why;
   li.append(tag, document.createTextNode(`${c.label} ${c.text}`), small);
   $("#log").prepend(li);
+  game.log.push([c, outcome]);
 }
 
 /* ---------- game flow ---------- */
 
-function newGame(fen) {
+function newGame(fen, kept = null) {
   clearTimeout(botTimer);
-  const chess = new Chess(fen);
+  const chess = kept ? kept.chess : new Chess(fen);
   game = {
     chess, player: settings.side, bot: other(settings.side), selected: null, targets: [], last: null,
     claim: null, evidence: [], scores: { you: 0, bot: 0 }, over: false, thinking: false,
-    startNo: chess.moveNumber(), startTurn: chess.turn()
+    startNo: kept ? 1 : chess.moveNumber(), startTurn: kept ? "w" : chess.turn(), log: [], test: Boolean(fen), at: settings.side === "w" ? "e2" : "e7"
   };
   $("#log").replaceChildren();
   $("#result").hidden = true;
+  $("#fresh").hidden = true;
   $("#promo").hidden = true;
   verdict("");
   scores();
@@ -348,6 +400,22 @@ function newGame(fen) {
   buildBoard();
   paint();
   setCheckable(false);
+  if (kept) {
+    const last = chess.history({ verbose: true }).at(-1);
+    game.last = { from: last.from, to: last.to };
+    game.scores = kept.scores;
+    game.claim = kept.claim;
+    kept.log.forEach(([c, outcome]) => logClaim(c, outcome));
+    scores();
+    paint();
+    if (chess.turn() === game.bot) { say("Welcome back. Where was I?"); botTurn(); return; }
+    say(game.claim ? game.claim.text : "Welcome back. Your move.");
+    quip(game.claim ? "Welcome back. I stand by every word." : "");
+    setCheckable(Boolean(game.claim) && !game.claim.resolved);
+    status("Your move.");
+    return;
+  }
+  keepGame();
   if (chess.turn() === game.bot) { say("I'll start. I never lie. Mostly."); botTurn(); }
   else { say("I never lie. Mostly. Your move."); status("Your move."); }
 }
@@ -389,6 +457,24 @@ function challenge() {
   }
   scores();
   paint();
+  keepGame();
+}
+
+// The arrow keys walk over the board; only the square they stand on is a stop for the Tab key.
+function standOn(sq) {
+  if (squares[game.at]) squares[game.at].tabIndex = -1;
+  game.at = sq;
+  squares[sq].tabIndex = 0;
+}
+
+function walk(e) {
+  const step = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+  if (!step || e.altKey || e.ctrlKey || e.metaKey || !e.target.dataset.square) return;
+  e.preventDefault();
+  const all = Object.keys(squares), i = all.indexOf(e.target.dataset.square), c = (i % 8) + step[0], r = Math.floor(i / 8) + step[1];
+  if (c < 0 || c > 7 || r < 0 || r > 7) return;
+  standOn(all[r * 8 + c]);
+  squares[game.at].focus();
 }
 
 function onSquare(sq) {
@@ -421,7 +507,7 @@ function askPromotion(from, to) {
     span.className = "pc " + game.player;
     span.textContent = GLYPH[t] + TEXT_STYLE;
     b.append(span);
-    b.addEventListener("click", () => { $("#promo").hidden = true; playerMove({ from, to, promotion: t }); });
+    b.addEventListener("click", () => { $("#promo").hidden = true; playerMove({ from, to, promotion: t }); standOn(to); squares[to].focus({ preventScroll: true }); });
     row.append(b);
   }
   $("#promo").hidden = false;
@@ -437,6 +523,7 @@ function playerMove(move) {
   mood("");
   paint();
   if (finished()) return;
+  keepGame();
   botTurn();
 }
 
@@ -465,6 +552,7 @@ function botTurn() {
         say("Your move.");
       }
       status("Your move.");
+      keepGame();
     }, wait);
   }, 30);
 }
@@ -488,6 +576,7 @@ function finished() {
   game.thinking = false;
   game.claim = null;
   setCheckable(false);
+  keepGame();
   const s = game.scores;
   $("#resultTitle").textContent = title;
   $("#resultText").textContent = `Fact-check score: you ${s.you}, Sir Claims-a-Lot ${s.bot}.`;
@@ -498,18 +587,36 @@ function finished() {
 
 $("#board").addEventListener("click", (e) => { const b = e.target.closest(".sq"); if (b) onSquare(b.dataset.square); });
 $("#checkBtn").addEventListener("click", challenge);
-function closePromotion() { $("#promo").hidden = true; game.selected = null; game.targets = []; paint(); }
+$("#board").addEventListener("keydown", walk);
+$("#board").addEventListener("focusin", (e) => { const sq = e.target.dataset.square; if (sq) standOn(sq); });
+function closePromotion() { const from = game.selected; $("#promo").hidden = true; game.selected = null; game.targets = []; paint(); if (from) { standOn(from); squares[from].focus({ preventScroll: true }); } }
+// A game that is under way is not thrown away by one stray tap.
+let asked = null;
+function askFresh(start, cancel = () => {}) {
+  if (game.over || !game.chess.history().length) { start(); return; }
+  asked = { start, cancel };
+  $("#promo").hidden = true;
+  $("#fresh").hidden = false;
+  $("#freshNo").focus({ preventScroll: true });
+  $("#fresh").scrollIntoView({ block: "nearest" });
+}
+function answerFresh(yes) { const a = asked; asked = null; $("#fresh").hidden = true; if (a) (yes ? a.start : a.cancel)(); }
 $("#promoCancel").addEventListener("click", closePromotion);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#promo").hidden) closePromotion(); });
-$("#newBtn").addEventListener("click", () => newGame());
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("#fresh").hidden) answerFresh(false); else if (!$("#promo").hidden) closePromotion(); });
+$("#newBtn").addEventListener("click", () => askFresh(() => newGame()));
+$("#freshYes").addEventListener("click", () => answerFresh(true));
+$("#freshNo").addEventListener("click", () => answerFresh(false));
+$("#lookBtn").addEventListener("click", () => { $("#result").hidden = true; squares[game.at].focus({ preventScroll: true }); });
 $("#againBtn").addEventListener("click", () => newGame());
 $("#level").value = settings.level;
 $("#side").value = settings.side;
 $("#level").addEventListener("change", (e) => { settings.level = e.target.value; save(); });
-$("#side").addEventListener("change", (e) => { settings.side = e.target.value; save(); newGame(); });
+$("#side").addEventListener("change", (e) => askFresh(() => { settings.side = e.target.value; save(); newGame(); }, () => { e.target.value = settings.side; }));
 
 if (TEST) window.__fc = { game: () => game, newGame, challenge, onSquare };
-newGame(params.get("fen") && TEST ? params.get("fen") : undefined);
+centrePieces();
+const asTest = params.get("fen") && TEST ? params.get("fen") : undefined;
+newGame(asTest, asTest ? null : keptGame());
 </script>
 </body>
 </html>
