@@ -12,7 +12,7 @@
       easyDirections: 'Irányok: → ↓', mediumDirections: 'Irányok: → ↓ ↘ ↗', hardDirections: 'Mind a nyolc irányban, visszafelé is.',
       reset: 'Újrakezdés', cancelSelection: 'Kijelölés elvetése', solution: 'Megfejtés',
       solutionHelp: 'A megmaradó betűk soronként, balról jobbra adják a megfejtést.',
-      solved: 'Minden szó megvan!', another: 'Következő rejtvény →',
+      solved: 'Minden szó megvan!', solvedMark: 'megfejtve', another: 'Következő rejtvény →',
       privacy: 'A haladásod ezen az eszközön marad.', note: 'Egy ceruzányi figyelem, egy mondatnyi meglepetés.',
       close: 'Bezárás', cancel: 'Mégse', resetTitle: 'Újrakezded ezt a rejtvényt?',
       resetBody: 'Csak ennek a rejtvénynek a jelölései törlődnek. A többi rejtvény megmarad.', resetConfirm: 'Igen, újrakezdem',
@@ -38,7 +38,7 @@
       easyDirections: 'Directions: → ↓', mediumDirections: 'Directions: → ↓ ↘ ↗', hardDirections: 'All eight directions, backwards too.',
       reset: 'Start again', cancelSelection: 'Cancel selection', solution: 'Solution',
       solutionHelp: 'Read the unused letters from left to right, row by row, to find the message.',
-      solved: 'Every word found!', another: 'Next puzzle →',
+      solved: 'Every word found!', solvedMark: 'solved', another: 'Next puzzle →',
       privacy: 'Your progress stays on this device.', note: 'A pencil, a little patience, a message waiting to be found.',
       close: 'Close', cancel: 'Cancel', resetTitle: 'Start this puzzle again?',
       resetBody: 'Only the marks in this puzzle will be cleared. Your other puzzles will stay as they are.', resetConfirm: 'Yes, start again',
@@ -59,15 +59,19 @@
   // On a first visit the language follows the vault page the player came from, or else the browser; a choice once made is kept.
   function firstLanguage() {
     try {
-      const from = new URL(document.referrer);
-      if (from.origin === location.origin) return from.pathname.includes('/hu/') ? 'hu' : 'en';
+      const from = new URL(document.referrer), vault = new URL('../../', location.href);
+      if (from.origin === vault.origin && from.pathname.startsWith(vault.pathname)) {
+        const page = from.pathname.slice(vault.pathname.length);
+        if (/^hu\/((index|rate)\.html)?$/.test(page)) return 'hu';
+        if (/^((index|rate)\.html)?$/.test(page)) return 'en';
+      }
     } catch { /* No page before this one. */ }
     return /^hu\b/i.test(navigator.language || '') ? 'hu' : 'en';
   }
   let storage;
   try { storage = window.localStorage; } catch { storage = null; }
   const prefRead = C.readStorage(storage, C.PREFS), prefs = C.preferences(prefRead.value);
-  if (!prefRead.value) prefs.language = firstLanguage();
+  if (!['hu', 'en'].includes(prefRead.value?.language)) prefs.language = firstLanguage();
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let language = prefs.language, game, selection, cells = [], listItems = [], activePointer = null;
@@ -79,8 +83,22 @@
     text($('save-status'), t(saveOK ? 'saved' : 'cannotSave'));
     $('save-status').classList.toggle('error', !saveOK);
   }
-  function save() {
-    const progressOK = C.writeStorage(storage, C.keyFor(game.puzzle), game.serialise());
+  // What the browser cannot keep stays in memory until the page is closed, so that changing puzzles loses nothing.
+  const unkept = new Map();
+  function readPuzzle(p) {
+    const key = C.keyFor(p);
+    return unkept.has(key) ? { ok: true, value: unkept.get(key) } : C.readStorage(storage, key);
+  }
+  function writePuzzle() {
+    const key = C.keyFor(game.puzzle), value = game.serialise(), ok = C.writeStorage(storage, key, value);
+    if (ok) unkept.delete(key); else unkept.set(key, value);
+    return ok;
+  }
+  const isSolved = p => {
+    try { return (p.id === game.puzzle.id ? game : new C.Game(p, readPuzzle(p).value)).complete; } catch { return false; }
+  };
+  function save(progress = true) {
+    const progressOK = progress ? writePuzzle() : !unkept.size;
     const prefsOK = C.writeStorage(storage, C.PREFS, prefs);
     saveOK = progressOK && prefsOK;
     saveStatus();
@@ -154,7 +172,10 @@
       cell.tabIndex = selection.cursor === i ? 0 : -1;
     });
     $('cancel-selection').hidden = selection.anchor === null;
-    if (focus) cells[selection.cursor].focus({ preventScroll: true });
+    if (focus) {
+      cells[selection.cursor].focus({ preventScroll: true });
+      if (focus === 'keys') cells[selection.cursor].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   }
   function renderProgress() {
     const p = game.puzzle;
@@ -187,19 +208,17 @@
   // The list of puzzles, with a tick for each one that is solved in this browser.
   function picker() {
     $('puzzle').replaceChildren(...puzzles.filter(p => p.lang === language).map((p, i) => {
-      const own = p === game.puzzle ? game : new C.Game(p, C.readStorage(storage, C.keyFor(p)).value);
       const option = document.createElement('option'); option.value = p.id;
-      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + p.title + ' · ' + t(p.difficulty) + (own.complete ? ' ✓' : '');
-      option.selected = p === game.puzzle; return option;
+      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + p.title + ' · ' + t(p.difficulty) + (isSolved(p) ? ' · ✓ ' + t('solvedMark') : '');
+      option.selected = p.id === game.puzzle.id; return option;
     }));
   }
   function loadPuzzle(id, lang = language) {
-    if (game) save();
     stopReveal(); activePointer = null;
     language = lang; prefs.language = lang;
     const group = puzzles.filter(p => p.lang === lang), p = group.find(p => p.id === id) || group[0];
     prefs.last[lang] = p.id;
-    const saved = C.readStorage(storage, C.keyFor(p));
+    const saved = readPuzzle(p);
     game = new C.Game(p, saved.value); selection = new C.Selection(game);
     labels();
     picker();
@@ -233,8 +252,8 @@
     renderProgress();
     if (game.complete) reveal(false);
     notice(game.restoreStatus === 'invalid' || saved.reason === 'corrupt' ? t('stale') : t('intro'));
-    // Write status checks both save surfaces, including storage denied after a prior visit.
-    save();
+    // Looking at a puzzle writes only the preferences: what is kept of it changes with the first word found.
+    save(false);
   }
   function nextPuzzle(step) {
     const group = puzzles.filter(p => p.lang === language), at = group.indexOf(game.puzzle);
@@ -277,14 +296,20 @@
   $('grid').addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const outcome = selection.key(event.key);
-    if (outcome) { event.preventDefault(); result(outcome, true); }
+    if (outcome) { event.preventDefault(); result(outcome, 'keys'); }
   });
   $('cancel-selection').addEventListener('click', () => { selection.cancel(); notice(t('cancelled')); renderSelection(true); });
   $('puzzle').addEventListener('change', event => loadPuzzle(event.target.value));
   $('previous-puzzle').addEventListener('click', () => nextPuzzle(-1));
   $('next-puzzle').addEventListener('click', () => nextPuzzle(1));
   $('another').addEventListener('click', () => { nextPuzzle(1); $('puzzle').focus(); });
-  for (const lang of ['hu', 'en']) $('lang-' + lang).addEventListener('click', () => loadPuzzle(prefs.last[lang], lang));
+  for (const lang of ['hu', 'en']) $('lang-' + lang).addEventListener('click', () => { if (lang !== language) loadPuzzle(prefs.last[lang], lang); });
+  // Another tab has played on: the same puzzle is shown as it stands now, and the ticks follow.
+  window.addEventListener('storage', event => {
+    if (activePointer !== null || !event.key) return;
+    if (event.key === C.keyFor(game.puzzle)) { unkept.delete(event.key); loadPuzzle(game.puzzle.id); }
+    else if (puzzles.some(p => C.keyFor(p) === event.key)) picker();
+  });
   $('theme').addEventListener('click', () => {
     prefs.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); save();
   });
