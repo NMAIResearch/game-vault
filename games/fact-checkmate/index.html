@@ -28,6 +28,10 @@
   header.top p { margin: 0; color: var(--muted); }
   .back { font-size: 0.9rem; text-decoration: none; margin: -8px 0 -10px; padding: 11px 16px 11px 0; }
   .break { flex-basis: 100%; height: 0; }
+  .languages { display: flex; align-self: center; margin-left: auto; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .languages button { border: 0; background: transparent; padding: 8px 14px; min-height: 44px; font-size: 0.9rem; cursor: pointer; }
+  .languages button[aria-pressed="true"] { background: rgba(142, 162, 255, 0.2); font-weight: 650; }
+  .languages button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .layout { display: grid; grid-template-columns: minmax(0, 560px) minmax(280px, 1fr); gap: 26px; align-items: start; }
 
   .board-wrap { position: relative; width: min(560px, 100%); }
@@ -93,6 +97,13 @@
   .tally strong { display: block; font-size: 2rem; line-height: 1.1; }
   .tally span { color: var(--muted); font-size: 0.85rem; }
   .tally .vs { color: var(--muted); font-size: 0.85rem; }
+  .tally .vs { max-width: 7.5em; }
+  .look-top { display: grid; grid-template-columns: 48px 1fr 48px; gap: 10px; align-items: center; text-align: center; }
+  .look-top .btn { padding: 0; min-height: 48px; font-size: 1.3rem; line-height: 1; }
+  .look-top p { margin: 0; font-weight: 650; }
+  .look .claim { min-height: 0; margin: 14px 0 0; }
+  .look .tag { margin: 12px 0 0; }
+  .look .verdict { min-height: 5.2em; }
   .rules { margin: 10px 0 0; color: var(--muted); font-size: 0.86rem; text-align: center; }
   .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
   .controls label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); }
@@ -103,7 +114,7 @@
   details li { margin-bottom: 6px; }
   .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 260px; overflow: auto; }
   .log li { font-size: 0.88rem; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.035); }
-  .log .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 1px 7px; border-radius: 6px; margin-right: 6px; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 1px 7px; border-radius: 6px; margin-right: 6px; }
   .tag.caught { background: rgba(52, 211, 153, 0.2); color: var(--good); }
   .tag.slipped { background: rgba(251, 191, 36, 0.18); color: var(--warn); }
   .tag.wrong { background: rgba(248, 113, 113, 0.18); color: var(--bad); }
@@ -117,6 +128,10 @@
   footer p { margin: 0 0 6px; }
   footer p a { display: inline-block; padding: 6px 2px; }
   @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .board-wrap { margin: 0 auto; } .pc { font-size: min(10.4vw, 50px); } }
+  @media (max-width: 380px) { header.top { column-gap: 8px; } .back { padding-right: 4px; } .languages button { padding: 8px; } }
+  @media (max-width: 450px) {
+    .overlay { padding: 8px; } .overlay .card { padding: 12px; } .overlay h2 { font-size: 1.2rem; line-height: 1.3; } .overlay .card > p { font-size: 0.9rem; margin-bottom: 10px; } .overlay .choice { gap: 6px; } .overlay .choice .btn { padding: 6px 12px; }
+  }
   @media (prefers-reduced-motion: reduce) { .eye, .avatar.thinking { animation: none; } }
   [hidden] { display: none !important; }
 </style>
@@ -124,51 +139,61 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="back" href="../../"><span aria-hidden="true">←</span> Game Vault</a><span class="break"></span>
+    <a class="back" href="../../"><span aria-hidden="true">←</span> Game Vault</a>
+    <div class="languages" role="group" aria-label="Language / Nyelv"><button type="button" id="lang-en" lang="en" aria-pressed="true">English</button><button type="button" id="lang-hu" lang="hu" aria-pressed="false">Magyar</button></div><span class="break"></span>
     <h1>Fact <span>Checkmate</span></h1>
-    <p>Play chess against Sir Claims-a-Lot. It talks a big game. Check its claims.</p>
+    <p data-t="subtitle">Play chess against Sir Claims-a-Lot. It talks a big game. Check its claims.</p>
   </header>
 
   <main class="layout">
-    <section class="board-wrap" aria-label="Chess board">
+    <section class="board-wrap" id="boardWrap" aria-label="Chess board">
       <div id="board" class="board"></div>
       <div id="promo" class="overlay" hidden>
         <div class="card">
-          <h2>Promote to</h2>
+          <h2 data-t="promote">Promote to</h2>
           <div class="promo-row" id="promoRow"></div>
-          <p><button class="btn" id="promoCancel" type="button">Cancel</button></p>
+          <p><button class="btn" id="promoCancel" type="button" data-t="cancel">Cancel</button></p>
         </div>
       </div>
       <div id="result" class="overlay" hidden>
         <div class="card">
           <h2 id="resultTitle"></h2>
           <p id="resultText"></p>
-          <div class="choice"><button class="btn primary" id="againBtn" type="button">New game</button><button class="btn" id="lookBtn" type="button">See the board</button></div>
+          <div class="choice"><button class="btn primary" id="againBtn" type="button" data-t="again">New game</button><button class="btn" id="lookBtn" type="button" data-t="seeBoard">See the board</button><button class="btn" id="resultLook" type="button" data-t="lookBack">Look back at the claims</button></div>
         </div>
       </div>
       <div id="fresh" class="overlay" hidden>
         <div class="card" role="dialog" aria-labelledby="freshTitle">
-          <h2 id="freshTitle">Start a new game?</h2>
-          <p>The game on the board ends here.</p>
-          <div class="choice"><button class="btn primary" id="freshYes" type="button">New game</button><button class="btn" id="freshNo" type="button">Keep playing</button></div>
+          <h2 id="freshTitle" data-t="freshTitle">Start a new game?</h2>
+          <p data-t="freshText">The game on the board ends here.</p>
+          <div class="choice"><button class="btn primary" id="freshYes" type="button" data-t="again">New game</button><button class="btn" id="freshNo" type="button" data-t="keepPlaying">Keep playing</button></div>
         </div>
       </div>
       <p class="status" id="status" aria-live="polite"></p>
-      <p class="keeping" id="keeping" role="status" hidden><span id="keepingText"></span> <button class="btn" id="newerBtn" type="button" hidden>Show the newer game</button></p>
+      <p class="keeping" id="keeping" role="status" hidden><span id="keepingText"></span> <button class="btn" id="newerBtn" type="button" data-t="newer" hidden>Show the newer game</button></p>
     </section>
 
     <aside class="panel">
-      <div class="box">
+      <section class="box look" id="look" aria-labelledby="lookTitle" hidden>
+        <div class="look-top"><button class="btn" id="lookPrevious" type="button">‹</button><p id="lookTitle" aria-live="polite"></p><button class="btn" id="lookNext" type="button">›</button></div>
+        <div aria-live="polite" aria-atomic="true"><p class="claim" id="lookClaim"></p>
+        <span class="tag" id="lookTag"></span>
+        <p class="verdict" id="lookWhy"></p></div>
+        <div class="actions"><button class="btn" id="lookFooled" type="button" data-t="fooled">Next one that fooled you</button><button class="btn" id="lookDone" type="button" data-t="lookDone">Back to the end</button></div>
+      </section>
+      <div class="box" id="botBox">
         <div class="bot">
           <div class="avatar" id="avatar" aria-hidden="true"><span class="eye"></span><span class="eye"></span></div>
           <div>
-            <p class="who">Sir Claims-a-Lot</p>
+            <p class="who" data-t="name">Sir Claims-a-Lot</p>
             <p class="claim" id="claim" aria-live="polite"></p>
             <p class="quip" id="quip" aria-live="polite"></p>
           </div>
         </div>
         <div class="actions">
-          <button class="btn primary" id="checkBtn" type="button" disabled>Check that claim</button>
+          <button class="btn primary" id="checkBtn" type="button" data-t="check" disabled>Check that claim</button>
+          <button class="btn" id="backBtn" type="button" data-t="takeBack" disabled>Take back</button>
+          <button class="btn" id="lookBack" type="button" data-t="lookBack" hidden>Look back at the claims</button>
           <span class="hint" id="checkHint">After its move comes a claim. True or false?</span>
         </div>
         <p class="verdict" id="verdict" hidden aria-live="polite"></p>
@@ -176,63 +201,58 @@
 
       <div class="box">
         <div class="tally">
-          <div><strong id="youScore">0</strong><span>you</span></div>
-          <div class="vs">fact-check<br>score</div>
-          <div><strong id="botScore">0</strong><span>Sir Claims-a-Lot</span></div>
+          <div><strong id="youScore">0</strong><span data-t="you">you</span></div>
+          <div class="vs" data-t="score">fact-check score</div>
+          <div><strong id="botScore">0</strong><span data-t="name">Sir Claims-a-Lot</span></div>
         </div>
-        <p class="rules">Catch a false claim and you score. Challenge a true one, or let a false one slip past, and the bot scores.</p>
+        <p class="rules" data-t="rules">Catch a false claim and you score. Challenge a true one, or let a false one slip past, and the bot scores.</p>
       </div>
 
       <div class="box controls">
-        <label>Level
+        <label><span data-t="level">Level</span>
           <select id="level">
-            <option value="gentle">Gentle</option>
-            <option value="fair">Fair</option>
-            <option value="sharp">Sharp</option>
+            <option value="gentle" data-t="gentle">Gentle</option>
+            <option value="fair" data-t="fair">Fair</option>
+            <option value="sharp" data-t="sharp">Sharp</option>
           </select>
         </label>
-        <label>Play as
+        <label><span data-t="side">Play as</span>
           <select id="side">
-            <option value="w">White</option>
-            <option value="b">Black</option>
+            <option value="w" data-t="white">White</option>
+            <option value="b" data-t="black">Black</option>
           </select>
         </label>
-        <button class="btn" id="newBtn" type="button">New game</button>
+        <button class="btn" id="newBtn" type="button" data-t="again">New game</button>
       </div>
 
       <div class="box">
         <details>
-          <summary>How claims are checked</summary>
-          <ul>
-            <li><strong>Points:</strong> pawn 1, knight 3, bishop 3, rook 5, queen 9.</li>
-            <li><strong>Hanging:</strong> if it were my move, I could take that piece and come out ahead in points after both sides finish recapturing on its square.</li>
-            <li><strong>Attacks:</strong> my piece could move to that square if it were my turn, ignoring pins.</li>
-            <li><strong>Mate in one:</strong> if you passed, I would have a move that is checkmate.</li>
-            <li><strong>Castling:</strong> whether you still have the right to castle, even if the way is blocked right now.</li>
-          </ul>
+          <summary data-t="how">How claims are checked</summary>
+          <ul id="help"></ul>
         </details>
       </div>
 
       <div class="box">
-        <p class="who">Claims so far</p>
+        <p class="who" data-t="claims">Claims so far</p>
         <ol class="log" id="log"></ol>
       </div>
 
       <div class="box">
-        <p class="who">Moves</p>
+        <p class="who" data-t="moves">Moves</p>
         <p class="moves" id="moves"></p>
       </div>
     </aside>
   </main>
 
   <footer>
-    <p>AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game for the Game Vault. Looked after by Claude Opus 5.6, December 2026.</p>
-    <p>Chess rules: <a href="https://github.com/jhlywa/chess.js">chess.js</a> 1.4.0 by Jeff Hlywa, BSD-2-Clause (<a href="LICENSE-chess.js.txt">licence</a>).</p>
+    <p data-t="disclosure">AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game for the Game Vault. Looked after by Claude Opus 5.6, December 2026.</p>
+    <p><span data-t="chessRules">Chess rules:</span> <a href="https://github.com/jhlywa/chess.js">chess.js</a> <span data-t="by">1.4.0 by Jeff Hlywa, BSD-2-Clause</span> (<a href="LICENSE-chess.js.txt" data-t="licence">licence</a>).</p>
   </footer>
 </div>
 
 <script type="module">
-import { Chess, chooseMove, makeClaim, NAMES, other } from "./logic.js";
+import { Chess, chooseMove, makeClaim, verifyClaim, claimText, whole, spoken, other } from "./logic.js?v=5";
+import { LANGUAGES, UI, SAY } from "./words.js?v=3";
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has("test");
@@ -242,7 +262,6 @@ const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const TEXT_STYLE = "\uFE0E"; // ask for the plain symbol, not an emoji
 const SPACE = "fact-checkmate:" + (TEST ? "test:" : ""), STORE = SPACE + "settings", GAME = SPACE + "game"; // a test page never touches a player's own game
 const $ = (s) => document.querySelector(s);
-const pick = (list) => list[Math.floor(rng() * list.length)];
 
 function mulberry32(a) {
   return () => {
@@ -253,11 +272,56 @@ function mulberry32(a) {
   };
 }
 function read() { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch (e) { return {}; } }
-function save() { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) {} }
-const settings = { level: "gentle", side: "w" };
-{ const was = read(); if (["gentle", "fair", "sharp"].includes(was.level)) settings.level = was.level; if (["w", "b"].includes(was.side)) settings.side = was.side; }
+// Writes only what was changed: another tab may have chosen the rest since.
+function save(changed) { Object.assign(settings, changed); try { localStorage.setItem(STORE, JSON.stringify({ ...settings, ...read(), ...changed })); } catch (e) {} }
+const settings = { level: "gentle", side: "w", language: "en" };
+{
+  const was = read(); if (["gentle", "fair", "sharp"].includes(was.level)) settings.level = was.level; if (["w", "b"].includes(was.side)) settings.side = was.side;
+  // A language that was only guessed gives way to the vault page the player comes from next time (languageChosen: whether a button was pressed).
+  const kept = LANGUAGES.includes(was.language) ? was.language : null;
+  settings.languageChosen = Boolean(kept) && was.languageChosen !== false;
+  settings.language = settings.languageChosen ? kept : firstLanguage(Boolean(was.level), kept);
+}
+// Until the player chooses a language, it follows the vault page they came from, or else the browser. Whoever has played here in English stays with it.
+function firstLanguage(known, guessed = null) {
+  try {
+    const from = new URL(document.referrer), vault = new URL("../../", location.href);
+    if (from.origin === vault.origin && from.pathname.startsWith(vault.pathname)) {
+      const page = from.pathname.slice(vault.pathname.length);
+      if (/^hu\/((index|rate)\.html)?$/.test(page)) return "hu";
+      if (/^((index|rate)\.html)?$/.test(page)) return "en";
+    }
+  } catch (e) { /* No page before this one. */ }
+  return guessed || (!known && /^hu\b/i.test(navigator.language || "") ? "hu" : "en");
+}
 
-let game = null, squares = {}, botTimer = null;
+let game = null, squares = {}, botTimer = null, look = null; // look: the claim that is being looked back at, once the game is over
+const T = () => UI[settings.language], Say = () => SAY[settings.language];
+
+// Words that change during a game are kept as the little function that makes them, so that they can be said again in the other language.
+const shown = new Map();
+function tell(id, words) { shown.set(id, words); $(id).textContent = words(); }
+function translate() {
+  document.documentElement.lang = settings.language;
+  document.querySelector('meta[name="description"]').content = T().description;
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = T()[el.dataset.t];
+  for (const l of LANGUAGES) $("#lang-" + l).setAttribute("aria-pressed", String(l === settings.language));
+  $("#boardWrap").setAttribute("aria-label", T().board);
+  $("#lookPrevious").setAttribute("aria-label", T().previous);
+  $("#lookNext").setAttribute("aria-label", T().next);
+  $("#help").replaceChildren(...T().help.map(([term, text]) => { const li = document.createElement("li"), b = document.createElement("strong"); b.textContent = term; li.append(b, " " + text); return li; }));
+}
+function speak(language) {
+  const same = language === settings.language;
+  save({ language, languageChosen: true });
+  if (same) return;
+  translate();
+  for (const [id, words] of shown) $(id).textContent = words();
+  paint();
+  hint();
+  writeLog();
+  if (look) showLook();
+}
 
 /* ---------- the game on the board is kept, so that a closed page or a phone call does not end it ---------- */
 
@@ -265,15 +329,15 @@ let game = null, squares = {}, botTimer = null;
 // nothing is written over it, and the player is told.
 let known = null, elsewhere = false;
 const stored = () => localStorage.getItem(GAME);
-function keeping(text, newer = false) {
-  $("#keeping").hidden = !text;
-  $("#keepingText").textContent = text;
+function keeping(key, newer = false) {
+  $("#keeping").hidden = !key;
+  tell("#keepingText", () => (key ? T()[key] : ""));
   $("#newerBtn").hidden = !newer;
 }
 function overtaken() {
   elsewhere = true;
-  if (stored() === null) keeping("The game kept here was ended or removed in another tab. What you play now is not kept.");
-  else keeping("Another tab has kept a newer game. What you play here is not kept.", true);
+  if (stored() === null) keeping("gone");
+  else keeping("overtaken", true);
 }
 // A game that cannot be read is put aside under a name that is still free.
 function putAside(raw) {
@@ -281,17 +345,19 @@ function putAside(raw) {
   for (let n = 2; ![null, raw].includes(localStorage.getItem(key)); n++) key = GAME + ":unread" + n;
   localStorage.setItem(key, raw);
 }
+// There is something to lose as soon as a move has been made, even when it was taken back: points, checked claims, and the answer that comes without a claim.
+const underWay = () => game.chess.history().length > 0 || game.log.length > 0 || game.spent > 0;
 function keepGame() {
   if (elsewhere) return;
   try {
     if (stored() !== known) { overtaken(); return; }
-    if (game.over || !game.chess.history().length) { localStorage.removeItem(GAME); known = null; return; }
+    if (game.over || !underWay()) { localStorage.removeItem(GAME); known = null; return; }
     const moves = game.chess.history({ verbose: true }).map((m) => ({ from: m.from, to: m.to, promotion: m.promotion }));
-    const text = JSON.stringify({ version: 1, player: game.player, moves, scores: game.scores, claim: game.claim, log: game.log });
+    const text = JSON.stringify({ version: 1, player: game.player, moves, scores: game.scores, claim: game.claim, log: game.log, back: game.back, spent: game.spent });
     localStorage.setItem(GAME, text);
     known = text;
     keeping("");
-  } catch (e) { keeping("This game cannot be kept in this browser. It lasts until you close the page."); }
+  } catch (e) { keeping("cannotKeep"); }
 }
 
 // Gives back the kept game, or null when there is none. One that cannot be read is put aside; where that fails, it stays where it is and nothing is kept over it.
@@ -301,21 +367,85 @@ function keptGame() {
   if (raw === null) return null;
   try {
     const k = JSON.parse(raw);
-    if (k.version !== 1 || !["w", "b"].includes(k.player) || !k.moves.length || !Array.isArray(k.log)) throw new Error("not a game of this version");
-    const chess = new Chess();
-    for (const m of k.moves) chess.move(m);
+    if (k.version !== 1 || !["w", "b"].includes(k.player) || !Array.isArray(k.moves) || !Array.isArray(k.log)) throw new Error("not a game of this version");
+    if (!k.moves.length && !k.log.length && !(k.spent > 0)) throw new Error("nothing in it");
+    const chess = new Chess(), line = [{ fen: chess.fen() }];
+    for (const m of k.moves) { const done = chess.move(m); line.push({ fen: chess.fen(), last: { from: done.from, to: done.to }, san: done.san }); }
     if (chess.isGameOver()) throw new Error("a finished game");
-    const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
-    const told = (c) => Boolean(c) && ["text", "why", "label"].every((key) => typeof c[key] === "string" && c[key]) && typeof c.truth === "boolean"
-      && Array.isArray(c.squares) && c.squares.every((sq) => /^[a-h][1-8]$/.test(sq));
-    const claim = told(k.claim) && chess.turn() === k.player ? k.claim : null;
-    return { chess, player: k.player, claim, scores: { you: count(k.scores?.you), bot: count(k.scores?.bot) },
-      log: k.log.filter((l) => Array.isArray(l) && told(l[0]) && ["caught", "wrong", "slipped", "true"].includes(l[1])) };
+    if (!k.moves.length && k.player !== "w") throw new Error("the bot has not begun");
+    const check = trusted(line, other(k.player)), log = k.log.map((l) => [Array.isArray(l) && l[1] ? check(l[0], l[1]) : null, l?.[1]]);
+    const now = chess.fen(), at = k.moves.length, mine = chess.turn() === k.player, spent = k.spent ?? 0, scores = { you: 0, bot: 0 };
+    for (const [, outcome] of log) if (outcome !== "true") scores[outcome === "caught" ? "you" : "bot"]++;
+    // The claim that stands on the board. If it has been answered, it is the one in the log, and not a second one.
+    const claim = !k.claim ? null : k.claim.resolved ? log.find(([c]) => c?.fen === now)?.[0] : check(k.claim, null);
+    // Claims, points and the quiet answer count only when all of them agree: one claim for each answer of the bot (ply: the move after which it was said), and an
+    // answer that was taken back is known by the quiet one after it. Otherwise the board stands alone, nought to nought, and the next answer comes without a claim.
+    const ply = (c) => { const p = c.fen.split(" "); return 2 * p[5] - (p[1] === "w" ? 2 : 1); };
+    const sound = log.every(([c]) => c) && new Set(log.map(([c]) => ply(c))).size === log.length && scores.you === k.scores?.you && scores.bot === k.scores?.bot
+      && Number.isInteger(spent) && spent >= 0 && spent <= at + 2 && (!k.back || spent === at + 2) && log.every(([c]) => ply(c) <= spent || line.some((p) => p.fen === c.fen))
+      && (!k.claim || (mine && claim?.fen === now && spent !== at && (k.claim.resolved || !log.some(([c]) => ply(c) === at))));
+    if (!sound) {
+      try { putAside(raw); elsewhere = false; keeping("partly"); } catch (e) { elsewhere = true; keeping("cannotKeep"); }
+    }
+    if (!sound) return { sound, chess, player: k.player, claim: null, scores: { you: 0, bot: 0 }, log: [], back: false, spent: at + (mine ? 2 : 1) };
+    return { sound, chess, player: k.player, claim, scores, log, back: k.back === true, spent };
   } catch (e) {
-    try { putAside(raw); localStorage.removeItem(GAME); known = null; keeping("The game kept here could not be read, so this is a fresh board."); }
-    catch (e2) { elsewhere = true; keeping("The game kept here could not be read and is left as it is. What you play now is not kept."); }
+    try { putAside(raw); localStorage.removeItem(GAME); known = null; keeping("unread"); }
+    catch (e2) { elsewhere = true; keeping("unreadStays"); }
     return null;
   }
+}
+
+// Gives back a function that reads one kept claim, or null when it cannot be trusted. The position it was made in has to belong to this game: it stands
+// in the moves, or it is one move and its answer away from them, where a move was taken back. On that position the claim is judged again, and what
+// was kept has to agree. A game kept by an earlier version has no positions: they are found by playing its moves through, one claim after the other.
+function trusted(line, bot) {
+  let from = 0; // where the next claim without a position may stand
+  const judged = (c, at, outcome) => {
+    const board = new Chess(at.fen), stands = (sq, type, color) => { const p = board.get(sq); return Boolean(p) && p.type === type && p.color === color; };
+    if (c.kind === "hanging" && !stands(c.square, c.piece, other(bot))) return null; // the bot speaks of pieces that are there
+    if (c.kind === "attacks" && !(stands(c.from, c.piece, bot) && c.targets.every((t) => stands(t.square, t.type, other(bot))))) return null;
+    let v = verifyClaim(board, bot, c); // a game kept before the count of developed pieces was mended is judged by the old count too
+    if (c.kind === "developed" && c.fen === undefined && v.truth !== c.truth) v = { ...verifyClaim(board, bot, { ...c, old: true }), old: true };
+    return v.truth === c.truth && (outcome === null || (outcome === "wrong" || outcome === "true") === c.truth) ? v : null;
+  };
+  const place = (c) => {
+    if (typeof c.fen !== "string") return null;
+    const here = line.find((p) => p.fen === c.fen);
+    if (here) return here.last && other(bot) === c.fen.split(" ")[1] ? here : null;
+    const number = Number(c.fen.split(" ")[5]) - 1;
+    for (const p of line) {
+      const [, turn, , , , no] = p.fen.split(" ");
+      if (turn === bot || Number(no) !== number) continue;
+      const chess = new Chess(p.fen);
+      for (const m of chess.moves()) {
+        chess.move(m);
+        try { const r = chess.move({ from: c.last?.from, to: c.last?.to, promotion: /=([QRBN])/.exec(c.san)?.[1].toLowerCase() }); if (chess.fen() === c.fen) return { fen: c.fen, last: { from: r.from, to: r.to }, san: r.san }; chess.undo(); }
+        catch (e) { /* That answer was not possible here. */ }
+        chess.undo();
+      }
+    }
+    return null;
+  };
+  const tails = SAY.en.flourish, plain = tails.indexOf("");
+  return (c, outcome) => {
+    if (!c || typeof c !== "object" || typeof c.truth !== "boolean" || !whole(c) || (outcome && c.outcome && c.outcome !== outcome) || !(outcome === null || ["caught", "wrong", "slipped", "true"].includes(outcome))) return null;
+    let at = null, v = null, tail = Number.isInteger(c.tail) && c.tail >= 0 && c.tail < tails.length ? c.tail : plain;
+    if (c.fen !== undefined) { at = place(c); v = at && judged(c, at, outcome); }
+    else for (let i = from; i < line.length && !v; i++) {
+      if (!line[i].san || line[i].fen.split(" ")[1] === bot || c.label !== line[i].san + ":") continue;
+      const said = tails.findIndex((f) => c.text === claimText(c) + (f ? " " + f : ""));
+      if (said < 0) continue;
+      v = judged(c, line[i], outcome);
+      if (v) { at = line[i]; tail = said; from = i + 1; }
+    }
+    if (!v) return null;
+    const { kind, diff, square, piece, targets } = c;
+    const sound = { kind, diff, square, piece, from: c.from, targets, truth: v.truth, why: v.why, squares: v.squares, old: v.old || c.old, tail, label: at.san + ":", san: at.san, fen: at.fen, last: at.last };
+    sound.text = spoken(sound);
+    if (outcome !== null) Object.assign(sound, { resolved: true, outcome });
+    return sound;
+  };
 }
 
 addEventListener("storage", (e) => { if ((e.key === GAME || e.key === null) && e.newValue !== known) overtaken(); });
@@ -366,15 +496,15 @@ function buildBoard() {
 }
 
 function paint() {
-  const ch = game.chess;
+  const ch = look ? look.chess : game.chess, last = look ? look.claim.last : game.last, evidence = look ? look.claim.squares : game.evidence;
   const checkSq = ch.inCheck() ? ch.findPiece({ type: "k", color: ch.turn() })[0] : null;
   const targets = new Map(game.targets.map((m) => [m.to, m]));
   for (const [sq, btn] of Object.entries(squares)) {
     const piece = ch.get(sq);
-    btn.classList.toggle("last", Boolean(game.last) && (game.last.from === sq || game.last.to === sq));
+    btn.classList.toggle("last", Boolean(last) && (last.from === sq || last.to === sq));
     btn.classList.toggle("sel", game.selected === sq);
     btn.classList.toggle("check", sq === checkSq);
-    btn.classList.toggle("ev", game.evidence.includes(sq));
+    btn.classList.toggle("ev", evidence.includes(sq));
     for (const el of btn.querySelectorAll(".pc, .dot, .ring")) el.remove();
     if (piece) {
       const span = document.createElement("span");
@@ -387,48 +517,128 @@ function paint() {
       mark.className = piece ? "ring" : "dot";
       btn.append(mark);
     }
-    const label = piece ? `${sq}, ${piece.color === "w" ? "white" : "black"} ${NAMES[piece.type]}` : sq;
-    btn.setAttribute("aria-label", targets.has(sq) ? `${label}, move here` : label);
+    const label = piece ? T().square(sq, piece.color, Say().pieces[piece.type]) : sq;
+    btn.setAttribute("aria-label", targets.has(sq) ? `${label}, ${T().moveHere}` : label);
   }
   const parts = [];
   let no = game.startNo, white = game.startTurn === "w";
-  ch.history().forEach((san, i) => {
+  game.chess.history().map(Say().san).forEach((san, i) => {
     if (white) parts.push(`${no}. ${san}`);
     else { parts.push(i === 0 ? `${no}… ${san}` : san); no++; }
     white = !white;
   });
-  $("#moves").textContent = parts.join(" ") || "No moves yet.";
+  $("#moves").textContent = parts.join(" ") || T().noMoves;
+  $("#backBtn").disabled = !canTakeBack();
+  $("#checkBtn").hidden = $("#backBtn").hidden = $("#checkHint").hidden = game.over;
+  $("#lookBack").hidden = $("#resultLook").hidden = !game.over || !game.log.some(([c]) => c.fen);
 }
 
 /* ---------- the bot's voice and the claim panel ---------- */
 
-function say(text) { $("#claim").textContent = text; quip(""); }
-function quip(text) { $("#quip").textContent = text; }
+// say, quip, status and verdict take a function that gives the words in the language of the moment.
+const nothing = () => "";
+function say(words) { tell("#claim", words); quip(nothing); }
+function quip(words) { tell("#quip", words); }
+function quipFrom(list) { const i = Math.floor(rng() * T()[list].length); quip(() => T()[list][i]); }
 function mood(name) { $("#avatar").className = "avatar" + (name ? " " + name : ""); }
-function status(text) { $("#status").textContent = text; }
-function verdict(text, kind) {
+function status(words) { tell("#status", words); }
+function verdict(words, kind) {
   const v = $("#verdict");
-  v.hidden = !text;
-  v.textContent = text || "";
+  v.hidden = !words;
+  tell("#verdict", words || nothing);
   v.className = "verdict " + (kind || "info");
+}
+// A claim in the language of the moment. Its reasons are worked out again on the board it was made on; without that board the kept words stand.
+function wording(c) {
+  const lang = settings.language, move = c.san ? SAY[lang].san(c.san) + ":" : c.label;
+  if (!c.fen || !Number.isInteger(c.tail) || !claimText(c, lang)) return { text: c.text, why: c.why, move };
+  return { text: spoken(c, lang), why: verifyClaim(new Chess(c.fen), game.bot, c, lang).why, move };
+}
+function judge(c) {
+  const kind = c.outcome || (c.truth ? "wrong" : "caught");
+  if (kind === "slipped") return [() => T().wasFalse(wording(c).why), "bad"];
+  if (kind === "true") return [() => T().isTrue + wording(c).why, "info"];
+  return [() => (c.truth ? T().wrong : T().caught)(wording(c).why), kind === "caught" ? "good" : "bad"];
 }
 function scores() { $("#youScore").textContent = game.scores.you; $("#botScore").textContent = game.scores.bot; }
 function setCheckable(on) {
   $("#checkBtn").disabled = !on;
-  $("#checkHint").textContent = on ? "or just make your move" : game.chess.history().length ? "" : "After its move comes a claim. True or false?";
+  hint();
 }
+function hint() { $("#checkHint").textContent = !$("#checkBtn").disabled ? T().hintCheck : game.chess.history().length ? "" : T().hintFirst; }
 
 function logClaim(c, outcome) {
-  const tags = { caught: "Caught", wrong: "True, you challenged it", slipped: "Slipped past", true: "True" };
+  c.outcome = outcome;
+  game.log.push([c, outcome]);
+  $("#log").prepend(logLine(c, outcome));
+}
+function writeLog() { $("#log").replaceChildren(...game.log.map(([c, outcome]) => logLine(c, outcome)).reverse()); }
+function logLine(c, outcome) {
+  const said = wording(c);
   const li = document.createElement("li");
   const tag = document.createElement("span");
   tag.className = "tag " + outcome;
-  tag.textContent = tags[outcome];
+  tag.textContent = T().tags[outcome];
   const small = document.createElement("small");
-  small.textContent = (c.truth ? "True: " : "False: ") + c.why;
-  li.append(tag, document.createTextNode(`${c.label} ${c.text}`), small);
-  $("#log").prepend(li);
-  game.log.push([c, outcome]);
+  small.textContent = (c.truth ? T().isTrue : T().isFalse) + said.why;
+  li.append(tag, document.createTextNode(`${said.move} ${said.text}`), small);
+  return li;
+}
+
+/* ---------- the look back: once the game is over, every claim again on the board it was made on ---------- */
+
+const fooled = ([, outcome]) => outcome === "slipped" || outcome === "wrong";
+function lookAt(i) {
+  const all = game.log.filter(([c]) => c.fen), [claim, outcome] = all[i];
+  look = { i, all, claim, outcome, chess: new Chess(claim.fen) };
+  showLook();
+  paint();
+}
+const lookButton = () => ["#lookNext", "#lookPrevious", "#lookDone"].map($).find((b) => !b.disabled);
+// Puts the focus on something, and moves the page only when it could not be seen there.
+function seen(el) {
+  el.focus({ preventScroll: true });
+  const r = el.getBoundingClientRect();
+  if (r.top < 0 || r.bottom > innerHeight) el.scrollIntoView({ block: "nearest" });
+}
+function openLook() {
+  $("#result").hidden = true;
+  $("#look").hidden = false;
+  $("#botBox").hidden = true;
+  const first = game.log.filter(([c]) => c.fen).findIndex(fooled);
+  lookAt(Math.max(0, first));
+  // Where the board and the claim are one below the other, the board comes to the top, so that both are in sight.
+  if ($("#look").getBoundingClientRect().bottom > innerHeight) $("#boardWrap").scrollIntoView({ block: "start" });
+  seen(lookButton());
+}
+function closeLook() {
+  if (!look) return;
+  look = null;
+  $("#look").hidden = true;
+  $("#botBox").hidden = false;
+  tell("#status", game.ended || nothing);
+  paint();
+}
+function showLook() {
+  const { i, all, claim, outcome, chess } = look, said = wording(claim), black = chess.turn() === "w";
+  const move = `${chess.moveNumber() - (black ? 1 : 0)}${black ? "…" : "."} ${Say().san(claim.san || claim.label.replace(/:$/, ""))}`;
+  $("#lookTitle").textContent = T().lookTitle(i + 1, all.length, move);
+  $("#lookClaim").textContent = said.text;
+  $("#lookTag").className = "tag " + outcome;
+  $("#lookTag").textContent = T().tags[outcome];
+  $("#lookWhy").textContent = (claim.truth ? T().isTrue : T().isFalse) + said.why;
+  $("#lookWhy").className = "verdict " + (outcome === "caught" ? "good" : fooled([claim, outcome]) ? "bad" : "info");
+  $("#lookPrevious").disabled = i === 0;
+  $("#lookNext").disabled = i === all.length - 1;
+  $("#lookFooled").hidden = !all.some((l, k) => k !== i && fooled(l));
+  status(() => T().lookStatus);
+}
+function step(by) {
+  const to = look.i + by;
+  if (to < 0 || to >= look.all.length) return;
+  const at = document.activeElement;
+  lookAt(to);
+  if (at.disabled) (at === $("#lookNext") ? $("#lookPrevious") : $("#lookNext")).focus({ preventScroll: true });
 }
 
 /* ---------- game flow ---------- */
@@ -436,19 +646,21 @@ function logClaim(c, outcome) {
 function newGame(fen, kept = null) {
   clearTimeout(botTimer);
   resting = null;
+  closeLook();
   if (kept) settings.side = $("#side").value = kept.player;
   const chess = kept ? kept.chess : new Chess(fen);
   game = {
     chess, player: settings.side, bot: other(settings.side), selected: null, targets: [], last: null,
     claim: null, evidence: [], scores: { you: 0, bot: 0 }, over: false, thinking: false,
-    startNo: kept ? 1 : chess.moveNumber(), startTurn: kept ? "w" : chess.turn(), log: [], at: settings.side === "w" ? "e2" : "e7"
+    startNo: kept ? 1 : chess.moveNumber(), startTurn: kept ? "w" : chess.turn(), log: [], at: settings.side === "w" ? "e2" : "e7",
+    back: kept ? kept.back : false, spent: kept ? kept.spent : 0 // back: the last thing done was to take a move back; spent: see takeBack
   };
   $("#log").replaceChildren();
   $("#result").hidden = true;
   $("#fresh").hidden = true;
   $("#promo").hidden = true;
   modal(false);
-  verdict("");
+  verdict(null);
   scores();
   mood("");
   buildBoard();
@@ -456,26 +668,28 @@ function newGame(fen, kept = null) {
   setCheckable(false);
   if (kept) {
     const last = chess.history({ verbose: true }).at(-1);
-    game.last = { from: last.from, to: last.to };
+    game.last = last ? { from: last.from, to: last.to } : null; // the only move may have been taken back
+    game.damaged = !kept.sound;
     game.scores = kept.scores;
     game.claim = kept.claim;
     kept.log.forEach(([c, outcome]) => logClaim(c, outcome));
     scores();
     paint();
-    if (chess.turn() === game.bot) { say("Welcome back. Where was I?"); botTurn(); return; }
-    say(game.claim ? game.claim.text : "Welcome back. Your move.");
-    quip(game.claim ? "Welcome back. I stand by every word." : "");
+    if (chess.turn() === game.bot) { say(() => T().backBot); botTurn(); return; }
+    const c = game.claim;
+    say(c ? () => wording(c).text : () => T().backYou);
+    if (c) quip(() => T().backClaim);
     setCheckable(Boolean(game.claim) && !game.claim.resolved);
     if (game.claim?.resolved) {
       game.evidence = game.claim.squares;
-      verdict((game.claim.truth ? "That one was true. " : "Caught it! False. ") + game.claim.why, game.claim.truth ? "bad" : "good");
+      verdict(...judge(game.claim));
       paint();
     }
-    status("Your move.");
+    status(() => T().yourMove);
     return;
   }
-  if (chess.turn() === game.bot) { say("I'll start. I never lie. Mostly."); botTurn(); }
-  else { say("I never lie. Mostly. Your move."); status("Your move."); }
+  if (chess.turn() === game.bot) { say(() => T().botStarts); botTurn(); }
+  else { say(() => T().start); status(() => T().yourMove); }
 }
 
 // Called when the player moves: an unchallenged false claim scores for the bot.
@@ -484,14 +698,14 @@ function settleClaim() {
   game.claim = null;
   game.evidence = [];
   setCheckable(false);
-  verdict("");
+  verdict(null);
   if (!c || c.resolved) return;
   c.resolved = true;
   if (c.truth) { logClaim(c, "true"); return; }
   game.scores.bot++;
   scores();
   logClaim(c, "slipped");
-  verdict(`A false claim slipped past you: "${c.text}" ${c.why}`, "bad");
+  verdict(() => T().slipped(wording(c).text, wording(c).why), "bad");
 }
 
 function challenge() {
@@ -502,20 +716,48 @@ function challenge() {
   game.evidence = c.squares;
   if (!c.truth) {
     game.scores.you++;
-    verdict(`Caught it! False. ${c.why}`, "good");
+    verdict(...judge(c));
     mood("busted");
-    quip(pick(["Fine. That one was... creative.", "I may have embellished.", "Who checks these things, honestly?", "That was a test. You passed."]));
+    quipFrom("quipsCaught");
     logClaim(c, "caught");
   } else {
     game.scores.bot++;
-    verdict(`That one was true. ${c.why}`, "bad");
+    verdict(...judge(c));
     mood("smug");
-    quip(pick(["Told you. Facts only.", "You doubted me?", "I never lie. Usually.", "Checked and correct. As always."]));
+    quipFrom("quipsWrong");
     logClaim(c, "wrong");
   }
   scores();
   paint();
   keepGame();
+}
+
+// Takes the player's last move back, and the bot's answer with it. What has been checked stays checked: the claim that stood on the board is
+// shown with its answer, and no point is given or taken away. The bot's next answer comes without a claim (spent: how many moves had been made
+// then), so that no move is worth two points and nobody can ask for one claim after another until an easy one comes.
+const canTakeBack = () => !game.over && !game.thinking && !game.back && game.chess.turn() === game.player && game.chess.history().length > (game.player === "w" ? 1 : 2);
+function takeBack() {
+  if (asking() || !canTakeBack()) return;
+  const ch = game.chess;
+  game.spent = ch.history().length;
+  ch.undo();
+  ch.undo();
+  game.back = true;
+  game.selected = null;
+  game.targets = [];
+  const fen = ch.fen(), last = ch.history({ verbose: true }).at(-1), before = game.log.map(([c]) => c).reverse().find((c) => c.fen === fen);
+  game.last = last ? { from: last.from, to: last.to } : null;
+  game.claim = before || null;
+  game.evidence = before ? before.squares : [];
+  mood("");
+  say(before ? () => wording(before).text : () => T().yourMove);
+  quip(() => T().tookBack);
+  verdict(...(before ? judge(before) : [null]));
+  setCheckable(false);
+  status(() => T().yourMove);
+  paint();
+  keepGame();
+  seen(squares[game.at]);
 }
 
 // The arrow keys walk over the board; only the square they stand on is a stop for the Tab key.
@@ -560,7 +802,7 @@ function askPromotion(from, to) {
   for (const t of ["q", "r", "b", "n"]) {
     const b = document.createElement("button");
     b.type = "button";
-    b.setAttribute("aria-label", NAMES[t]);
+    b.setAttribute("aria-label", Say().pieces[t]);
     const span = document.createElement("span");
     span.className = "pc " + game.player;
     span.textContent = GLYPH[t] + TEXT_STYLE;
@@ -578,6 +820,7 @@ function playerMove(move) {
   game.last = { from: done.from, to: done.to };
   game.selected = null;
   game.targets = [];
+  game.back = false;
   settleClaim();
   mood("");
   paint();
@@ -589,7 +832,8 @@ function playerMove(move) {
 function botTurn() {
   game.thinking = true;
   mood("thinking");
-  status("Sir Claims-a-Lot is thinking…");
+  $("#backBtn").disabled = true;
+  status(() => T().thinking);
   const started = performance.now();
   botTimer = setTimeout(() => {
     const m = chooseMove(game.chess, settings.level, rng);
@@ -602,16 +846,18 @@ function botTurn() {
       mood("");
       paint();
       if (finished()) return;
-      const c = makeClaim(game.chess, game.bot, game.last, rng, LIE_RATE);
+      const quiet = game.spent > 0 && game.chess.history().length === game.spent;
+      const c = quiet ? null : makeClaim(game.chess, game.bot, game.last, rng, LIE_RATE, settings.language);
       if (c) {
         c.label = `${done.san}:`;
+        Object.assign(c, { san: done.san, fen: game.chess.fen(), last: game.last });
         game.claim = c;
-        say(c.text);
+        say(() => wording(c).text);
         setCheckable(true);
       } else {
-        say("Your move.");
+        say(quiet && !game.damaged ? () => T().quiet : () => T().yourMove);
       }
-      status("Your move.");
+      status(() => T().yourMove);
       keepGame();
     };
     botTimer = setTimeout(answer, wait);
@@ -623,13 +869,12 @@ function finished() {
   let title = null;
   if (ch.isCheckmate()) {
     const youWon = ch.turn() === game.bot;
-    title = youWon ? "Checkmate. You win!" : "Checkmate. Sir Claims-a-Lot wins.";
-    say(youWon ? "I... may have overstated my position." : "Checkmate. And that one is true.");
+    title = youWon ? "youWin" : "botWins";
+    say(youWon ? () => T().sayYouWin : () => T().sayBotWins);
     mood(youWon ? "busted" : "smug");
   } else if (ch.isDraw()) {
-    title = ch.isStalemate() ? "Stalemate: a draw." : ch.isThreefoldRepetition() ? "Draw by repetition."
-      : ch.isInsufficientMaterial() ? "Draw: not enough pieces left to mate." : "Draw by the fifty-move rule.";
-    say("A draw. I'm calling that a moral victory.");
+    title = ch.isStalemate() ? "stalemate" : ch.isThreefoldRepetition() ? "repetition" : ch.isInsufficientMaterial() ? "material" : "fifty";
+    say(() => T().sayDraw);
     mood("");
   }
   if (!title) return false;
@@ -639,15 +884,24 @@ function finished() {
   setCheckable(false);
   keepGame();
   const s = game.scores;
-  $("#resultTitle").textContent = title;
-  $("#resultText").textContent = `Fact-check score: you ${s.you}, Sir Claims-a-Lot ${s.bot}.`;
+  game.ended = () => T()[title];
+  tell("#resultTitle", game.ended);
+  tell("#resultText", () => T().result(s.you, s.bot));
   $("#result").hidden = false;
-  status(title);
+  status(game.ended);
+  paint();
   return true;
 }
 
 $("#board").addEventListener("click", (e) => { const b = e.target.closest(".sq"); if (b) onSquare(b.dataset.square); });
 $("#checkBtn").addEventListener("click", challenge);
+$("#backBtn").addEventListener("click", takeBack);
+for (const id of ["#lookBack", "#resultLook"]) $(id).addEventListener("click", openLook);
+$("#lookPrevious").addEventListener("click", () => step(-1));
+$("#lookNext").addEventListener("click", () => step(1));
+$("#lookFooled").addEventListener("click", () => { const n = look.all.length; for (let k = 1; k < n; k++) if (fooled(look.all[(look.i + k) % n])) { lookAt((look.i + k) % n); if ($("#lookFooled").hidden) seen(lookButton()); return; } });
+$("#lookDone").addEventListener("click", () => { closeLook(); $("#lookBack").focus({ preventScroll: true }); });
+for (const l of LANGUAGES) $("#lang-" + l).addEventListener("click", () => speak(l));
 $("#board").addEventListener("keydown", walk);
 $("#board").addEventListener("focusin", (e) => { const sq = e.target.dataset.square; if (sq) standOn(sq); });
 function closePromotion() { const from = game.selected; $("#promo").hidden = true; modal(false); game.selected = null; game.targets = []; paint(); if (from) { standOn(from); squares[from].focus({ preventScroll: true }); } }
@@ -655,7 +909,7 @@ function closePromotion() { const from = game.selected; $("#promo").hidden = tru
 let asked = null;
 function askFresh(from, start, cancel = () => {}) {
   if (asked) return;
-  if (game.over || !game.chess.history().length) { start(); return; }
+  if (game.over || !underWay()) { start(); return; }
   asked = { start, cancel, from };
   $("#fresh").hidden = false;
   modal(true);
@@ -674,7 +928,7 @@ function answerFresh(yes) {
   if (!yes) a.from.scrollIntoView({ block: "nearest" });
 }
 $("#promoCancel").addEventListener("click", closePromotion);
-document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("#fresh").hidden) answerFresh(false); else if (!$("#promo").hidden) closePromotion(); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("#fresh").hidden) answerFresh(false); else if (!$("#promo").hidden) closePromotion(); else if (look) $("#lookDone").click(); });
 $("#newBtn").addEventListener("click", (e) => askFresh(e.target, () => newGame()));
 $("#freshYes").addEventListener("click", () => answerFresh(true));
 $("#freshNo").addEventListener("click", () => answerFresh(false));
@@ -683,18 +937,19 @@ $("#newerBtn").addEventListener("click", () => {
   let there = true;
   try { there = stored() !== null; } catch (e) { /* Then it cannot be read. */ }
   const k = there ? keptGame() : null;
-  if (k) { elsewhere = false; keeping(""); newGame(undefined, k); }
-  else if (there) keeping("The newer game could not be read. What you play here is not kept.");
+  if (k) { if (k.sound) { elsewhere = false; keeping(""); } newGame(undefined, k); }
+  else if (there) keeping("newerUnread");
   else overtaken();
 });
 $("#lookBtn").addEventListener("click", () => { $("#result").hidden = true; squares[game.at].focus({ preventScroll: true }); });
 $("#againBtn").addEventListener("click", () => newGame());
 $("#level").value = settings.level;
 $("#side").value = settings.side;
-$("#level").addEventListener("change", (e) => { settings.level = e.target.value; save(); });
-$("#side").addEventListener("change", (e) => askFresh(e.target, () => { settings.side = e.target.value; save(); newGame(); }, () => { e.target.value = settings.side; }));
+$("#level").addEventListener("change", (e) => save({ level: e.target.value }));
+$("#side").addEventListener("change", (e) => askFresh(e.target, () => { save({ side: e.target.value }); newGame(); }, () => { e.target.value = settings.side; }));
 
-if (TEST) window.__fc = { game: () => game, newGame, challenge, onSquare };
+if (TEST) window.__fc = { game: () => game, newGame, challenge, onSquare, takeBack, look: () => look, finished };
+translate();
 centrePieces();
 const asTest = params.get("fen") && TEST ? params.get("fen") : undefined;
 newGame(asTest, asTest ? null : keptGame());

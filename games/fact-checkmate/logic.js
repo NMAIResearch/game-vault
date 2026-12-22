@@ -3,11 +3,12 @@
 // (_moves, _makeMove, _undoMove) directly because the public move objects build SAN and FEN strings for every move;
 // that is safe only because chess.js is pinned to the copy in this folder.
 import { Chess } from "./chess.js";
+import { SAY } from "./words.js?v=3";
 
 export { Chess };
+export const NAMES = SAY.en.pieces; // the page before this one, where a browser still holds it, asks for the names here
 
 export const POINTS = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-export const NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king" };
 const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
 export const MATE = 100000;
 const CAPTURE = 2, EP_CAPTURE = 8, PROMOTION = 16;
@@ -206,106 +207,103 @@ function mateInOne(chess) {
   return false;
 }
 
-// Knights and bishops that are off their own starting squares.
-const HOME = { w: ["b1", "g1", "c1", "f1"], b: ["b8", "g8", "c8", "f8"] };
-export function developed(chess, color) {
+// Knights and bishops that are off their own starting squares. A bishop that stands where a knight began has moved.
+const HOME = { w: { n: ["b1", "g1"], b: ["c1", "f1"] }, b: { n: ["b8", "g8"], b: ["c8", "f8"] } };
+export function developed(chess, color, old = false) { // old: as it was counted before, when a bishop on a square where a knight began did not count
+  const home = HOME[color], both = [...home.n, ...home.b];
   let n = 0;
   for (const [i, p] of pieceList(chess)) {
-    if (p.color === color && (p.type === "n" || p.type === "b") && !HOME[color].includes(squareName(i))) n++;
+    if (p.color === color && (p.type === "n" || p.type === "b") && !(old ? both : home[p.type]).includes(squareName(i))) n++;
   }
   return n;
 }
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-function lead(diff) {
-  if (diff > 0) return `I'm ${plural(diff, "point")} ahead`;
-  if (diff < 0) return `you're ${plural(-diff, "point")} ahead`;
-  return "material is level";
-}
-const capital = (s) => s[0].toUpperCase() + s.slice(1);
-
 /* ---------- claims ---------- */
 
-// A claim is { kind, ... }. verifyClaim decides from the board alone whether it is true, and says why.
+// A claim is { kind, ... }. verifyClaim decides from the board alone whether it is true, and says why in the language asked for.
 // It must be called in the position the claim was made in, with the player to move.
-export function verifyClaim(chess, bot, claim) {
-  const player = other(bot);
+export function verifyClaim(chess, bot, claim, lang = "en") {
+  const player = other(bot), say = SAY[lang];
   if (claim.kind === "material") {
-    const pts = material(chess), diff = pts[bot] - pts[player];
-    return {
-      truth: diff === claim.diff, squares: [],
-      why: `Material: you ${pts[player]}, me ${pts[bot]} (pawn 1, knight 3, bishop 3, rook 5, queen 9), so ${lead(diff)}.`
-    };
+    const pts = material(chess);
+    return { truth: pts[bot] - pts[player] === claim.diff, squares: [], why: say.whyMaterial(pts[player], pts[bot]) };
   }
   if (claim.kind === "hanging") {
-    const piece = chess.get(claim.square);
-    const attackers = chess.attackers(claim.square, bot);
-    if (!piece || piece.color !== player) return { truth: false, squares: [claim.square], why: `You have no piece on ${claim.square}.` };
-    const gain = asIfToMove(chess, bot, () => captureGain(chess, squareIndex(claim.square)));
-    if (gain === null) return { truth: false, squares: [claim.square], why: "You are in check, so this cannot be tested." };
-    const name = `your ${NAMES[piece.type]} on ${claim.square}`;
-    if (gain >= 1) return { truth: true, squares: [claim.square, ...attackers], why: `If it were my move, I could take ${name} and come out ${plural(gain, "point")} ahead after the recaptures.` };
-    if (!attackers.length) return { truth: false, squares: [claim.square], why: `None of my pieces attack ${name}.` };
-    return { truth: false, squares: [claim.square, ...attackers], why: `I attack ${name}, but after the recaptures I would not come out ahead.` };
+    const piece = chess.get(claim.square), at = claim.square;
+    const attackers = chess.attackers(at, bot);
+    if (!piece || piece.color !== player) return { truth: false, squares: [at], why: say.noPiece(at) };
+    const gain = asIfToMove(chess, bot, () => captureGain(chess, squareIndex(at)));
+    if (gain === null) return { truth: false, squares: [at], why: say.inCheck };
+    if (gain >= 1) return { truth: true, squares: [at, ...attackers], why: say.hangs(piece.type, at, gain) };
+    if (!attackers.length) return { truth: false, squares: [at], why: say.notAttacked(piece.type, at) };
+    return { truth: false, squares: [at, ...attackers], why: say.noGain(piece.type, at) };
   }
   if (claim.kind === "attacks") {
-    const mover = chess.get(claim.from);
-    const parts = [], squares = [claim.from];
+    const mover = chess.get(claim.from), squares = [claim.from];
     let truth = Boolean(mover) && mover.color === bot;
-    for (const t of claim.targets) {
+    const seen = claim.targets.map((t) => {
       const piece = chess.get(t.square);
       const real = Boolean(piece) && piece.color === player && piece.type === t.type;
       const hit = real && chess.attackers(t.square, bot).includes(claim.from);
       squares.push(t.square);
       truth = truth && hit;
-      parts.push(`${hit ? "attacks" : "does not attack"} your ${NAMES[t.type]} on ${t.square}`);
-    }
-    const subject = mover ? `My ${NAMES[mover.type]} on ${claim.from}` : `There is no piece on ${claim.from}; it`;
-    return { truth, squares, why: `${subject} ${parts.join(" and ")}.` };
+      return { ...t, hit };
+    });
+    return { truth, squares, why: say.whyAttacks(mover?.type, claim.from, seen) };
   }
   if (claim.kind === "mate") {
     const found = asIfToMove(chess, bot, () => mateInOne(chess));
-    if (found === null) return { truth: false, squares: [], why: "You are in check, so this cannot be tested." };
-    if (found) return { truth: true, squares: [found.from, found.to], why: `If you ignore it, ${found.san} is checkmate.` };
-    return { truth: false, squares: [], why: "No move of mine would be checkmate right now." };
+    if (found === null) return { truth: false, squares: [], why: say.inCheck };
+    if (found) return { truth: true, squares: [found.from, found.to], why: say.whyMate(say.san(found.san)) };
+    return { truth: false, squares: [], why: say.noMate };
   }
   if (claim.kind === "developed") {
-    const mine = developed(chess, bot), yours = developed(chess, player);
-    return { truth: mine > yours, squares: [], why: `Knights and bishops off their starting squares: you ${yours}, me ${mine}.` };
+    const mine = developed(chess, bot, claim.old), yours = developed(chess, player, claim.old);
+    return { truth: mine > yours, squares: [], why: say.whyDeveloped(yours, mine) };
   }
   if (claim.kind === "kingstuck") {
-    if (chess.turn() !== player) return { truth: false, squares: [], why: "It is not your move." };
+    if (chess.turn() !== player) return { truth: false, squares: [], why: say.notYourMove };
     const moves = chess.moves({ piece: "k", verbose: true });
     const king = chess.findPiece({ type: "k", color: player })[0];
-    if (!moves.length) return { truth: true, squares: [king], why: "Your king has no legal move right now." };
-    return { truth: false, squares: [king, ...moves.map((m) => m.to)], why: `Your king can play ${moves.map((m) => m.san).join(", ")}.` };
+    if (!moves.length) return { truth: true, squares: [king], why: say.whyStuck };
+    return { truth: false, squares: [king, ...moves.map((m) => m.to)], why: say.notStuck(moves.map((m) => say.san(m.san))) };
   }
   if (claim.kind === "castling") {
     const r = chess.getCastlingRights(player);
-    const sides = [r.k && "kingside", r.q && "queenside"].filter(Boolean);
-    return {
-      truth: !r.k && !r.q, squares: [],
-      why: sides.length ? `You still have the right to castle ${sides.join(" and ")}.` : "You have lost the right to castle on both sides."
-    };
+    return { truth: !r.k && !r.q, squares: [], why: r.k || r.q ? say.canCastle(r.k, r.q) : say.cannotCastle };
   }
-  return { truth: false, squares: [], why: "Unknown claim." };
+  return { truth: false, squares: [], why: say.unknown };
 }
 
-export function claimText(claim) {
-  if (claim.kind === "material") return `${capital(lead(claim.diff))}.`;
-  if (claim.kind === "hanging") return `Your ${NAMES[claim.piece]} on ${claim.square} is hanging.`;
-  if (claim.kind === "attacks") {
-    const list = claim.targets.map((t) => `your ${NAMES[t.type]} on ${t.square}`).join(" and ");
-    return `My ${NAMES[claim.piece]} on ${claim.from} attacks ${list}.`;
-  }
-  if (claim.kind === "mate") return "I'm threatening mate in one.";
-  if (claim.kind === "castling") return "You've lost the right to castle.";
-  if (claim.kind === "developed") return "I've developed more pieces than you.";
-  if (claim.kind === "kingstuck") return "Your king has nowhere to go.";
+// Does a claim that was read from the browser carry everything its kind speaks of?
+const SQUARE = /^[a-h][1-8]$/;
+export function whole(claim) {
+  const piece = (type) => typeof type === "string" && type in POINTS;
+  if (claim.kind === "material") return Number.isInteger(claim.diff);
+  if (claim.kind === "hanging") return SQUARE.test(claim.square) && piece(claim.piece);
+  if (claim.kind === "attacks") return SQUARE.test(claim.from) && piece(claim.piece) && Array.isArray(claim.targets) && claim.targets.length > 0 && claim.targets.length < 3
+    && claim.targets.every((t) => SQUARE.test(t?.square) && piece(t.type));
+  return ["mate", "castling", "developed", "kingstuck"].includes(claim.kind);
+}
+
+export function claimText(claim, lang = "en") {
+  const say = SAY[lang];
+  if (claim.kind === "material") return say.material(claim.diff);
+  if (claim.kind === "hanging") return say.hanging(claim.piece, claim.square);
+  if (claim.kind === "attacks") return say.attacks(claim.piece, claim.from, claim.targets);
+  if (claim.kind === "mate") return say.mate;
+  if (claim.kind === "castling") return say.castling;
+  if (claim.kind === "developed") return say.developed;
+  if (claim.kind === "kingstuck") return say.kingStuck;
   return "";
 }
 
-const FLOURISH = ["Trust me.", "Obviously.", "I double-checked.", "That's just facts.", "Look closer.", "Classic.", "", ""];
+// The claim as the bot says it, with the little phrase it likes to add (tail: which one).
+export function spoken(claim, lang = "en") {
+  const extra = SAY[lang].flourish[claim.tail];
+  return claimText(claim, lang) + (extra ? " " + extra : "");
+}
+
 const distance = (a, b) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(Number(a[1]) - Number(b[1])));
 
 function pickWeighted(list, rng) {
@@ -318,12 +316,12 @@ function pickWeighted(list, rng) {
 // The claim the bot makes after its move `lastMove` ({ from, to }), with the player to move. About `lieRate` of
 // claims are false. Each claim carries its truth, the explanation (why) and the squares to highlight, all decided by
 // verifyClaim in this position. Returns null when the game is over.
-export function makeClaim(chess, bot, lastMove, rng = Math.random, lieRate = 0.4) {
+export function makeClaim(chess, bot, lastMove, rng = Math.random, lieRate = 0.4, lang = "en") {
   if (chess.isGameOver()) return null;
   const player = other(bot);
   const options = [];
   const add = (claim, weightIfTrue, weightIfFalse) => {
-    const v = verifyClaim(chess, bot, claim);
+    const v = verifyClaim(chess, bot, claim, lang);
     const weight = v.truth ? weightIfTrue : weightIfFalse;
     if (weight > 0) options.push({ claim, truth: v.truth, why: v.why, squares: v.squares, weight });
   };
@@ -367,7 +365,6 @@ export function makeClaim(chess, bot, lastMove, rng = Math.random, lieRate = 0.4
   let pool = options.filter((o) => o.truth !== wantLie);
   if (!pool.length) pool = options;
   const pick = pickWeighted(pool, rng);
-  const flourish = FLOURISH[Math.floor(rng() * FLOURISH.length)];
-  return { ...pick.claim, truth: pick.truth, why: pick.why, squares: pick.squares,
-    text: claimText(pick.claim) + (flourish ? " " + flourish : "") };
+  const claim = { ...pick.claim, tail: Math.floor(rng() * SAY[lang].flourish.length) };
+  return { ...claim, truth: pick.truth, why: pick.why, squares: pick.squares, text: spoken(claim, lang) };
 }
