@@ -272,7 +272,14 @@ function keeping(text, newer = false) {
 }
 function overtaken() {
   elsewhere = true;
-  keeping("A newer game is open in another tab. What you play here is not kept.", true);
+  if (stored() === null) keeping("The game kept here was ended or removed in another tab. What you play now is not kept.");
+  else keeping("Another tab has kept a newer game. What you play here is not kept.", true);
+}
+// A game that cannot be read is put aside under a name that is still free.
+function putAside(raw) {
+  let key = GAME + ":unread";
+  for (let n = 2; ![null, raw].includes(localStorage.getItem(key)); n++) key = GAME + ":unread" + n;
+  localStorage.setItem(key, raw);
 }
 function keepGame() {
   if (elsewhere) return;
@@ -287,7 +294,7 @@ function keepGame() {
   } catch (e) { keeping("This game cannot be kept in this browser. It lasts until you close the page."); }
 }
 
-// Gives back the kept game, or null when there is none. One that cannot be read is put aside, not deleted.
+// Gives back the kept game, or null when there is none. One that cannot be read is put aside; where that fails, it stays where it is and nothing is kept over it.
 function keptGame() {
   let raw = null;
   try { raw = known = stored(); } catch (e) { return null; }
@@ -305,8 +312,8 @@ function keptGame() {
     return { chess, player: k.player, claim, scores: { you: count(k.scores?.you), bot: count(k.scores?.bot) },
       log: k.log.filter((l) => Array.isArray(l) && told(l[0]) && ["caught", "wrong", "slipped", "true"].includes(l[1])) };
   } catch (e) {
-    try { localStorage.setItem(GAME + ":unread", raw); localStorage.removeItem(GAME); known = null; } catch (e2) { /* It stays where it is. */ }
-    keeping("The game kept here could not be read, so this is a fresh board.");
+    try { putAside(raw); localStorage.removeItem(GAME); known = null; keeping("The game kept here could not be read, so this is a fresh board."); }
+    catch (e2) { elsewhere = true; keeping("The game kept here could not be read and is left as it is. What you play now is not kept."); }
     return null;
   }
 }
@@ -646,10 +653,10 @@ $("#board").addEventListener("focusin", (e) => { const sq = e.target.dataset.squ
 function closePromotion() { const from = game.selected; $("#promo").hidden = true; modal(false); game.selected = null; game.targets = []; paint(); if (from) { standOn(from); squares[from].focus({ preventScroll: true }); } }
 // A game that is under way is not thrown away by one stray tap.
 let asked = null;
-function askFresh(start, cancel = () => {}) {
+function askFresh(from, start, cancel = () => {}) {
   if (asked) return;
   if (game.over || !game.chess.history().length) { start(); return; }
-  asked = { start, cancel, from: document.activeElement };
+  asked = { start, cancel, from };
   $("#fresh").hidden = false;
   modal(true);
   $("#freshNo").focus({ preventScroll: true });
@@ -663,20 +670,29 @@ function answerFresh(yes) {
   if (yes) { try { if (!elsewhere && stored() === known) { localStorage.removeItem(GAME); known = null; } } catch (e) { /* Nothing is kept here. */ } a.start(); }
   else a.cancel();
   modal(false);
-  a.from?.focus?.({ preventScroll: true });
+  a.from.focus({ preventScroll: true });
+  if (!yes) a.from.scrollIntoView({ block: "nearest" });
 }
 $("#promoCancel").addEventListener("click", closePromotion);
 document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("#fresh").hidden) answerFresh(false); else if (!$("#promo").hidden) closePromotion(); });
-$("#newBtn").addEventListener("click", () => askFresh(() => newGame()));
+$("#newBtn").addEventListener("click", (e) => askFresh(e.target, () => newGame()));
 $("#freshYes").addEventListener("click", () => answerFresh(true));
 $("#freshNo").addEventListener("click", () => answerFresh(false));
-$("#newerBtn").addEventListener("click", () => { elsewhere = false; keeping(""); newGame(undefined, keptGame()); });
+// The board here gives way only to a game that has really been read.
+$("#newerBtn").addEventListener("click", () => {
+  let there = true;
+  try { there = stored() !== null; } catch (e) { /* Then it cannot be read. */ }
+  const k = there ? keptGame() : null;
+  if (k) { elsewhere = false; keeping(""); newGame(undefined, k); }
+  else if (there) keeping("The newer game could not be read. What you play here is not kept.");
+  else overtaken();
+});
 $("#lookBtn").addEventListener("click", () => { $("#result").hidden = true; squares[game.at].focus({ preventScroll: true }); });
 $("#againBtn").addEventListener("click", () => newGame());
 $("#level").value = settings.level;
 $("#side").value = settings.side;
 $("#level").addEventListener("change", (e) => { settings.level = e.target.value; save(); });
-$("#side").addEventListener("change", (e) => askFresh(() => { settings.side = e.target.value; save(); newGame(); }, () => { e.target.value = settings.side; }));
+$("#side").addEventListener("change", (e) => askFresh(e.target, () => { settings.side = e.target.value; save(); newGame(); }, () => { e.target.value = settings.side; }));
 
 if (TEST) window.__fc = { game: () => game, newGame, challenge, onSquare };
 centrePieces();
