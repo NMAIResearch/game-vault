@@ -15,6 +15,7 @@
       if(at>=0)index=at;
     }
   } catch { progressOK=false; }
+  const solved = new Set(D.levels.map((l,i) => i).filter(i => C.success(D.levels[i],games[i])));
   const t = key => D.ui[key][lang];
   const level = () => D.levels[index];
   const state = () => games[index];
@@ -59,7 +60,8 @@
     $('level-list').replaceChildren(...D.levels.map((l,i) => {
       const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.dataset.level = String(i);
-      b.setAttribute('aria-label',String(i+1)+'. '+l.title[lang]);
+      b.setAttribute('aria-label',String(i+1)+'. '+l.title[lang]+(solved.has(i)?', '+t('solved'):''));
+      b.classList.toggle('solved',solved.has(i));
       if (i === index) b.setAttribute('aria-current','page');
       const number = document.createElement('span'); number.textContent = String(i+1).padStart(2,'0');
       const title = document.createElement('span'); title.className = 'nav-title'; title.textContent = l.title[lang];
@@ -73,7 +75,9 @@
     $('play-screen').hidden = screen !== 'play';
     $('end-screen').hidden = screen !== 'end';
     const l = level(), s = state(), complete = C.success(l,s);
+    if (complete) solved.add(index); else solved.delete(index);
     renderNav();
+    if (index>0) $('start').textContent = t('resume').replace('{n}',index+1);
     $('page-number').textContent = t('chapter')+' '+l.chapter+' · '+String(index+1).padStart(2,'0')+' / '+String(D.levels.length).padStart(2,'0');
     $('level-number').textContent = String(index+1).padStart(2,'0');
     $('level-title').textContent = l.title[lang];
@@ -239,7 +243,7 @@
   $('solution-next').addEventListener('click',showStep);
   $('restart').addEventListener('click',() => { games[index]=C.initial(level()); hintCounts[index]=0; demos[index]=0; render(); persist(); });
   $('replay').addEventListener('click',() => {
-    D.levels.forEach((l,i) => { games[i]=C.initial(l); hintCounts[i]=0; demos[i]=0; }); open(0);
+    D.levels.forEach((l,i) => { games[i]=C.initial(l); hintCounts[i]=0; demos[i]=0; }); solved.clear(); open(0);
   });
   $('browse').addEventListener('click',() => open(0));
   for (const code of ['en','hu']) $('lang-'+code).addEventListener('click',() => {
@@ -254,6 +258,12 @@
     save();
   });
   $('volume').addEventListener('input',() => { $('music-player').volume=Number($('volume').value); save(); });
+  // The list of scenes lies over the page, so Escape or a press beside it closes it.
+  document.addEventListener('keydown',e => {
+    if (e.key !== 'Escape' || !$('level-picker').open) return;
+    $('level-picker').open=false; $('level-picker').querySelector('summary').focus();
+  });
+  document.addEventListener('pointerdown',e => { if ($('level-picker').open && !$('level-picker').contains(e.target)) $('level-picker').open=false; });
   window.addEventListener('resize',()=>{if(!drag)render();});
   render();
 })();

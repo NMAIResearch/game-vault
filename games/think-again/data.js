@@ -18,6 +18,14 @@
       "en": "Five little scenes. Take your time, try an idea, and see what moves.",
       "hu": "Öt kis jelenet. Nézz körül, próbálj ki egy ötletet, és figyeld meg, mi mozdul."
     },
+    "resume": {
+      "en": "Carry on with scene {n} →",
+      "hu": "Folytatás: {n}. jelenet →"
+    },
+    "solved": {
+      "en": "solved",
+      "hu": "megoldva"
+    },
     "start": {
       "en": "Open the sketchbook →",
       "hu": "Nyisd ki a vázlatfüzetet →"
