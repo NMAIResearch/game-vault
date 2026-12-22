@@ -128,8 +128,10 @@
     $('title-screen').hidden = screen !== 'title';
     $('play-screen').hidden = screen !== 'play';
     $('end-screen').hidden = screen !== 'end';
-    const l = level(), s = state(), complete = C.success(l,s);
-    if (!drag) { if (complete) solved.add(index); else solved.delete(index); } // a piece in the hand has not solved anything yet
+    const l = level(), s = state(), done = C.success(l,s);
+    if (drag?.moved && !done) drag.solved = false;
+    const preview = Boolean(drag?.moved && !drag.solved), complete = !preview && done; // a piece in the hand solves nothing, but what was solved before stays solved
+    if (!drag) { if (complete) solved.add(index); else solved.delete(index); }
     renderNav();
     if (resuming) $('start').textContent = t('resume').replace('{n}',index+1);
     $('page-number').textContent = t('chapter')+' '+l.chapter+' · '+String(index+1).padStart(2,'0')+' / '+String(D.levels.length).padStart(2,'0');
@@ -139,10 +141,10 @@
     const focused = document.activeElement?.closest?.('[data-object]')?.dataset.object;
     const width=$('scene').getBoundingClientRect().width||800;
     $('scene').classList.remove('settled');
-    $('scene').innerHTML = R.scene(l,s,lang,D.ui,{targetSize:Math.max(56,44*800/width),night:theme?.current() === 'night'});
+    $('scene').innerHTML = R.scene(l,s,lang,D.ui,{targetSize:Math.max(56,44*800/width),night:theme?.current() === 'night',preview});
     if (focused) $('scene').querySelector('[data-object="'+focused+'"]')?.focus({preventScroll:true});
     $('selection').textContent = s.selected ? t('selected')+': '+s.objects[s.selected].label[lang] : t('nothing');
-    $('feedback').textContent = complete ? l.payoff[lang] : typeof s.feedback==='object' ? s.feedback[lang] : t(s.feedback);
+    if (!preview) $('feedback').textContent = complete ? l.payoff[lang] : typeof s.feedback==='object' ? s.feedback[lang] : t(s.feedback);
     const focusControl=document.activeElement?.dataset?.control;
     $('context-controls').replaceChildren(...(l.controls||[]).map(control=>{
       const b=document.createElement('button');b.type='button';b.dataset.control=control.id;b.textContent=control.label[lang];return b;
@@ -162,7 +164,7 @@
       const li = document.createElement('li'); li.textContent = step.text[lang]; return li;
     }));
     $('solution-next').hidden = demos[index] >= l.solution.length;
-    $('success').hidden = !complete;
+    if (!preview) $('success').hidden = !complete; // while a piece is in the hand, the page around the picture keeps still
     $('payoff').textContent = l.payoff[lang];
     $('next').textContent = t(index === D.levels.length-1 ? 'finish' : 'next');
   }
@@ -218,12 +220,12 @@
     if (e.button !== 0 || drag) return;
     const id = hitObject(e);
     if (!id) return;
-    drag = { id, pointerId:e.pointerId, start:point(e), state:state(), moved:false };
+    drag = { id, pointerId:e.pointerId, start:point(e), state:state(), moved:false, solved:C.success(level(),state()) };
   });
   function dragAction(e) {
     const p = point(e), o = drag.state.objects[drag.id], b = C.bounds(level(),drag.state,drag.id);
     const dx = p.x-drag.start.x, dy = p.y-drag.start.y;
-    if (o.kind === 'fold') return {type:'fold',id:o.id,direction:dx > 0 ? 1 : -1};
+    if (o.kind === 'fold') return {type:'fold',id:o.id,direction:dx > 0 ? 1 : -1,dx,dy};
     if (o.kind === 'resize') return {type:'resize',id:o.id,x:b.x+b.w/2+dx,y:b.y+b.h/2+dy};
     if (o.kind === 'arc') return {type:'move',id:o.id,x:p.x,y:p.y};
     return {type:'move',id:o.id,x:b.x+b.w/2+dx,y:b.y+b.h/2+dy};
@@ -239,18 +241,16 @@
   });
   $('scene').addEventListener('pointerup',e => {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    if (drag.moved) {
-      const from = drag.state, action = dragAction(e);
-      suppressClick = true; setTimeout(() => { suppressClick = false; },0);
-      drag = null;
-      if (!look().includes(index)) { // else another tab has changed this scene meanwhile, and its state stands
-        games[index] = C.apply(level(),from,action);
-        games[index].selected = null;games[index].holding=false;
-        render();
-        persist();
-      }
-    }
+    const { state:from, moved } = drag, action = moved && dragAction(e);
     drag = null;
+    const changed = look(false), theirs = changed.includes(index); // another tab has changed this scene meanwhile: its state stands
+    if (moved && !theirs) {
+      games[index] = C.apply(level(),from,action);
+      games[index].selected = null;games[index].holding=false;
+    }
+    if (moved || theirs) { suppressClick = true; setTimeout(() => { suppressClick = false; },0); render(); }
+    else if (changed.length) renderNav(); // the picture stays as it is, so that the press still finds its piece
+    if (moved && !theirs) persist();
   });
   function cancelDrag(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
@@ -342,9 +342,9 @@
     if (type === 'click') closing = false;
   },true);
   // Another tab has played on: its scenes are shown here too, unless a piece is in the hand.
-  function look() {
+  function look(draw = true) {
     if (drag) return [];
-    try { const changed = catchUp(stored()); if (changed.length) render(); return changed; } catch { return []; /* The page's own state stands. */ }
+    try { const changed = catchUp(stored()); if (draw && changed.length) render(); return changed; } catch { return []; /* The page's own state stands. */ }
   }
   window.addEventListener('storage',e => { if (e.key === PROGRESS) look(); else if (e.key === 'think-again:preferences:v1' && e.newValue) follow(); });
   document.addEventListener('visibilitychange',() => { if (!document.hidden) look(); });

@@ -48,7 +48,7 @@
     }
   }
   function scene(level, state, lang, ui, options = {}) {
-    const solved = C.success(level, state), t = k => ui[k][lang];
+    const solved = !options.preview && C.success(level, state), t = k => ui[k][lang];
     let markup = '<defs><pattern id="paper-dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#c0b9a9" opacity=".4"/></pattern></defs><rect width="800" height="480" fill="url(#paper-dots)"/>';
     const pack = C.packFor(level);
     markup += pack?.background?.(level,state,lang,C) || '';

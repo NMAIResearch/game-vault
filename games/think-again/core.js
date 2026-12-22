@@ -187,7 +187,7 @@
     for (const [id,o] of Object.entries(fresh.objects)) {
       const v=saved.objects[id];
       if (!['x','y','w','h'].every(k=>Number.isFinite(v[k])) || v.w<1 || v.h<1 || v.w>800 || v.h>480 || v.x < -100 || v.x>900 || v.y < -100 || v.y>600) return initial(level);
-      for(const k of ['x','y','w','h']) o[k]=v[k];
+      if(o.kind!=='ink') for(const k of ['x','y','w','h']) o[k]=v[k]; // what is printed stands where it was printed
     }
     for(const [k,v] of Object.entries(fresh.custom)) {
       const incoming=saved.custom[k];

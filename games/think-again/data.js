@@ -925,14 +925,14 @@
     }
   ]
 };
-  const order = ['p01-frame','p06-snail','p02-owl','p04-fish','p05-robot-power','p03-post','p10-boat','p16-server','p09-cups','p07-shadow','p15-sum','p11-count','p13-ribbon','p12-recipe','p17-balance','p08-arrows','p14-butterfly','p19-cats','p18-light','p20-poster'];
-  const packs = typeof module === 'object' && module.exports ? ['a','b','c'].map(key=>require('./extra-'+key+'.js')) : Object.values(root.ThinkAgainPacks || {});
+  const order = ['p01-frame','p06-snail','p02-owl','p04-fish','p05-robot-power','p03-post','p10-boat','p16-server','p09-cups','p07-shadow','p15-sum','p11-count','p13-ribbon','p12-recipe','p17-balance','p08-arrows','p14-butterfly','p19-cats','p18-light','p20-poster','p21-mouse','p22-moon','p23-chick'];
+  const packs = typeof module === 'object' && module.exports ? ['a','b','c','d'].map(key=>require('./extra-'+key+'.js')) : Object.values(root.ThinkAgainPacks || {});
   data.levels.push(...packs.flatMap(pack=>pack.levels));
   data.levels.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
   data.levels.forEach((level,i)=>{ level.chapter=Math.floor(i/5)+1; });
   data.order=order;
   Object.assign(data.ui, {
-    intro:{en:'Twenty little puzzles. The picture is part of the problem: try moving, turning or combining what you see.',hu:'Húsz kis fejtörő. A kép is a feladat része: próbáld mozgatni, forgatni vagy összekapcsolni, amit látsz.'},
+    intro:{en:'Twenty-three little puzzles. The picture is part of the problem: try moving, turning or combining what you see.',hu:'Huszonhárom kis fejtörő. A kép is a feladat része: próbáld mozgatni, forgatni vagy összekapcsolni, amit látsz.'},
     playGuide:{en:'Try the picture. Drag a piece, or tap it and then where you want it to go.',hu:'Próbálkozz a képen. Húzz egy darabot, vagy koppints rá, majd a kívánt helyére.'},
     allScenes:{en:'Choose a scene',hu:'Jelenet választása'},
     moreControls:{en:'Keyboard and movement controls',hu:'Billentyűzet és mozgatás'},
