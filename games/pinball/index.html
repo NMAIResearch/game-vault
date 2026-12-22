@@ -109,12 +109,12 @@
   .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
   .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; line-height: 1.42; }
   .steps li::before { content: ""; width: 14px; height: 14px; margin: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
-  .row { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin-top: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; margin-top: 8px; }
   .small .row { justify-content: center; }
-  .opt { display: flex; gap: 8px; align-items: center; cursor: pointer; }
-  .opt input[type="range"] { width: 120px; accent-color: var(--accent); } .opt input[type="checkbox"] { accent-color: var(--accent); width: 17px; height: 17px; flex: none; } .opt > span { text-align: left; } .opt .aside { display: block; color: var(--muted); font-size: 0.85em; }
-  .start { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-  .btn { font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; min-height: 42px; cursor: pointer; }
+  .opt { display: flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+  .opt input[type="range"] { width: 120px; height: 44px; margin: 0; cursor: pointer; accent-color: var(--accent); } .opt input[type="checkbox"] { accent-color: var(--accent); width: 20px; height: 20px; flex: none; } .opt > span { text-align: left; } .opt .aside { display: block; color: var(--muted); font-size: 0.85em; }
+  .start { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .btn { font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; min-height: 44px; cursor: pointer; }
   .btn.primary { background: linear-gradient(180deg, #c6e9ff, #8fc9f5); color: #071226; border: 0; font-weight: 650; padding: 11px 30px; font-size: 16px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
   .best { color: #ffe7a8; font-size: 14px; }
@@ -123,8 +123,8 @@
   .stat b { display: block; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; } .stat span { color: var(--muted); font-size: 12.5px; line-height: 1.3; display: block; }
   .total { font-size: min(46px, 13vw); line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
   .note { color: var(--muted); font-size: 13px; margin: 10px 0 0; white-space: pre-line; }
-  .vault { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-  .vault span { flex: 1 1 220px; } .vault a { color: var(--accent); font-size: 14px; padding: 8px 0; text-underline-offset: 3px; } .vault a[hidden] { display: none; }
+  .vault { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .vault span { flex: 1 1 220px; } .vault a { color: var(--accent); font-size: 14px; padding: 12px 0; text-underline-offset: 3px; } .vault a[hidden] { display: none; }
   .sorry { max-width: 30em; margin: 0 auto; } #sorry .vault { justify-content: center; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   @media (max-height: 560px) and (min-width: 600px) { #menu .panel { width: min(780px, 94vw); max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto 1fr auto; column-gap: 30px; align-items: start; } #menu h1 { grid-area: 1 / 1; font-size: 28px; } #menu .tag { grid-area: 2 / 1; margin-bottom: 6px; } #menu .steps { grid-area: 3 / 1 / 6 / 2; } #menu .steps li { margin: 4px 0; } #menu .keys-only, #menu .touch-only { grid-area: 1 / 2 / 4 / 3; } #menu .label { margin-top: 2px; } #menu .row { grid-area: 4 / 2; margin-top: 8px; } #menu .start { grid-area: 5 / 2; justify-content: flex-end; margin-top: 8px; } #menu .vault { grid-area: 6 / 1 / 7 / 3; margin-top: 6px; } }
