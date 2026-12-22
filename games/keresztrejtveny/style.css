@@ -301,7 +301,8 @@ dialog::backdrop { background: #161711bb; }
   :root[data-playing="true"] .multigraphs .key { min-height: 38px; }
   :root[data-playing="true"] .key-footer button { min-height: 40px; }
   :root[data-playing="true"] .clue-bar { min-height: 50px; padding: 3px 6px; }
-  :root[data-playing="true"] #progress, :root[data-playing="true"] .compose { display: none; }
+  /* The count and the line about letters that can go on give up their room, and stay for screen readers. */
+  :root[data-playing="true"] #progress, :root[data-playing="true"] .compose { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   :root[data-playing="true"] #zoom-label { min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }

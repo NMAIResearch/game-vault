@@ -133,14 +133,36 @@
   }
   // What the browser cannot keep stays in memory until the page is closed, so that changing puzzles loses nothing.
   const unkept = new Map();
+  // The letters of each puzzle as this page last read or wrote them. What differs from that in the browser was changed in another tab.
+  const seen = new Map();
+  let spoilt = false; // the save of this puzzle could not be read: it stays until there is a letter to keep, or the player starts again
   function readPuzzle(p) {
     const key = C.keyFor(p);
-    return unkept.has(key) ? { ok: true, value: unkept.get(key) } : C.readStorage(storage, key);
+    return unkept.has(key) ? { ok: true, value: unkept.get(key).serialise() } : C.readStorage(storage, key);
   }
+  // Takes in the letters another tab has written or cleared since. Where both changed the same cell, the letter written here stands.
+  function join(key, g) {
+    const theirs = new C.Game(g.puzzle, C.readStorage(storage, key).value), before = seen.get(key) || [];
+    if (theirs.restoreStatus !== 'restored') return;
+    theirs.values.forEach((value, i) => {
+      const was = before[i] || '';
+      if (value === was || g.values[i] !== was) return;
+      g.values[i] = value; g.errors.delete(i); g.revealed.delete(i);
+      if (theirs.revealed.has(i)) g.revealed.add(i);
+      if (i === g.cell) g.pending = null;
+    });
+    seen.set(key, theirs.values);
+  }
+  // Writes this puzzle and every one that could not be kept before; true when nothing is left over.
   function writePuzzle() {
-    const key = C.keyFor(game.puzzle), value = game.serialise(), ok = C.writeStorage(storage, key, value);
-    if (ok) unkept.delete(key); else unkept.set(key, value);
-    return ok;
+    if (spoilt && !game.filled) return !unkept.size;
+    spoilt = false;
+    unkept.set(C.keyFor(game.puzzle), game);
+    for (const [key, g] of unkept) {
+      join(key, g);
+      if (C.writeStorage(storage, key, g.serialise())) { unkept.delete(key); seen.set(key, g.values.slice()); }
+    }
+    return !unkept.size;
   }
   const isSolved = p => {
     try { return (p.id === game.puzzle.id ? game : new C.Game(p, readPuzzle(p).value)).complete; } catch { return false; }
@@ -186,6 +208,8 @@
     const saved = readPuzzle(puzzle);
     game = new C.Game(puzzle, saved.value);
     completedBefore = game.complete;
+    spoilt = !saved.ok && saved.reason === 'corrupt' || game.restoreStatus === 'invalid';
+    if (!unkept.has(C.keyFor(puzzle))) seen.set(C.keyFor(puzzle), game.values.slice());
     labels();
     picker();
     text($('edition-number'), puzzle.id.slice(-2));
@@ -193,7 +217,7 @@
     text($('phrase-hint'), puzzle.hint);
     buildGrid(); buildPhrase(); buildKeyboard(); buildClueList();
     render(); sizeGrid(); keepCellInView();
-    notice(!saved.ok && saved.reason === 'corrupt' || game.restoreStatus === 'invalid' ? t('corrupt') : t('intro'));
+    notice(spoilt ? t('corrupt') : t('intro'));
     savePrefs(); // looking at a puzzle writes only the preferences
   }
   function zoomLabels() {
@@ -454,7 +478,7 @@
     keepCellInView();
     if (byKeys) keepPageInView();
   }
-  function act(fn, message = '', enterPlay = true) { fn(); notice(message); render(); save(); focusCell(enterPlay); }
+  function act(fn, message = '', enterPlay = true) { fn(); notice(message); save(); render(); focusCell(enterPlay); }
   function chooseEntry(id) { act(() => game.select(id)); }
   function changePuzzle(step) {
     const group = puzzles.filter(p => p.lang === currentLanguage), index = group.findIndex(p => p.id === game.puzzle.id);
@@ -501,7 +525,7 @@
     notice(result.complete ? t('allCorrect') : result.wrong
       ? t('wrongCount') + ': ' + result.wrong + '. ' + t('emptyCount') + ': ' + result.empty + '.'
       : t('noErrors') + ' ' + t('emptyCount') + ': ' + result.empty + '.', result.wrong > 0);
-    render(); save(); focusCell(false);
+    save(); render(); focusCell(false);
   });
   $('reveal-letter').addEventListener('click', () => act(() => game.reveal(), t('letterGiven'), false));
   $('reveal-word').addEventListener('click', () => act(() => game.reveal('word'), t('wordGiven'), false));
@@ -514,10 +538,10 @@
   $('next-puzzle').addEventListener('click', () => changePuzzle(1));
   $('another').addEventListener('click', () => { changePuzzle(1); $('puzzle').focus(); });
   for (const language of ['hu', 'en']) $('lang-' + language).addEventListener('click', () => { if (language !== currentLanguage) loadPuzzle(prefs.last[language], language); });
-  // Another tab has played on: the same puzzle is shown as it stands now, and the ticks follow.
+  // Another tab has played on: its letters are joined to those on this page, and the ticks follow.
   window.addEventListener('storage', event => {
     if (!event.key) return;
-    if (event.key === C.keyFor(game.puzzle)) { unkept.delete(event.key); loadPuzzle(game.puzzle.id); }
+    if (event.key === C.keyFor(game.puzzle)) { join(event.key, game); render(); }
     else if (puzzles.some(p => C.keyFor(p) === event.key)) picker();
   });
   $('theme').addEventListener('click', () => { prefs.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); savePrefs(); });
@@ -526,7 +550,7 @@
   $('help-close').addEventListener('click', () => $('help').close());
   $('clear-open').addEventListener('click', () => $('clear-dialog').showModal());
   $('clear-cancel').addEventListener('click', () => $('clear-dialog').close());
-  $('clear-confirm').addEventListener('click', () => { $('clear-dialog').close(); act(() => game.clear(), t('cleared'), false); });
+  $('clear-confirm').addEventListener('click', () => { $('clear-dialog').close(); spoilt = false; act(() => game.clear(), t('cleared'), false); });
   $('zoom-out').addEventListener('click', () => changeZoom(-1));
   $('zoom-in').addEventListener('click', () => changeZoom(1));
   $('play-exit').addEventListener('click', () => { playView(false); $('puzzle').focus({ preventScroll: true }); });
