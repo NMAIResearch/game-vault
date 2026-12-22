@@ -117,7 +117,8 @@
   .btn { font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; min-height: 44px; cursor: pointer; }
   .btn.primary { background: linear-gradient(180deg, #c6e9ff, #8fc9f5); color: #071226; border: 0; font-weight: 650; padding: 11px 30px; font-size: 16px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
-  .best { color: #ffe7a8; font-size: 14px; }
+  .best { color: #ffe7a8; font-size: 14px; } .last { color: var(--muted); font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums; } .scores { flex: 1 1 200px; }
+  #practiceHow { margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.4; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin: 14px 0 4px; text-align: left; }
   .stat { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
   .stat b { display: block; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; } .stat span { color: var(--muted); font-size: 12.5px; line-height: 1.3; display: block; }
@@ -127,13 +128,14 @@
   .vault span { flex: 1 1 220px; } .vault a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 14px; text-underline-offset: 3px; } .vault a[hidden] { display: none; }
   .sorry { max-width: 30em; margin: 0 auto; } #sorry .vault { justify-content: center; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-  @media (max-height: 560px) and (min-width: 600px) { #menu .panel { width: min(780px, 94vw); max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto 1fr auto; column-gap: 30px; align-items: start; } #menu h1 { grid-area: 1 / 1; font-size: 28px; } #menu .tag { grid-area: 2 / 1; margin-bottom: 6px; } #menu .steps { grid-area: 3 / 1 / 6 / 2; } #menu .steps li { margin: 4px 0; } #menu .keys-only, #menu .touch-only { grid-area: 1 / 2 / 4 / 3; } #menu .label { margin-top: 2px; } #menu .row { grid-area: 4 / 2; margin-top: 8px; } #menu .start { grid-area: 5 / 2; justify-content: flex-end; margin-top: 8px; } #menu .vault { grid-area: 6 / 1 / 7 / 3; margin-top: 6px; } }
+  @media (max-height: 560px) and (min-width: 600px) { #menu .panel { width: min(780px, 94vw); max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto 1fr auto auto; column-gap: 30px; align-items: start; } #menu h1 { grid-area: 1 / 1; font-size: 28px; } #menu .tag { grid-area: 2 / 1; margin-bottom: 6px; } #menu .steps { grid-area: 3 / 1 / 6 / 2; } #menu .steps li { margin: 4px 0; } #menu .keys-only, #menu .touch-only { grid-area: 1 / 2 / 4 / 3; } #menu .label { margin-top: 2px; } #menu .row { grid-area: 4 / 2; margin-top: 8px; } #menu .start { grid-area: 5 / 2; justify-content: flex-end; margin-top: 8px; } #menu .scores { flex: 1 1 100%; } #practiceHow { grid-area: 6 / 1 / 7 / 3; margin-top: 4px; text-align: right; } #menu .vault { grid-area: 7 / 1 / 8 / 3; margin-top: 2px; } }
   @media (max-height: 560px) { .panel { padding: 14px 18px 12px; } .panel .label { margin: 10px 0 4px; } .row, .start { margin-top: 10px; } .tag { margin-bottom: 8px; } }
   /* Where the menu is longer than the window (main.js says so), Play stays in sight at its lower edge. The panel is not see-through then, so that the strip
      in which the button stands cannot be told from it. */
   body.long #menu .panel { background: rgb(10, 15, 36); } body.long #menu .vault { margin-top: 0; }
+  body.long #menu .last { display: none; } /* there it is shown at the end of a game only */
   body.long #menu .start { position: sticky; bottom: -16px; z-index: 1; padding: 10px 0 18px; background: linear-gradient(180deg, rgba(10, 15, 36, 0), rgb(10, 15, 36) 14px); }
-  @media (max-width: 620px) { .panel { padding: 18px 16px 14px; } .start { justify-content: center; } .start .btn { flex: 1 1 100%; } .best { text-align: center; flex: 1 1 100%; } }
+  @media (max-width: 620px) { .panel { padding: 18px 16px 14px; } .start { justify-content: center; } .start .btn { flex: 1 1 40%; padding-left: 8px; padding-right: 8px; } .scores { flex: 1 1 100%; } .best, .last, #practiceHow { text-align: center; } }
 </style>
 </head>
 <body>
@@ -146,7 +148,7 @@
 </div>
 
 <section id="left" class="side" aria-label="Score" hidden>
-  <div class="card score"><span class="label">Score</span><b id="score">0</b><div class="under"><span id="best"></span><span id="times" class="times" hidden></span><span class="balls" id="balls"></span></div></div>
+  <div class="card score"><span class="label">Score</span><b id="score">0</b><div class="under"><span id="best"></span><span id="clock" class="times" hidden></span><span id="times" class="times" hidden></span><span class="balls" id="balls"></span></div></div>
   <div class="card rank"><span class="label">Rank <span id="rankNo"></span></span><strong id="rank"></strong><div class="pips" id="pips"></div></div>
   <div class="card task"><span class="count" id="count"></span><span class="label">Task</span><strong id="task"></strong><p id="how"></p><div class="bar"><i id="done"></i></div></div>
   <div class="card praise" id="praise"><span class="label" id="praiseName"></span><b id="pot">0</b><p id="praiseHow"></p></div>
@@ -154,7 +156,7 @@
 <section id="right" class="side" aria-label="Conversation" hidden><div class="card"><span class="label">Conversation</span><ol id="log"></ol></div></section>
 
 <header id="slim" hidden>
-  <div class="one"><b id="score2">0</b><span class="times" id="times2" hidden></span><span class="balls" id="balls2"></span></div>
+  <div class="one"><b id="score2">0</b><span class="times" id="clock2" hidden></span><span class="times" id="times2" hidden></span><span class="balls" id="balls2"></span></div>
   <div class="two"><span class="job" id="job2"></span><span class="pot" id="pot2"></span></div>
   <div id="line"></div>
 </header>
@@ -192,8 +194,9 @@
       <label class="opt"><input type="checkbox" data-move> Movement</label>
       <label class="opt buzz-only" hidden><input type="checkbox" data-buzz><span>Vibrate on hits and taps <span class="aside">(on some phones it can freeze touch and sound)</span></span></label>
     </div>
-    <div class="start"><div id="bestLine" class="best"></div><button type="button" class="btn primary" id="play">Play</button></div>
-    <div class="vault"><a id="vault" class="home" href="../../">&larr; Game Vault</a><span>AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game. Looked after by Claude Opus 5.6, December 2026. Your best score stays in this browser.</span></div>
+    <div class="start"><div class="scores"><div id="bestLine" class="best"></div><div class="last" data-last hidden></div></div><button type="button" class="btn" id="practice" aria-describedby="practiceHow">Practice minute</button><button type="button" class="btn primary" id="play">Play</button></div>
+    <p id="practiceHow">In the practice minute the ball always comes back, and nothing counts.</p>
+    <div class="vault"><a id="vault" class="home" href="../../">&larr; Game Vault</a><span>AI disclosure: Claude Opus 5.5 (Anthropic) wrote this game. Looked after by Claude Opus 5.6, December 2026. <span id="stays">Your best score stays in this browser.</span></span></div>
   </div>
 </div>
 
@@ -216,8 +219,9 @@
     <div class="total" id="total"></div>
     <div class="best" id="overBest"></div>
     <p class="tag" id="overRank" style="margin-top:6px"></p>
+    <div class="last" data-last hidden></div>
     <div class="stats" id="stats"></div>
-    <div class="buttons"><button type="button" class="btn primary" id="once">New conversation</button><button type="button" class="btn" id="home">Menu</button></div>
+    <div class="buttons"><button type="button" class="btn primary" id="once">New conversation</button><button type="button" class="btn" id="another" hidden>Another minute</button><button type="button" class="btn" id="home">Menu</button></div>
     <p class="note" id="foot" hidden></p>
   </div>
 </div>
@@ -226,6 +230,6 @@
   <div class="panel small" role="alert"><h2>This table cannot be drawn here</h2><p class="sorry">The space and the table are drawn by your graphics card with WebGL 2, and that does not work in this browser or on this card. A current Firefox, Chrome, Edge or Safari usually supports it; sometimes hardware acceleration is simply switched off in the settings.</p><p class="vault"><a class="home" href="../../">&larr; Game Vault</a></p></div>
 </div>
 
-<script src="space.js"></script><script src="table.js"></script><script src="physics.js"></script><script src="words.js"></script><script src="rules.js"></script><script src="shapes.js"></script><script src="draw.js"></script><script src="view.js"></script><script src="sound.js"></script><script src="main.js"></script>
+<script src="space.js"></script><script src="table.js"></script><script src="physics.js"></script><script src="words.js"></script><script src="rules.js?v=4"></script><script src="shapes.js"></script><script src="draw.js"></script><script src="view.js"></script><script src="sound.js"></script><script src="main.js?v=4"></script>
 </body>
 </html>

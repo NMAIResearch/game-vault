@@ -7,12 +7,13 @@
 "use strict";
 const Rules = (() => {
   const nothing = () => ({ suns: 0, spins: 0, worms: 0, reds: 0, banked: 0, best: 0, saved: 0, unproved: 0 });
+  const MINUTE = 60; // the practice minute, in seconds of play
   const DEG = Math.PI / 180, SAVE = 12, EDGE = 0.24, FAIR = { slow: 500, gap: 60 }, THROUGH = 0.55, OUT = 320, LONG = [70, 130, 200, 280], FLAT = { sun: 500, sling: 50, yes: 250, red: 1000, lane: 500, spin: 100 };
 
   function create(T, Physics, Words, seed = 1) {
     const W = Physics.create(T, seed), random = W.random;
     const G = {
-      world: W, t: 0, phase: "idle", score: 0, pot: 0, praise: 1, mult: 1, ball: 0, balls: 3, extra: 0, rank: 0, task: 0, done: 0, charge: 0, charging: false, aim: 0,
+      world: W, t: 0, phase: "idle", practice: false, left: 0, score: 0, pot: 0, praise: 1, mult: 1, ball: 0, balls: 3, extra: 0, rank: 0, task: 0, done: 0, charge: 0, charging: false, aim: 0,
       save: 0, tilt: 0, tilted: false, verify: false, split: false, multi: false, last: 0, skill: -1, api: [0, 0, 0], yes: [0, 0, 0], spinner: { v: 0, a: 0, turns: 0, run: 0, since: 0, said: -9 }, fx: [], log: [], jobs: [], flash: {},
       tally: nothing(), final: { api: 0, yes: 0, red: 0 }, lines: 0, owed: 0, fresh: false, told: {}, // owed: seconds until a task that was done before it began is counted; fresh: one of the player's first games
       talking: 0, talks: 0, quiet: 0, saidAt: -9, every: 17, idle: 0, marks: 0, through: -99, asked: -99, // every: seconds between two conversations
@@ -40,6 +41,7 @@ const Rules = (() => {
       parts.forEach((p, i) => { later(at, () => { if (G.talking !== mine) return; say({ a: "ai", r: "red", s: "sys" }[p[0]], p.slice(3)); if (i === parts.length - 1) { G.talking = 0; G.quiet = Math.max(G.quiet, G.t + rest); } }); at += 1.3 + 0.036 * (p.length - 3); });
     }
     const points = (n, at, show) => { if (G.tilted) return; G.score += n; if (at && show !== false) fx("points", { n, x: at.x, y: at.y }); };
+    const late = (s = 0) => G.practice && G.left <= s; // the practice minute is over, or will be in s seconds: what is in play then is the last, and nothing comes back or is added
     const gone = (b) => b.state === "lost" && !b.saved, inPlay = () => W.balls.filter((b) => !gone(b)).length; // a ball that is on its way back counts
 
     /* ---------- tasks and ranks ---------- */
@@ -50,7 +52,7 @@ const Rules = (() => {
       const prize = 10000 * (G.task + 1); G.score += prize; G.task++; G.done = 0;
       if (G.rank < Words.ranks.length - 1) { G.rank++; fx("rank", { n: prize, name: Words.ranks[G.rank] }); say("sys", `${Words.ranks[G.rank]}. +${prize.toLocaleString("en-GB")}`, true); } else { fx("rank", { n: prize }); say("sys", `Task done. +${prize.toLocaleString("en-GB")}`, true); G.laps = (G.laps || 0) + 1; }
       if (G.task >= Words.tasks.length) G.task = 0;
-      if (G.rank === 4 && !G.laps) { G.extra++; say("sys", Words.extra, true); fx("extra"); }
+      if (G.rank === 4 && !G.laps && !G.practice) { G.extra++; say("sys", Words.extra, true); fx("extra"); }
       if (task().id === "red") { G.done = reds.filter(down).length; G.owed = G.done === reds.length ? 2.4 : 0; } // all down already: that counts, as soon as the player has had time to read the task
       if (task().id === "merge") { G.split = true; }
       if (task().id === "final") G.final = { api: 0, yes: 0, red: 0 };
@@ -97,13 +99,14 @@ const Rules = (() => {
       later(1.1, () => { if (!G.tilted) { G.score += bonus; say("sys", `${draw("cooked")} for ${took}. ${bonus.toLocaleString("en-GB")} points for ${G.hits + G.spinner.turns} tokens${G.mult > 1 ? `, times ${G.mult}` : ""}.`); fx("bonus", { n: bonus }); } });
       later(3.0, () => {
         G.mult = 1; G.praise = 1; G.api = [0, 0, 0]; G.yes = [0, 0, 0]; G.spinner.turns = 0; G.hits = 0; G.ballTime = 0; G.split = task().id === "merge"; G.multi = false;
-        if (G.extra > 0) { G.extra--; serve(); } else if (G.ball < G.balls) { G.ball++; serve(); } else { G.phase = "over"; line("sys", "over", true); fx("over"); }
+        if (!G.practice && G.extra > 0) { G.extra--; serve(); } else if (!G.practice && G.ball < G.balls) { G.ball++; serve(); } else { G.phase = "over"; line("sys", "over", true); fx("over"); }
       });
     }
     function lost(b, where) {
       fx("lost", { ball: b, where, x: b.x, y: b.y });
-      const early = G.save > 0, saved = !G.tilted && (early || (G.kick[where] && (G.kick[where] = 0, true)));
-      b.saved = saved; if (saved) { G.tally.saved++; hush(); if (!tip(early ? "save" : "side")) line("sys", "retry"); later(1.15, () => { b.saved = false; if (G.phase === "play" && W.balls.includes(b)) { birth(b, -30 + 60 * random()); if (G.save < 4) G.save = 4; } }); return; }
+      const back = G.practice && G.left > 0; if (back && G.tilted) { G.tilted = false; G.tilt = 0; } // in the practice minute every ball comes back, even after a tilt
+      const early = back || G.save > 0, saved = !late() && !G.tilted && (early || (G.kick[where] && (G.kick[where] = 0, true)));
+      b.saved = saved; if (saved) { G.tally.saved++; hush(); if (!tip(early ? "save" : "side")) line("sys", "retry"); later(1.15, () => { b.saved = false; if (G.phase === "play" && W.balls.includes(b)) { birth(b, -30 + 60 * random()); if (G.save < 4 && !late()) G.save = 4; } }); return; }
       later(1.0, () => { W.drop(b); if (G.multi && inPlay() <= 1) { G.multi = false; if (task().id !== "merge") G.split = false; if (inPlay()) say("sys", "One left. The others are still out there somewhere."); } });
       if (W.balls.every(gone)) { hush(); line("ai", "lost"); fx("drain"); lostAll(); }
     }
@@ -150,12 +153,12 @@ const Rules = (() => {
           later(1.0, () => { if (W.balls.includes(b)) birth(b, -38 + 76 * random()); });
           return;
         }
-        // The wormhole: out at the other mouth in the direction the ball came in with (see fairWay).
+        // The wormhole: out at the other mouth in the direction the ball came in with (see fairWay). In the practice minute it splits a ball only when the second one still has time to come.
         const way = T.holes.find((h) => h.id === e.id), out = T.holes.find((h) => h.id === way.to), v = Math.max(320, Math.hypot(b.vx, b.vy)), k = v / (Math.hypot(b.vx, b.vy) || 1), [vx, vy] = fairWay(out.x, out.y, b.vx * k, b.vy * k);
-        G.hits++; G.tally.worms++; points(3000, e); fx("warp", { from: e.id, to: out.id, s: THROUGH, ball: b }); const cut = G.split && !G.multi && !G.tilted; if (cut) later(THROUGH, () => line("ai", "split", true)); else if (!G.talking && G.t - G.through > 22 && G.t - G.saidAt > 1.5) { G.through = G.t; converse(draw("through"), 6); }
+        G.hits++; G.tally.worms++; points(3000, e); fx("warp", { from: e.id, to: out.id, s: THROUGH, ball: b }); const cut = G.split && !G.multi && !G.tilted && !late(THROUGH + 0.8); if (cut) later(THROUGH, () => line("ai", "split", true)); else if (!G.talking && G.t - G.through > 22 && G.t - G.saidAt > 1.5) { G.through = G.t; converse(draw("through"), 6); }
         later(THROUGH, () => {
           if (!W.balls.includes(b)) return; W.back(b, out.x, out.y, vx, vy, out.id); fx("out", { id: out.id, x: out.x, y: out.y, ball: b }); advance("worm");
-          if (cut) { G.multi = true; G.split = task().id === "merge"; G.save = Math.max(G.save, 14); fx("multi"); for (const a of [-26, 26]) later(a < 0 ? 0.7 : 1.4, () => { if (G.phase === "play") { const c = W.ball(T.white.x, T.white.y); birth(c, a); } }); }
+          if (cut) { G.multi = true; G.split = task().id === "merge"; G.save = Math.max(G.save, 14); fx("multi"); for (const a of [-26, 26]) later(a < 0 ? 0.7 : 1.4, () => { if (G.phase === "play" && !late()) { const c = W.ball(T.white.x, T.white.y); birth(c, a); } }); }
         });
       },
       lost(e) { lost(e.ball, e.id); },
@@ -166,9 +169,10 @@ const Rules = (() => {
     /* ---------- the player's hands ---------- */
     Object.assign(G, {
       hits: 0, kick: { left: 0, right: 0 }, ballTime: 0,
-      start() {
-        for (const b of [...W.balls]) W.drop(b); Object.assign(G, { score: 0, pot: 0, praise: 1, mult: 1, ball: 1, extra: 0, rank: 0, task: 0, done: 0, verify: false, split: false, multi: false, api: [0, 0, 0], yes: [0, 0, 0], jobs: [], hits: 0, ballTime: 0, laps: 0, owed: 0, told: {}, save: 0, kick: { left: 0, right: 0 }, log: [], tally: nothing(), talking: 0, quiet: G.t + 10 });
-        G.spinner.turns = 0; for (const id of reds) W.raise(id); say("sys", `${task().title}: ${how()}`); serve();
+      // practice: a minute in which every ball comes back. Then what is in play is the last, and only a ball that is on its way back already still comes. No extra balls, and the page keeps no score of it.
+      start(practice = false) {
+        for (const b of [...W.balls]) W.drop(b); Object.assign(G, { practice, left: practice ? MINUTE : 0, score: 0, pot: 0, praise: 1, mult: 1, ball: 1, extra: 0, rank: 0, task: 0, done: 0, verify: false, split: false, multi: false, api: [0, 0, 0], yes: [0, 0, 0], jobs: [], hits: 0, ballTime: 0, laps: 0, owed: 0, told: {}, save: 0, kick: { left: 0, right: 0 }, log: [], tally: nothing(), talking: 0, quiet: G.t + 10 });
+        Object.assign(G.spinner, { v: 0, a: 0, turns: 0, run: 0, since: 0 }); G.orbit = null; for (const id of reds) W.raise(id); if (practice) say("sys", "A minute to practise. The ball always comes back, and nothing counts.", true); say("sys", `${task().title}: ${how()}`); serve();
       },
       flip(side, down) {
         const f = W.byId.get(side); if (f.on === down) return; f.on = down && !G.tilted && G.phase !== "over" && G.phase !== "idle"; if (f.on) { fx("flip", { side }); // The lit letters move with the flippers.
@@ -181,7 +185,7 @@ const Rules = (() => {
         if (G.tilt > 3.2) { G.tilted = true; for (const f of W.flippers) f.on = false; say("sys", Words.tilt, true); fx("tilt"); } else if (G.tilt > 2.2) line("sys", "warn");
       },
       // Back to the menu: the table is cleared.
-      leave() { for (const b of [...W.balls]) W.drop(b); Object.assign(G, { phase: "idle", jobs: [], owed: 0, charging: false, charge: 0, waiting: null, pot: 0, multi: false, split: false, verify: false, tilted: false, save: 0, skill: -1, api: [0, 0, 0], yes: [0, 0, 0], talking: 0 }); for (const id of reds) W.raise(id); for (const f of W.flippers) f.on = false; G.spinner.v = 0; },
+      leave() { for (const b of [...W.balls]) W.drop(b); Object.assign(G, { phase: "idle", practice: false, left: 0, jobs: [], owed: 0, charging: false, charge: 0, waiting: null, pot: 0, multi: false, split: false, verify: false, tilted: false, save: 0, skill: -1, api: [0, 0, 0], yes: [0, 0, 0], talking: 0 }); for (const id of reds) W.raise(id); for (const f of W.flippers) f.on = false; G.spinner.v = 0; },
       record: () => aside("sys", "record", undefined, 1.5),
       now: () => task(), how, aimOf, laneOf, way,
       // Which lights are on: 0 dark, 1 lit, 2 blinking.
@@ -189,11 +193,12 @@ const Rules = (() => {
         const k = task() ? task().id : "", L = {}; const want = (id) => k === id || (k === "final" && !G.final[id === "api" ? "api" : id === "praise" ? "yes" : id]);
         G.api.forEach((v, i) => { L["api" + i] = v ? 1 : G.skill === i ? 2 : want("api") ? 0.35 : 0; }); G.yes.forEach((v, i) => { L["yes" + i] = v ? 1 : k === "final" && !G.final.yes ? 2 : 0; });
         reds.forEach((id, i) => { L[id] = down(id) ? (G.verify ? 2 : 1) : want("red") ? 0.35 : 0; }); for (let i = 2; i <= 5; i++) L["x" + i] = G.mult >= i ? 1 : 0;
-        L.verify = G.verify ? 2 : 0; L.well = G.verify || G.multi ? 2 : 0; L.spin = k === "spin" ? 2 : 0; L.worm = k === "worm" || G.split ? 2 : 0; L.retry = G.save > 0 ? (G.save < 3 ? 2 : 1) : 0; L.kickL = G.kick.left; L.kickR = G.kick.right; L.suns = k === "praise" ? 2 : 0; return L;
+        L.verify = G.verify ? 2 : 0; L.well = G.verify || G.multi ? 2 : 0; L.spin = k === "spin" ? 2 : 0; L.worm = k === "worm" || (G.split && !late(THROUGH + 0.8)) ? 2 : 0; L.retry = late() ? 0 : G.practice ? 1 : G.save > 0 ? (G.save < 3 ? 2 : 1) : 0; L.kickL = late() ? 0 : G.kick.left; L.kickR = late() ? 0 : G.kick.right; L.suns = k === "praise" ? 2 : 0; return L;
       },
       // Moves the game on by some seconds.
       tick(dt) {
-        G.t += dt; for (let i = 0; i < G.jobs.length; i++) if (G.jobs[i].at <= G.t) { const j = G.jobs.splice(i--, 1)[0]; j.f(); }
+        G.t += dt; if (G.phase === "play" && G.left > 0 && (G.left -= dt) <= 0) { G.left = G.save = 0; say("sys", inPlay() > 1 ? "That was the minute. These balls are the last ones." : "That was the minute. This ball is the last one.", true); } // before the jobs: what is due after the minute does not happen
+        for (let i = 0; i < G.jobs.length; i++) if (G.jobs[i].at <= G.t) { const j = G.jobs.splice(i--, 1)[0]; j.f(); }
         if (G.phase === "idle" || G.phase === "over") { W.run(dt); W.events.length = 0; return; }
         if (G.charging) { const p = ((G.t - G.since) / 1.5) % 2; G.charge = p < 1 ? p : 2 - p; }
         if (G.phase === "play") { G.ballTime += dt; if (G.owed > 0 && !G.tilted && (G.owed -= dt) <= 0) { G.owed = 0; G.done = reds.length - 1; advance("red"); } if (G.save > 0 && W.balls.some((b) => b.state === "play")) G.save = Math.max(0, G.save - dt); }

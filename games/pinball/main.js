@@ -7,15 +7,32 @@
   if (TOUCH) { document.body.classList.add("touch"); Words.ready[1] = Words.holdTouch; }
 
   /* ---------- what the browser keeps ---------- */
-  const STORE = "nmai-pinball-1", settings = { volume: 70, move: !LESS, buzz: false, best: 0, rank: 0, games: 0 };
-  try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE)) || {}); } catch { /* a first visit, or nothing may be kept */ }
+  // last: the scores of the last five games that were played to their end, the newest first
+  const STORE = "nmai-pinball-1", settings = { volume: 70, move: !LESS, buzz: false, best: 0, rank: 0, games: 0, last: [] }; let kept = true; // kept: whether the browser has taken what was written last
+  // What of a kept record can be used; the rest stays as it is on this page.
+  const usable = (r) => {
+    const o = {}, whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most, put = (k, ok) => { if (ok) o[k] = r[k]; }; if (!r || typeof r !== "object") return o;
+    put("volume", Number.isFinite(r.volume) && r.volume >= 0 && r.volume <= 100); put("move", typeof r.move === "boolean"); put("buzz", typeof r.buzz === "boolean"); put("games", whole(r.games, 1e9));
+    if (whole(r.best, 1e15)) { o.best = r.best; o.rank = whole(r.rank, Words.ranks.length - 1) ? r.rank : 0; } if (Array.isArray(r.last)) o.last = r.last.filter((n) => whole(n, 1e15)).slice(0, 5); return o;
+  };
+  const look = () => { try { return usable(JSON.parse(localStorage.getItem(STORE))); } catch { return {}; /* a first visit, or nothing may be kept */ } };
+  Object.assign(settings, look());
+  // Changes are made to the record as it stands now: another tab may have written to it since. One that could not be written is owed, and is made again with the next, on whatever stands there then.
+  let base = { ...settings }, owed = []; // base: the record as it was last read or written
+  function reread() { base = { ...base, ...look() }; const r = { ...base }; for (const change of owed) change(r); Object.assign(settings, r); if (base.best > G.score) old = Math.max(old, base.best); }
   // The best score is kept whenever a game stops, not only at its end: the page may have announced it already.
-  let old = 0; // the best score when this game began
-  const bank = () => { if (mode === "menu" || G.score <= settings.best) return; settings.best = G.score; settings.rank = G.rank; keep(); };
-  const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* the game goes on without it */ } };
+  let old = 0; // the best score that this game has to beat: the one that stood when it began, or a higher one from another tab since
+  const bank = () => { if (mode === "menu" || G.practice || G.score <= settings.best) return; const n = G.score, rank = G.rank; keep((s) => { if (n > s.best) { s.best = n; s.rank = rank; } }); };
+  const keep = (change) => { owed.push(change); write(); };
+  function write() {
+    reread();
+    try { localStorage.setItem(STORE, JSON.stringify(settings)); base = { ...settings }; owed = []; kept = true; } catch { kept = false; /* the game goes on without it */ } $("#stays").textContent = kept ? "Your best score stays in this browser." : "This browser cannot keep your best score.";
+  }
+  // A game that was played to its end is written down at once, not only when the page shows it.
+  let counted = false; const count = () => { if (counted || G.practice || G.phase !== "over") return; counted = true; bank(); const n = G.score; keep((s) => { s.last = [n, ...s.last].slice(0, 5); }); };
 
   const G = Rules.create(Table, Physics, Words, TEST ? +(params.get("seed") || 1) : (Math.random() * 1e9) | 0), view = View.create(Table, !settings.move, Draw.lampList(Table)), V = view.V, sound = Sound.create(undefined, { light: TOUCH }); if (TOUCH) G.every = 28; // on a phone the voices share one line with the task
-  let mode = "menu", W = 0, H = 0, wide = true, record = false; // mode: menu, play, pause, over
+  let mode = "menu", W = 0, H = 0, wide = true; // mode: menu, play, pause, over
 
   /* ---------- time ---------- */
   // The game is played up to the very moment of a key press before the flipper moves, so that aiming does not depend on
@@ -23,7 +40,7 @@
   let playedTo = 0, easing = 1; // easing: after a pause the table starts slowly and is at full speed within a second
   function playTo(ms) {
     let dt = (ms - playedTo) / 1000; if (!(dt > 0)) return; playedTo = ms; dt = Math.min(dt, 0.05); if (mode !== "play") return;
-    if (easing < 1) { easing = Math.min(1, easing + dt / 0.9); dt *= easing * easing; } G.tick(dt);
+    if (easing < 1) { easing = Math.min(1, easing + dt / 0.9); dt *= easing * easing; } G.tick(dt); count();
   }
   const moment = (e) => { const now = performance.now(), t = e.timeStamp; return t > 0 && t <= now && now - t < 100 ? t : now; };
 
@@ -87,26 +104,30 @@
   const open = (id) => { for (const p of ["menu", "pause", "over"]) $("#" + p).hidden = p !== id; document.body.classList.toggle("paused", id === "pause"); if (id === "menu") long(); };
   // Is the menu longer than the window? Then its button stays in sight (see the styles).
   const long = () => { const on = document.body.classList, q = $("#menu .panel"); on.remove("long"); on.toggle("long", q.scrollHeight > q.clientHeight + 1); };
-  function play() {
-    bank(); old = settings.best; sound.start(); view.clear(); mode = "play"; record = told = false; easing = 1; playedTo = performance.now(); open(""); for (const id of ["left", "right", "slim", "hold", "hints"]) $("#" + id).hidden = false; $("#log").textContent = ""; settings.games++; keep(); G.fresh = settings.games <= 3; G.start(); if (document.activeElement) document.activeElement.blur(); layout();
+  // practice: the minute in which the ball always comes back. It counts neither as a game nor for the best score.
+  function play(practice = false) {
+    bank(); old = settings.best; sound.start(); view.clear(); mode = "play"; told = false; easing = 1; playedTo = performance.now(); open(""); for (const id of ["left", "right", "slim", "hold", "hints"]) $("#" + id).hidden = false; $("#log").textContent = ""; if (!practice) keep((s) => { s.games++; }); counted = false; G.fresh = practice || settings.games <= 3; G.start(practice); score = pot = lineUntil = 0; shown.line = ""; shown.big = false; $("#line").className = "job"; $("#line").textContent = ""; if (document.activeElement) document.activeElement.blur(); layout();
   }
   function pause() { if (mode !== "play") return; handsOff(); mode = "pause"; bank(); sound.still(); $("#pauseLine").textContent = G.log.length ? `“${G.log[G.log.length - 1].text}”` : ""; open("pause"); $("#resume").focus({ preventScroll: true }); }
   function resume() { if (mode !== "pause") return; sound.start(); mode = "play"; easing = G.phase === "play" ? 0.1 : 1; playedTo = performance.now(); open(""); if (document.activeElement) document.activeElement.blur(); }
   function toMenu() { bank(); handsOff(); mode = "menu"; G.leave(); sound.still(); view.clear(); $("#words").textContent = ""; for (const id of ["left", "right", "slim", "hold", "hints"]) $("#" + id).hidden = true; best(); open("menu"); $("#play").focus({ preventScroll: true }); }
   function ended() {
-    const T = G.tally, stat = (v, t) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`; mode = "over"; again = level > top && !trial && performance.now() - lowered > 120000; handsOff(); $("#overTitle").textContent = G.log.filter((m) => m.big).pop()?.text || Words.over[0]; $("#total").textContent = num(G.score);
-    $("#overBest").textContent = record ? Words.best : settings.best ? `Best: ${num(settings.best)}` : ""; $("#overRank").textContent = `Rank ${G.rank + 1} of ${Words.ranks.length}: ${Words.ranks[G.rank]}`; const notes = [T.unproved > T.banked ? Words.untested : "", G.rank === Words.ranks.length - 1 ? Words.footnote : ""].filter(Boolean); $("#foot").hidden = !notes.length; $("#foot").textContent = notes.join("\n");
+    const T = G.tally, stat = (v, t) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`; mode = "over"; reread(); const only = G.practice; again = level > top && !trial && performance.now() - lowered > 120000; handsOff(); $("#overTitle").textContent = only ? "Practice is over" : G.log.filter((m) => m.big).pop()?.text || Words.over[0]; $("#total").textContent = num(G.score);
+    $("#overBest").textContent = only ? "This one does not count." : G.score > old ? Words.best : settings.best ? `Best: ${num(settings.best)}` : ""; $("#overRank").textContent = `Rank ${G.rank + 1} of ${Words.ranks.length}: ${Words.ranks[G.rank]}`; const notes = [T.unproved > T.banked ? Words.untested : "", G.rank === Words.ranks.length - 1 ? Words.footnote : ""].filter(Boolean); for (const e of all("#another")) e.hidden = !only; lastFive(); $("#foot").hidden = !notes.length; $("#foot").textContent = notes.join("\n");
     $("#stats").innerHTML = stat(num(T.banked), "praise verified") + stat(num(T.unproved), "praise lost untested") + stat(num(T.suns), "compliments") + stat(num(T.reds), "red letters down") + stat(num(T.worms), "wormhole trips") + stat(num(T.spins), "thoughts thought"); open("over"); $("#hold").hidden = true; $("#once").focus({ preventScroll: true });
   }
-  const best = () => { $("#bestLine").textContent = settings.best ? `Best: ${num(settings.best)} · ${Words.ranks[settings.rank]}` : ""; };
-  $("#play").onclick = $("#again").onclick = $("#once").onclick = play; $("#resume").onclick = resume; $("#leave").onclick = $("#home").onclick = toMenu; $("#hold").onclick = pause;
-  for (const r of all("[data-volume]")) r.oninput = () => { settings.volume = +r.value; for (const o of all("[data-volume]")) o.value = r.value; sound.volume = settings.volume / 100; keep(); };
-  const movement = () => { V.calm = !settings.move; document.body.classList.toggle("calm", V.calm); }; movement();
-  for (const c of all("[data-move]")) c.onchange = () => { settings.move = c.checked; for (const o of all("[data-move]")) o.checked = c.checked; movement(); keep(); };
-  for (const r of all("[data-volume]")) r.value = settings.volume; for (const c of all("[data-move]")) c.checked = settings.move; sound.volume = settings.volume / 100; best();
+  const lastFive = () => { for (const e of all("[data-last]")) { e.hidden = settings.last.length < 2 || (mode === "over" && G.practice); e.textContent = `Last ${["", "", "two", "three", "four", "five"][settings.last.length]}: ${settings.last.map(num).join(" · ")}`; } };
+  const best = () => { lastFive(); $("#bestLine").textContent = settings.best ? `Best: ${num(settings.best)} · ${Words.ranks[settings.rank]}` : ""; };
+  $("#play").onclick = $("#again").onclick = $("#once").onclick = () => play(); for (const e of all("#practice, #another")) e.onclick = () => play(true); $("#resume").onclick = resume; $("#leave").onclick = $("#home").onclick = toMenu; $("#hold").onclick = pause;
+  for (const r of all("[data-volume]")) r.oninput = () => { const v = +r.value; keep((s) => { s.volume = v; }); choices(); };
+  const movement = () => { V.calm = !settings.move; document.body.classList.toggle("calm", V.calm); };
+  for (const c of all("[data-move]")) c.onchange = () => { const v = c.checked; keep((s) => { s.move = v; }); choices(); };
+  // Shows what is chosen: at the start, after a change here, and after one in another tab.
+  function choices() { for (const r of all("[data-volume]")) r.value = settings.volume; for (const c of all("[data-move]")) c.checked = settings.move; for (const c of all("[data-buzz]")) c.checked = settings.buzz; sound.volume = settings.volume / 100; movement(); if (mode === "menu") best(); }
+  choices(); addEventListener("storage", (e) => { if (e.key !== STORE || !e.newValue) return; if (owed.length) write(); else reread(); choices(); });
   for (const l of all(".buzz-only")) l.hidden = !CAN_BUZZ; // iPhones and computers cannot vibrate for a page
-  for (const c of all("[data-buzz]")) { c.checked = settings.buzz; c.onchange = () => { settings.buzz = c.checked; for (const o of all("[data-buzz]")) o.checked = c.checked; keep(); if (c.checked && CAN_BUZZ) { buzzed = performance.now(); try { navigator.vibrate(15); } catch { /* only an extra */ } } }; }
-  addEventListener("blur", pause); addEventListener("pagehide", bank); document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); sound.sleep(); } });
+  for (const c of all("[data-buzz]")) { c.onchange = () => { const v = c.checked; keep((s) => { s.buzz = v; }); choices(); if (c.checked && CAN_BUZZ) { buzzed = performance.now(); try { navigator.vibrate(15); } catch { /* only an extra */ } } }; }
+  addEventListener("blur", pause); addEventListener("pagehide", () => { bank(); if (owed.length) write(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); sound.sleep(); } });
 
   /* ---------- score, task, voices ---------- */
   const shown = {}, put = (id, v) => { if (shown[id] !== v) { shown[id] = v; $("#" + id).textContent = v; } }, cls = (id, name, on) => { const k = id + "." + name; if (shown[k] !== on) { shown[k] = on; $("#" + id).classList.toggle(name, on); } }, hide = (id, v) => { const k = id + "?"; if (shown[k] !== v) { shown[k] = v; $("#" + id).hidden = v; } };
@@ -129,14 +150,15 @@
   function stream(dt) { streams = streams.filter((s) => { s.t += dt * 16; while (s.n < s.t && s.n < s.all) s.el.children[s.n++].style.opacity = 1; return s.n < s.all; }); }
   function panels(dt, now) {
     const on = mode !== "menu"; if (!on) return; const k = 1 - Math.exp(-dt * 9), near = (a, b) => (Math.abs(b - a) < 12 ? b : a + (b - a) * k); score = G.score < score ? G.score : near(score, G.score); pot = near(pot, G.pot);
-    if (G.score > old && G.phase !== "idle") { if (!told && old && G.phase === "play") told = G.record(); record = true; if (G.phase === "over") bank(); }
+    if (G.score > old && G.phase !== "idle" && !G.practice) { if (!told && old && G.phase === "play") { reread(); told = G.score > old && G.record(); } if (G.phase === "over") bank(); }
+    if (G.practice || shown["clock?"] === false) for (const id of ["clock", "clock2"]) { const s = Math.ceil(G.left); put(id, s ? `Practice ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "Last ball"); hide(id, !G.practice); }
     const task = G.now(), balls = Math.max(G.balls, G.ball) + G.extra, left = (i) => (i < G.ball - (G.phase === "lane" || G.phase === "play" ? 1 : 0) ? "" : i >= balls - G.extra ? "more" : "on"), sc = num(score), times = G.mult > 1 ? `×${G.mult}` : ""; if (shown.digits !== sc.length) { shown.digits = sc.length; document.documentElement.style.setProperty("--digits", sc.length); }
     if (wide) {
-      put("score", sc); put("best", old ? `Best ${num(Math.max(old, G.score))}` : ""); put("times", times); hide("times", !times); marks("balls", balls, left);
+      put("score", sc); put("best", old && !G.practice ? `Best ${num(Math.max(old, G.score))}` : ""); put("times", times); hide("times", !times); marks("balls", balls, left); hide("balls", G.practice);
       put("rankNo", `${G.rank + 1} of ${Words.ranks.length}`); put("rank", Words.ranks[G.rank]); marks("pips", Words.ranks.length, (i) => (i <= G.rank ? "on" : "")); put("task", task.title); put("how", G.how()); put("count", `${G.done} of ${task.need}`); if (shown.done !== G.done / task.need) { shown.done = G.done / task.need; $("#done").style.transform = `scaleX(${shown.done})`; }
       put("pot", num(pot)); cls("praise", "ready", G.verify); put("praiseName", G.verify ? "Praise, tested" : "Praise, untested"); put("praiseHow", G.verify ? "Bank it in the little black hole." : "Call the red team before you lose it.");
     } else {
-      put("score2", sc); put("times2", times); hide("times2", !times); marks("balls2", balls, left); put("job2", `${task.title} ${G.done}/${task.need}`); put("pot2", G.pot ? `${num(pot)} ${G.verify ? "tested" : "untested"}` : ""); cls("pot2", "ready", G.verify);
+      put("score2", sc); put("times2", times); hide("times2", !times); marks("balls2", balls, left); hide("balls2", G.practice); put("job2", `${task.title} ${G.done}/${task.need}`); put("pot2", G.pot ? `${num(pot)} ${G.verify ? "tested" : "untested"}` : ""); cls("pot2", "ready", G.verify);
       if (now > lineUntil && shown.line !== G.how()) { shown.line = G.how(); const el = $("#line"); el.className = "job"; el.textContent = G.how(); }
     }
     for (const m of G.log) if (m.n > said) { said = m.n; bubble(m); if (now > lineUntil - 1200 || m.big || !shown.big) { shown.line = ""; shown.big = m.big; lineUntil = now + 2200 + 34 * m.text.length; const el = $("#line"); el.className = m.who; el.textContent = m.text; } }
