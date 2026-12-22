@@ -7,15 +7,29 @@
   const prefs = C.readPrefs(storage);
   let lang = prefs.language, saveOK = prefs.ok, progressOK = true, index = 0, screen = 'title';
   const games = D.levels.map(C.initial), hintCounts = D.levels.map(() => 0), demos = D.levels.map(() => 0);
+  const PROGRESS = 'think-again:progress:v2', solved = new Set();
+  let known = {}; // each scene as this page last read or wrote it: a scene that differs was changed in another tab
+  let resuming = false;
+  function stored() {
+    const saved = JSON.parse(storage?.getItem(PROGRESS) || 'null');
+    return saved?.version===2 && saved.levels && typeof saved.levels==='object' ? saved : { levels:{} };
+  }
+  // Takes over what another tab has saved since; returns the scenes that changed.
+  function catchUp(saved) {
+    const changed = [];
+    D.levels.forEach((l,i) => {
+      const theirs = saved.levels[l.id], text = JSON.stringify(theirs);
+      if (!theirs || text === known[l.id]) return;
+      known[l.id] = text; games[i] = C.restore(l,theirs); changed.push(i);
+      if (C.success(l,games[i])) solved.add(i); else solved.delete(i);
+    });
+    return changed;
+  }
   try {
-    const saved=JSON.parse(storage?.getItem('think-again:progress:v2')||'null');
-    if(saved?.version===2 && saved.levels && typeof saved.levels==='object') {
-      D.levels.forEach((l,i)=>{if(saved.levels[l.id]) games[i]=C.restore(l,saved.levels[l.id]);});
-      const at=D.levels.findIndex(l=>l.id===saved.last);
-      if(at>=0)index=at;
-    }
+    const saved = stored(), at = D.levels.findIndex(l => l.id === saved.last);
+    catchUp(saved);
+    if (at >= 0) { index = at; resuming = true; }
   } catch { progressOK=false; }
-  const solved = new Set(D.levels.map((l,i) => i).filter(i => C.success(D.levels[i],games[i])));
   const t = key => D.ui[key][lang];
   const level = () => D.levels[index];
   const state = () => games[index];
@@ -24,9 +38,14 @@
   $('volume').value = String(prefs.volume);
   let drag = null, suppressClick = false;
   let zoom=1;
-  function persist() {
+  // Writes the scenes named, and leaves every other one as the browser holds it.
+  function persist(scenes = [index]) {
     try {
-      storage.setItem('think-again:progress:v2',JSON.stringify({version:2,last:level().id,levels:Object.fromEntries(D.levels.map((l,i)=>[l.id,games[i]]))}));
+      let levels = {};
+      try { const saved = stored(); levels = saved.levels; catchUp({ levels:Object.fromEntries(Object.entries(levels).filter(([id]) => !scenes.some(i => D.levels[i].id === id))) }); } catch { /* An unreadable record is replaced. */ }
+      D.levels.forEach((l,i) => { if (scenes.includes(i) || !levels[l.id] && known[l.id]) levels[l.id] = games[i]; });
+      storage.setItem(PROGRESS,JSON.stringify({version:2,last:level().id,levels}));
+      for (const i of scenes) known[D.levels[i].id] = JSON.stringify(games[i]); // only what was really written is known
       progressOK=true;
     } catch { progressOK=false; }
     $('storage-status').textContent=t(saveOK && progressOK?'saved':'storageMissing');
@@ -75,9 +94,9 @@
     $('play-screen').hidden = screen !== 'play';
     $('end-screen').hidden = screen !== 'end';
     const l = level(), s = state(), complete = C.success(l,s);
-    if (complete) solved.add(index); else solved.delete(index);
+    if (!drag) { if (complete) solved.add(index); else solved.delete(index); } // a piece in the hand has not solved anything yet
     renderNav();
-    if (index>0) $('start').textContent = t('resume').replace('{n}',index+1);
+    if (resuming) $('start').textContent = t('resume').replace('{n}',index+1);
     $('page-number').textContent = t('chapter')+' '+l.chapter+' · '+String(index+1).padStart(2,'0')+' / '+String(D.levels.length).padStart(2,'0');
     $('level-number').textContent = String(index+1).padStart(2,'0');
     $('level-title').textContent = l.title[lang];
@@ -114,9 +133,10 @@
   function focusMain() { $('main').focus({preventScroll:true}); }
   function open(i) {
     if (drag) { games[index] = drag.state; drag = null; }
-    index = i; screen = 'play'; zoom=1; $('paper-scroll').classList.remove('zoomed');
+    try { catchUp(stored()); } catch { /* The page's own state stands. */ }
+    index = i; screen = 'play'; zoom=1; resuming = true; $('paper-scroll').classList.remove('zoomed');
     $('level-picker').open=false;
-    render(); focusMain(); persist();
+    render(); focusMain(); persist([]);
   }
   function next() {
     if (index < D.levels.length-1) open(index+1);
@@ -187,6 +207,7 @@
       games[index] = C.apply(level(),drag.state,dragAction(e));
       games[index].selected = null;games[index].holding=false;
       suppressClick = true; setTimeout(() => { suppressClick = false; },0);
+      drag = null;
       render();
       persist();
     }
@@ -243,7 +264,7 @@
   $('solution-next').addEventListener('click',showStep);
   $('restart').addEventListener('click',() => { games[index]=C.initial(level()); hintCounts[index]=0; demos[index]=0; render(); persist(); });
   $('replay').addEventListener('click',() => {
-    D.levels.forEach((l,i) => { games[i]=C.initial(l); hintCounts[i]=0; demos[i]=0; }); solved.clear(); open(0);
+    D.levels.forEach((l,i) => { games[i]=C.initial(l); hintCounts[i]=0; demos[i]=0; }); solved.clear(); persist(D.levels.map((l,i) => i)); open(0);
   });
   $('browse').addEventListener('click',() => open(0));
   for (const code of ['en','hu']) $('lang-'+code).addEventListener('click',() => {
@@ -259,11 +280,30 @@
   });
   $('volume').addEventListener('input',() => { $('music-player').volume=Number($('volume').value); save(); });
   // The list of scenes lies over the page, so Escape or a press beside it closes it.
-  document.addEventListener('keydown',e => {
+  // That key or press does nothing else: it is taken before the page underneath can hear it.
+  const closePicker = () => { $('level-picker').open=false; $('level-picker').querySelector('summary').focus({preventScroll:true}); };
+  window.addEventListener('keydown',e => {
     if (e.key !== 'Escape' || !$('level-picker').open) return;
-    $('level-picker').open=false; $('level-picker').querySelector('summary').focus();
-  });
-  document.addEventListener('pointerdown',e => { if ($('level-picker').open && !$('level-picker').contains(e.target)) $('level-picker').open=false; });
+    e.preventDefault(); e.stopPropagation(); closePicker();
+  },true);
+  let closing = false;
+  window.addEventListener('pointerdown',e => {
+    closing = $('level-picker').open && !$('level-picker').contains(e.target);
+    if (closing) { e.preventDefault(); e.stopPropagation(); closePicker(); }
+  },true);
+  window.addEventListener('pointercancel',() => { closing = false; },true);
+  for (const type of ['pointerup','mousedown','click']) window.addEventListener(type,e => {
+    if (!closing || type === 'click' && e.detail === 0) return;
+    e.preventDefault(); e.stopPropagation();
+    if (type === 'click') closing = false;
+  },true);
+  // Another tab has played on: its scenes are shown here too, unless a piece is in the hand.
+  function look() {
+    if (drag) return;
+    try { if (catchUp(stored()).length) render(); } catch { /* The page's own state stands. */ }
+  }
+  window.addEventListener('storage',e => { if (e.key === PROGRESS) look(); });
+  document.addEventListener('visibilitychange',() => { if (!document.hidden) look(); });
   window.addEventListener('resize',()=>{if(!drag)render();});
   render();
 })();
