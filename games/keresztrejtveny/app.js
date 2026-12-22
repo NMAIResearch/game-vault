@@ -26,7 +26,7 @@
       panHint: 'Húzd a rácsot a többi mezőhöz. A sávban a teljes meghatározás látszik.',
       across: 'Vízszintes', down: 'Függőleges', cells: 'mező', switchDirection: 'Másik szó a kereszteződésben',
       solution: 'A rejtett megfejtés', phraseHelp: 'A számozott, árnyalt mezők betűit olvasd számsorrendben.',
-      solved: 'Megfejtetted!', another: 'Jöhet a következő →', yourPencil: 'A ceruzád mellé',
+      solved: 'Megfejtetted!', solvedMark: 'megfejtve', another: 'Jöhet a következő →', yourPencil: 'A ceruzád mellé',
       check: 'Ellenőrzés', revealLetter: 'Egy betű', revealWord: 'A teljes szó', clear: 'Újrakezdés',
       allClues: 'Minden meghatározás', note: 'Nincs időmérő. Csak te, a betűk és egy kis kíváncsiság.',
       keyboard: 'Betűk', keyboardLabel: 'Képernyő-billentyűzet', hideKeys: 'Elrejtés', showKeys: 'Billentyűzet',
@@ -67,7 +67,7 @@
       panHint: 'Pan the grid to see more cells. Read the full clue in the bar above.',
       across: 'Across', down: 'Down', cells: 'cells', switchDirection: 'Switch word at this crossing',
       solution: 'The hidden phrase', phraseHelp: 'Read the numbered shaded cells in numerical order.',
-      solved: 'You solved it!', another: 'Try the next puzzle →', yourPencil: 'Beside your pencil',
+      solved: 'You solved it!', solvedMark: 'solved', another: 'Try the next puzzle →', yourPencil: 'Beside your pencil',
       check: 'Check', revealLetter: 'Reveal letter', revealWord: 'Reveal word', clear: 'Start again',
       allClues: 'All the clues', note: 'No ticking clock. Just you, the letters and a little curiosity.',
       keyboard: 'Letters', keyboardLabel: 'On-screen keyboard', hideKeys: 'Hide', showKeys: 'Show keyboard',
@@ -98,8 +98,12 @@
   // On a first visit the language follows the vault page the player came from, or else the browser; a choice once made is kept.
   function firstLanguage() {
     try {
-      const from = new URL(document.referrer);
-      if (from.origin === location.origin) return from.pathname.includes('/hu/') ? 'hu' : 'en';
+      const from = new URL(document.referrer), vault = new URL('../../', location.href);
+      if (from.origin === vault.origin && from.pathname.startsWith(vault.pathname)) {
+        const page = from.pathname.slice(vault.pathname.length);
+        if (/^hu\/((index|rate)\.html)?$/.test(page)) return 'hu';
+        if (/^((index|rate)\.html)?$/.test(page)) return 'en';
+      }
     } catch { /* No page before this one. */ }
     return /^hu\b/i.test(navigator.language || '') ? 'hu' : 'en';
   }
@@ -107,7 +111,7 @@
   try { storage = window.localStorage; } catch { storage = null; }
   const prefRead = C.readStorage(storage, PREFS);
   const raw = prefRead.value;
-  const prefs = { language: raw ? raw.language === 'en' ? 'en' : 'hu' : firstLanguage(),
+  const prefs = { language: ['hu', 'en'].includes(raw?.language) ? raw.language : firstLanguage(),
     theme: ['light', 'dark'].includes(raw?.theme) ? raw.theme : 'system',
     last: { hu: typeof raw?.last?.hu === 'string' ? raw.last.hu : 'hu-01', en: typeof raw?.last?.en === 'string' ? raw.last.en : 'en-01' } };
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -127,8 +131,22 @@
     text($('save-status'), t(saveOK ? 'saved' : 'cannotSave'));
     $('save-status').classList.toggle('error', !saveOK);
   }
-  function save() { saveOK = C.writeStorage(storage, C.keyFor(game.puzzle), game.serialise()); saveStatus(); }
-  function savePrefs() { if (!C.writeStorage(storage, PREFS, prefs)) saveOK = false; saveStatus(); }
+  // What the browser cannot keep stays in memory until the page is closed, so that changing puzzles loses nothing.
+  const unkept = new Map();
+  function readPuzzle(p) {
+    const key = C.keyFor(p);
+    return unkept.has(key) ? { ok: true, value: unkept.get(key) } : C.readStorage(storage, key);
+  }
+  function writePuzzle() {
+    const key = C.keyFor(game.puzzle), value = game.serialise(), ok = C.writeStorage(storage, key, value);
+    if (ok) unkept.delete(key); else unkept.set(key, value);
+    return ok;
+  }
+  const isSolved = p => {
+    try { return (p.id === game.puzzle.id ? game : new C.Game(p, readPuzzle(p).value)).complete; } catch { return false; }
+  };
+  function save() { saveOK = writePuzzle(); saveStatus(); }
+  function savePrefs() { saveOK = C.writeStorage(storage, PREFS, prefs) && !unkept.size; saveStatus(); }
   function applyTheme() {
     const dark = prefs.theme === 'dark' || prefs.theme === 'system' && systemTheme.matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -154,20 +172,18 @@
   // The list of puzzles, with a tick for each one that is solved in this browser.
   function picker() {
     $('puzzle').replaceChildren(...puzzles.filter(p => p.lang === currentLanguage).map((p, i) => {
-      const own = p === game.puzzle ? game : new C.Game(p, C.readStorage(storage, C.keyFor(p)).value);
       const option = document.createElement('option'); option.value = p.id;
-      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + p.title + (own.complete ? ' ✓' : '');
-      option.selected = p === game.puzzle; return option;
+      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + p.title + (isSolved(p) ? ' · ✓ ' + t('solvedMark') : '');
+      option.selected = p.id === game.puzzle.id; return option;
     }));
   }
   function loadPuzzle(id, language = currentLanguage) {
-    if (game) save();
     currentLanguage = language;
     prefs.language = language;
     const group = puzzles.filter(p => p.lang === language);
     const puzzle = group.find(p => p.id === id) || group[0];
     prefs.last[language] = puzzle.id;
-    const saved = C.readStorage(storage, C.keyFor(puzzle));
+    const saved = readPuzzle(puzzle);
     game = new C.Game(puzzle, saved.value);
     completedBefore = game.complete;
     labels();
@@ -178,7 +194,7 @@
     buildGrid(); buildPhrase(); buildKeyboard(); buildClueList();
     render(); sizeGrid(); keepCellInView();
     notice(!saved.ok && saved.reason === 'corrupt' || game.restoreStatus === 'invalid' ? t('corrupt') : t('intro'));
-    save(); savePrefs();
+    savePrefs(); // looking at a puzzle writes only the preferences
   }
   function zoomLabels() {
     const at = ZOOM_LEVELS.indexOf(zoom);
@@ -417,18 +433,26 @@
     if (box.top < bounds.top) scroll.scrollTop -= bounds.top - box.top + 4;
     else if (box.bottom > bounds.bottom) scroll.scrollTop += box.bottom - bounds.bottom + 4;
   }
-  // Where the page itself scrolls, it follows the cell while you type on a keyboard, and the bar with the full clue stays
+  // Where the page itself scrolls, it follows the cell while you work with a keyboard, and the bar with the full clue stays
   // above it. Presses on the page do not move it, so that no button slips away from under a finger.
+  let followed = -Infinity, byKeys = false;
+  window.addEventListener('keydown', () => { byKeys = true; }, true);
+  window.addEventListener('pointerdown', () => { byKeys = false; }, true);
   function keepPageInView() {
     if (playing) return;
     const box = nodes[game.cell].button.getBoundingClientRect(), bar = document.querySelector('.clue-bar').getBoundingClientRect().height + 8;
     const by = box.top < bar ? box.top - bar : box.bottom > window.innerHeight - 12 ? box.bottom - window.innerHeight + 12 : 0;
-    if (by) window.scrollBy({ top: by, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (!by) return;
+    // Keys in quick succession are followed at once, so that no earlier glide ends after a later step.
+    const now = performance.now(), quick = now - followed < 400 || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    followed = now;
+    window.scrollBy({ top: by, behavior: quick ? 'instant' : 'smooth' });
   }
   function focusCell(enterPlay = true) {
     if (enterPlay && !game.complete) playView(true);
     nodes[game.cell].button.focus({ preventScroll: true });
     keepCellInView();
+    if (byKeys) keepPageInView();
   }
   function act(fn, message = '', enterPlay = true) { fn(); notice(message); render(); save(); focusCell(enterPlay); }
   function chooseEntry(id) { act(() => game.select(id)); }
@@ -470,7 +494,7 @@
     else if (event.key === 'Home') action = () => game.select(game.entryId, game.entry.path[0]);
     else if (event.key === 'End') action = () => game.select(game.entryId, game.entry.path.at(-1));
     else if (Array.from(event.key).length === 1 && C.SINGLE.includes(C.normalise(event.key))) action = () => game.type(event.key);
-    if (action) { event.preventDefault(); act(action); keepPageInView(); }
+    if (action) { event.preventDefault(); act(action); }
   });
   $('check').addEventListener('click', () => {
     const result = game.check();
@@ -489,8 +513,13 @@
   $('previous-puzzle').addEventListener('click', () => changePuzzle(-1));
   $('next-puzzle').addEventListener('click', () => changePuzzle(1));
   $('another').addEventListener('click', () => { changePuzzle(1); $('puzzle').focus(); });
-  $('lang-hu').addEventListener('click', () => loadPuzzle(prefs.last.hu, 'hu'));
-  $('lang-en').addEventListener('click', () => loadPuzzle(prefs.last.en, 'en'));
+  for (const language of ['hu', 'en']) $('lang-' + language).addEventListener('click', () => { if (language !== currentLanguage) loadPuzzle(prefs.last[language], language); });
+  // Another tab has played on: the same puzzle is shown as it stands now, and the ticks follow.
+  window.addEventListener('storage', event => {
+    if (!event.key) return;
+    if (event.key === C.keyFor(game.puzzle)) { unkept.delete(event.key); loadPuzzle(game.puzzle.id); }
+    else if (puzzles.some(p => C.keyFor(p) === event.key)) picker();
+  });
   $('theme').addEventListener('click', () => { prefs.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; applyTheme(); savePrefs(); });
   systemTheme.addEventListener('change', () => { if (prefs.theme === 'system') applyTheme(); });
   $('help-open').addEventListener('click', () => $('help').showModal());
