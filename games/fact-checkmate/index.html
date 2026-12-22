@@ -111,6 +111,8 @@
   .log small { display: block; color: var(--muted); margin-top: 3px; }
   .moves { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; color: var(--muted); max-height: 90px; overflow: auto; margin: 0; }
   .status { margin: 10px 0 0; text-align: center; color: var(--muted); min-height: 1.5em; }
+  .keeping { margin: 6px 0 0; padding: 10px 12px; border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 10px; background: rgba(251, 191, 36, 0.1); font-size: 0.95rem; text-align: center; }
+  .keeping .btn { margin: 6px 0 0 6px; }
   footer { margin-top: 30px; color: var(--muted); font-size: 0.8rem; }
   footer p { margin: 0 0 6px; }
   footer p a { display: inline-block; padding: 6px 2px; }
@@ -152,6 +154,7 @@
         </div>
       </div>
       <p class="status" id="status" aria-live="polite"></p>
+      <p class="keeping" id="keeping" role="status" hidden><span id="keepingText"></span> <button class="btn" id="newerBtn" type="button" hidden>Show the newer game</button></p>
     </section>
 
     <aside class="panel">
@@ -237,7 +240,7 @@ const rng = params.has("seed") ? mulberry32(Number(params.get("seed"))) : Math.r
 const LIE_RATE = 0.4;
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const TEXT_STYLE = "\uFE0E"; // ask for the plain symbol, not an emoji
-const STORE = "fact-checkmate:settings", GAME = "fact-checkmate:game";
+const SPACE = "fact-checkmate:" + (TEST ? "test:" : ""), STORE = SPACE + "settings", GAME = SPACE + "game"; // a test page never touches a player's own game
 const $ = (s) => document.querySelector(s);
 const pick = (list) => list[Math.floor(rng() * list.length)];
 
@@ -251,31 +254,72 @@ function mulberry32(a) {
 }
 function read() { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch (e) { return {}; } }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (e) {} }
-const settings = Object.assign({ level: "gentle", side: "w" }, read());
+const settings = { level: "gentle", side: "w" };
+{ const was = read(); if (["gentle", "fair", "sharp"].includes(was.level)) settings.level = was.level; if (["w", "b"].includes(was.side)) settings.side = was.side; }
 
 let game = null, squares = {}, botTimer = null;
 
 /* ---------- the game on the board is kept, so that a closed page or a phone call does not end it ---------- */
 
+// known: the record as this page last read or wrote it. If the browser holds another one, a second tab has played on. Then
+// nothing is written over it, and the player is told.
+let known = null, elsewhere = false;
+const stored = () => localStorage.getItem(GAME);
+function keeping(text, newer = false) {
+  $("#keeping").hidden = !text;
+  $("#keepingText").textContent = text;
+  $("#newerBtn").hidden = !newer;
+}
+function overtaken() {
+  elsewhere = true;
+  keeping("A newer game is open in another tab. What you play here is not kept.", true);
+}
 function keepGame() {
-  if (game.test) return;
+  if (elsewhere) return;
   try {
-    if (game.over || !game.chess.history().length) { localStorage.removeItem(GAME); return; }
+    if (stored() !== known) { overtaken(); return; }
+    if (game.over || !game.chess.history().length) { localStorage.removeItem(GAME); known = null; return; }
     const moves = game.chess.history({ verbose: true }).map((m) => ({ from: m.from, to: m.to, promotion: m.promotion }));
-    localStorage.setItem(GAME, JSON.stringify({ version: 1, player: game.player, moves, scores: game.scores, claim: game.claim, log: game.log }));
-  } catch (e) { /* The game goes on without it. */ }
+    const text = JSON.stringify({ version: 1, player: game.player, moves, scores: game.scores, claim: game.claim, log: game.log });
+    localStorage.setItem(GAME, text);
+    known = text;
+    keeping("");
+  } catch (e) { keeping("This game cannot be kept in this browser. It lasts until you close the page."); }
 }
 
-// Gives back the kept game, or null when there is none or it cannot be read.
+// Gives back the kept game, or null when there is none. One that cannot be read is put aside, not deleted.
 function keptGame() {
+  let raw = null;
+  try { raw = known = stored(); } catch (e) { return null; }
+  if (raw === null) return null;
   try {
-    const k = JSON.parse(localStorage.getItem(GAME) || "null");
-    if (!k || k.version !== 1 || k.player !== settings.side || !Array.isArray(k.moves) || !k.moves.length || !Array.isArray(k.log)) return null;
+    const k = JSON.parse(raw);
+    if (k.version !== 1 || !["w", "b"].includes(k.player) || !k.moves.length || !Array.isArray(k.log)) throw new Error("not a game of this version");
     const chess = new Chess();
     for (const m of k.moves) chess.move(m);
-    const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0), told = (c) => c && typeof c.text === "string" && Array.isArray(c.squares);
-    return chess.isGameOver() ? null : { chess, scores: { you: count(k.scores?.you), bot: count(k.scores?.bot) }, claim: told(k.claim) ? k.claim : null, log: k.log.filter((l) => Array.isArray(l) && told(l[0])) };
-  } catch (e) { return null; }
+    if (chess.isGameOver()) throw new Error("a finished game");
+    const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
+    const told = (c) => Boolean(c) && ["text", "why", "label"].every((key) => typeof c[key] === "string" && c[key]) && typeof c.truth === "boolean"
+      && Array.isArray(c.squares) && c.squares.every((sq) => /^[a-h][1-8]$/.test(sq));
+    const claim = told(k.claim) && chess.turn() === k.player ? k.claim : null;
+    return { chess, player: k.player, claim, scores: { you: count(k.scores?.you), bot: count(k.scores?.bot) },
+      log: k.log.filter((l) => Array.isArray(l) && told(l[0]) && ["caught", "wrong", "slipped", "true"].includes(l[1])) };
+  } catch (e) {
+    try { localStorage.setItem(GAME + ":unread", raw); localStorage.removeItem(GAME); known = null; } catch (e2) { /* It stays where it is. */ }
+    keeping("The game kept here could not be read, so this is a fresh board.");
+    return null;
+  }
+}
+
+addEventListener("storage", (e) => { if ((e.key === GAME || e.key === null) && e.newValue !== known) overtaken(); });
+addEventListener("pageshow", (e) => { try { if (e.persisted && stored() !== known) overtaken(); } catch (e2) { /* Nothing is kept here. */ } });
+
+// While a question lies over the board, everything else on the page rests: the board, the panel, and the bot's answer.
+let resting = null; // what the bot was about to do
+const asking = () => !$("#fresh").hidden || !$("#promo").hidden;
+function modal(on) {
+  for (const el of [$("#board"), $(".panel"), $("header.top"), $("footer"), $("#keeping")]) el.inert = on;
+  if (!on && resting) { const go = resting; resting = null; go(); }
 }
 
 // Pieces come from whatever font a device has, and fonts place them at different heights. So the ink is measured, and all
@@ -384,16 +428,19 @@ function logClaim(c, outcome) {
 
 function newGame(fen, kept = null) {
   clearTimeout(botTimer);
+  resting = null;
+  if (kept) settings.side = $("#side").value = kept.player;
   const chess = kept ? kept.chess : new Chess(fen);
   game = {
     chess, player: settings.side, bot: other(settings.side), selected: null, targets: [], last: null,
     claim: null, evidence: [], scores: { you: 0, bot: 0 }, over: false, thinking: false,
-    startNo: kept ? 1 : chess.moveNumber(), startTurn: kept ? "w" : chess.turn(), log: [], test: Boolean(fen), at: settings.side === "w" ? "e2" : "e7"
+    startNo: kept ? 1 : chess.moveNumber(), startTurn: kept ? "w" : chess.turn(), log: [], at: settings.side === "w" ? "e2" : "e7"
   };
   $("#log").replaceChildren();
   $("#result").hidden = true;
   $("#fresh").hidden = true;
   $("#promo").hidden = true;
+  modal(false);
   verdict("");
   scores();
   mood("");
@@ -412,10 +459,14 @@ function newGame(fen, kept = null) {
     say(game.claim ? game.claim.text : "Welcome back. Your move.");
     quip(game.claim ? "Welcome back. I stand by every word." : "");
     setCheckable(Boolean(game.claim) && !game.claim.resolved);
+    if (game.claim?.resolved) {
+      game.evidence = game.claim.squares;
+      verdict((game.claim.truth ? "That one was true. " : "Caught it! False. ") + game.claim.why, game.claim.truth ? "bad" : "good");
+      paint();
+    }
     status("Your move.");
     return;
   }
-  keepGame();
   if (chess.turn() === game.bot) { say("I'll start. I never lie. Mostly."); botTurn(); }
   else { say("I never lie. Mostly. Your move."); status("Your move."); }
 }
@@ -478,7 +529,7 @@ function walk(e) {
 }
 
 function onSquare(sq) {
-  if (game.over || game.thinking || game.chess.turn() !== game.player) return;
+  if (asking() || game.over || game.thinking || game.chess.turn() !== game.player) return;
   const ch = game.chess, piece = ch.get(sq);
   const options = game.targets.filter((m) => m.to === sq);
   if (game.selected && options.length) {
@@ -507,10 +558,11 @@ function askPromotion(from, to) {
     span.className = "pc " + game.player;
     span.textContent = GLYPH[t] + TEXT_STYLE;
     b.append(span);
-    b.addEventListener("click", () => { $("#promo").hidden = true; playerMove({ from, to, promotion: t }); standOn(to); squares[to].focus({ preventScroll: true }); });
+    b.addEventListener("click", () => { $("#promo").hidden = true; modal(false); playerMove({ from, to, promotion: t }); standOn(to); if (game.over) $("#againBtn").focus({ preventScroll: true }); else squares[to].focus({ preventScroll: true }); });
     row.append(b);
   }
   $("#promo").hidden = false;
+  modal(true);
   row.firstElementChild.focus();
 }
 
@@ -535,7 +587,8 @@ function botTurn() {
   botTimer = setTimeout(() => {
     const m = chooseMove(game.chess, settings.level, rng);
     const wait = Math.max(0, 450 - (performance.now() - started));
-    botTimer = setTimeout(() => {
+    const answer = () => {
+      if (asking()) { resting = answer; return; }
       const done = game.chess.move({ from: m.from, to: m.to, promotion: m.promotion });
       game.last = { from: done.from, to: done.to };
       game.thinking = false;
@@ -553,7 +606,8 @@ function botTurn() {
       }
       status("Your move.");
       keepGame();
-    }, wait);
+    };
+    botTimer = setTimeout(answer, wait);
   }, 30);
 }
 
@@ -589,23 +643,34 @@ $("#board").addEventListener("click", (e) => { const b = e.target.closest(".sq")
 $("#checkBtn").addEventListener("click", challenge);
 $("#board").addEventListener("keydown", walk);
 $("#board").addEventListener("focusin", (e) => { const sq = e.target.dataset.square; if (sq) standOn(sq); });
-function closePromotion() { const from = game.selected; $("#promo").hidden = true; game.selected = null; game.targets = []; paint(); if (from) { standOn(from); squares[from].focus({ preventScroll: true }); } }
+function closePromotion() { const from = game.selected; $("#promo").hidden = true; modal(false); game.selected = null; game.targets = []; paint(); if (from) { standOn(from); squares[from].focus({ preventScroll: true }); } }
 // A game that is under way is not thrown away by one stray tap.
 let asked = null;
 function askFresh(start, cancel = () => {}) {
+  if (asked) return;
   if (game.over || !game.chess.history().length) { start(); return; }
-  asked = { start, cancel };
-  $("#promo").hidden = true;
+  asked = { start, cancel, from: document.activeElement };
   $("#fresh").hidden = false;
+  modal(true);
   $("#freshNo").focus({ preventScroll: true });
   $("#fresh").scrollIntoView({ block: "nearest" });
 }
-function answerFresh(yes) { const a = asked; asked = null; $("#fresh").hidden = true; if (a) (yes ? a.start : a.cancel)(); }
+function answerFresh(yes) {
+  const a = asked;
+  asked = null;
+  $("#fresh").hidden = true;
+  if (!a) return;
+  if (yes) { try { if (!elsewhere && stored() === known) { localStorage.removeItem(GAME); known = null; } } catch (e) { /* Nothing is kept here. */ } a.start(); }
+  else a.cancel();
+  modal(false);
+  a.from?.focus?.({ preventScroll: true });
+}
 $("#promoCancel").addEventListener("click", closePromotion);
 document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (!$("#fresh").hidden) answerFresh(false); else if (!$("#promo").hidden) closePromotion(); });
 $("#newBtn").addEventListener("click", () => askFresh(() => newGame()));
 $("#freshYes").addEventListener("click", () => answerFresh(true));
 $("#freshNo").addEventListener("click", () => answerFresh(false));
+$("#newerBtn").addEventListener("click", () => { elsewhere = false; keeping(""); newGame(undefined, keptGame()); });
 $("#lookBtn").addEventListener("click", () => { $("#result").hidden = true; squares[game.at].focus({ preventScroll: true }); });
 $("#againBtn").addEventListener("click", () => newGame());
 $("#level").value = settings.level;
