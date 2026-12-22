@@ -8,19 +8,29 @@
   let lang = prefs.language, saveOK = prefs.ok, progressOK = true, index = 0, screen = 'title';
   const games = D.levels.map(C.initial), hintCounts = D.levels.map(() => 0), demos = D.levels.map(() => 0);
   const PROGRESS = 'think-again:progress:v2', solved = new Set();
+  let owed = new Set(); // scenes that could not be saved: they go with the next one
   let known = {}; // each scene as this page last read or wrote it: a scene that differs was changed in another tab
   let resuming = false;
   function stored() {
-    const saved = JSON.parse(storage?.getItem(PROGRESS) || 'null');
-    return saved?.version===2 && saved.levels && typeof saved.levels==='object' ? saved : { levels:{} };
+    const raw = storage?.getItem(PROGRESS) ?? null;
+    let saved = null;
+    try { saved = JSON.parse(raw); } catch { /* It is put aside below. */ }
+    if (saved?.version===2 && saved.levels && typeof saved.levels==='object' && !Array.isArray(saved.levels)) return saved;
+    // A record that cannot be read is put aside under a free name. Where that fails, the error stops the writing, and it stays.
+    if (raw !== null) {
+      let key = PROGRESS+':unread';
+      for (let n=2; ![null,raw].includes(storage.getItem(key)); n++) key = PROGRESS+':unread'+n;
+      storage.setItem(key,raw);
+    }
+    return { levels:{} };
   }
   // Takes over what another tab has saved since; returns the scenes that changed.
   function catchUp(saved) {
     const changed = [];
     D.levels.forEach((l,i) => {
       const theirs = saved.levels[l.id], text = JSON.stringify(theirs);
-      if (!theirs || text === known[l.id]) return;
-      known[l.id] = text; games[i] = C.restore(l,theirs); changed.push(i);
+      if (!theirs || text === known[l.id] || owed.has(i) && C.success(l,games[i])) return;
+      known[l.id] = text; games[i] = C.restore(l,theirs); demos[i] = 0; owed.delete(i); changed.push(i);
       if (C.success(l,games[i])) solved.add(i); else solved.delete(i);
     });
     return changed;
@@ -40,14 +50,15 @@
   let zoom=1;
   // Writes the scenes named, and leaves every other one as the browser holds it.
   function persist(scenes = [index]) {
+    scenes = [...new Set([...scenes,...owed])];
     try {
-      let levels = {};
-      try { const saved = stored(); levels = saved.levels; catchUp({ levels:Object.fromEntries(Object.entries(levels).filter(([id]) => !scenes.some(i => D.levels[i].id === id))) }); } catch { /* An unreadable record is replaced. */ }
+      const { levels } = stored();
+      try { catchUp({ levels:Object.fromEntries(Object.entries(levels).filter(([id]) => !scenes.some(i => D.levels[i].id === id))) }); } catch { /* The page's own state stands. */ }
       D.levels.forEach((l,i) => { if (scenes.includes(i) || !levels[l.id] && known[l.id]) levels[l.id] = games[i]; });
       storage.setItem(PROGRESS,JSON.stringify({version:2,last:level().id,levels}));
       for (const i of scenes) known[D.levels[i].id] = JSON.stringify(games[i]); // only what was really written is known
-      progressOK=true;
-    } catch { progressOK=false; }
+      progressOK=true; owed.clear();
+    } catch { progressOK=false; owed = new Set(scenes); }
     $('storage-status').textContent=t(saveOK && progressOK?'saved':'storageMissing');
   }
   function save() {
@@ -204,25 +215,30 @@
   $('scene').addEventListener('pointerup',e => {
     if (!drag || e.pointerId !== drag.pointerId) return;
     if (drag.moved) {
-      games[index] = C.apply(level(),drag.state,dragAction(e));
-      games[index].selected = null;games[index].holding=false;
+      const from = drag.state, action = dragAction(e);
       suppressClick = true; setTimeout(() => { suppressClick = false; },0);
       drag = null;
-      render();
-      persist();
+      if (!look().includes(index)) { // else another tab has changed this scene meanwhile, and its state stands
+        games[index] = C.apply(level(),from,action);
+        games[index].selected = null;games[index].holding=false;
+        render();
+        persist();
+      }
     }
     drag = null;
   });
   function cancelDrag(e) {
     if (!drag || e.pointerId !== drag.pointerId) return;
-    games[index] = drag.state; drag = null; render();
+    games[index] = drag.state; drag = null; render(); look();
   }
+  // While a piece is in the hand, no button and no key does anything else to the scene. Choosing another scene lets go of it.
+  window.addEventListener('click',e => { if (drag?.moved && e.target.closest('.workspace')) { e.preventDefault(); e.stopPropagation(); } },true);
   $('scene').addEventListener('pointercancel',cancelDrag);
   $('scene').addEventListener('lostpointercapture',cancelDrag);
   $('scene').addEventListener('pointerleave',e => { if (drag && !drag.captured) cancelDrag(e); });
   const arrows = { ArrowUp:[0,-24], ArrowDown:[0,24], ArrowLeft:[-24,0], ArrowRight:[24,0] };
   $('scene').addEventListener('keydown',e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || drag) return;
     const id = e.target.closest('[data-object]')?.dataset.object;
     if (!id) return;
     if (arrows[e.key]) {
@@ -288,6 +304,7 @@
   },true);
   let closing = false;
   window.addEventListener('pointerdown',e => {
+    if (closing && !e.isPrimary) { e.preventDefault(); e.stopPropagation(); return; } // a second finger belongs to the same press
     closing = $('level-picker').open && !$('level-picker').contains(e.target);
     if (closing) { e.preventDefault(); e.stopPropagation(); closePicker(); }
   },true);
@@ -299,8 +316,8 @@
   },true);
   // Another tab has played on: its scenes are shown here too, unless a piece is in the hand.
   function look() {
-    if (drag) return;
-    try { if (catchUp(stored()).length) render(); } catch { /* The page's own state stands. */ }
+    if (drag) return [];
+    try { const changed = catchUp(stored()); if (changed.length) render(); return changed; } catch { return []; /* The page's own state stands. */ }
   }
   window.addEventListener('storage',e => { if (e.key === PROGRESS) look(); });
   document.addEventListener('visibilitychange',() => { if (!document.hidden) look(); });
