@@ -95,11 +95,19 @@
       noHints: 'Every cell is filled without a reveal mark.', confirmed: 'The whole grid is correct.'
     }
   };
+  // On a first visit the language follows the vault page the player came from, or else the browser; a choice once made is kept.
+  function firstLanguage() {
+    try {
+      const from = new URL(document.referrer);
+      if (from.origin === location.origin) return from.pathname.includes('/hu/') ? 'hu' : 'en';
+    } catch { /* No page before this one. */ }
+    return /^hu\b/i.test(navigator.language || '') ? 'hu' : 'en';
+  }
   let storage;
   try { storage = window.localStorage; } catch { storage = null; }
   const prefRead = C.readStorage(storage, PREFS);
   const raw = prefRead.value;
-  const prefs = { language: raw?.language === 'en' ? 'en' : 'hu',
+  const prefs = { language: raw ? raw.language === 'en' ? 'en' : 'hu' : firstLanguage(),
     theme: ['light', 'dark'].includes(raw?.theme) ? raw.theme : 'system',
     last: { hu: typeof raw?.last?.hu === 'string' ? raw.last.hu : 'hu-01', en: typeof raw?.last?.en === 'string' ? raw.last.en : 'en-01' } };
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -143,6 +151,15 @@
     zoomLabels(); musicLabels();
     applyTheme();
   }
+  // The list of puzzles, with a tick for each one that is solved in this browser.
+  function picker() {
+    $('puzzle').replaceChildren(...puzzles.filter(p => p.lang === currentLanguage).map((p, i) => {
+      const own = p === game.puzzle ? game : new C.Game(p, C.readStorage(storage, C.keyFor(p)).value);
+      const option = document.createElement('option'); option.value = p.id;
+      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + p.title + (own.complete ? ' ✓' : '');
+      option.selected = p === game.puzzle; return option;
+    }));
+  }
   function loadPuzzle(id, language = currentLanguage) {
     if (game) save();
     currentLanguage = language;
@@ -154,11 +171,7 @@
     game = new C.Game(puzzle, saved.value);
     completedBefore = game.complete;
     labels();
-    $('puzzle').replaceChildren(...group.map((p, i) => {
-      const option = document.createElement('option'); option.value = p.id;
-      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + p.title;
-      option.selected = p.id === puzzle.id; return option;
-    }));
+    picker();
     text($('edition-number'), puzzle.id.slice(-2));
     text($('difficulty'), t(puzzle.difficulty));
     text($('phrase-hint'), puzzle.hint);
@@ -394,6 +407,7 @@
       text($('solved-detail'), t('confirmed') + ' ' + (game.revealed.size ? t('hintsUsed') + ': ' + game.revealed.size + '.' : t('noHints')));
       if (!completedBefore) { notice(t('allCorrect')); playView(false); }
     }
+    if (complete !== completedBefore) picker();
     completedBefore = complete;
   }
   function keepCellInView() {
@@ -402,6 +416,14 @@
     else if (box.right > bounds.right) scroll.scrollLeft += box.right - bounds.right + 4;
     if (box.top < bounds.top) scroll.scrollTop -= bounds.top - box.top + 4;
     else if (box.bottom > bounds.bottom) scroll.scrollTop += box.bottom - bounds.bottom + 4;
+  }
+  // Where the page itself scrolls, it follows the cell while you type on a keyboard, and the bar with the full clue stays
+  // above it. Presses on the page do not move it, so that no button slips away from under a finger.
+  function keepPageInView() {
+    if (playing) return;
+    const box = nodes[game.cell].button.getBoundingClientRect(), bar = document.querySelector('.clue-bar').getBoundingClientRect().height + 8;
+    const by = box.top < bar ? box.top - bar : box.bottom > window.innerHeight - 12 ? box.bottom - window.innerHeight + 12 : 0;
+    if (by) window.scrollBy({ top: by, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   function focusCell(enterPlay = true) {
     if (enterPlay && !game.complete) playView(true);
@@ -448,7 +470,7 @@
     else if (event.key === 'Home') action = () => game.select(game.entryId, game.entry.path[0]);
     else if (event.key === 'End') action = () => game.select(game.entryId, game.entry.path.at(-1));
     else if (Array.from(event.key).length === 1 && C.SINGLE.includes(C.normalise(event.key))) action = () => game.type(event.key);
-    if (action) { event.preventDefault(); act(action); }
+    if (action) { event.preventDefault(); act(action); keepPageInView(); }
   });
   $('check').addEventListener('click', () => {
     const result = game.check();
