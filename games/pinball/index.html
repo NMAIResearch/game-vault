@@ -124,7 +124,7 @@
   .total { font-size: min(46px, 13vw); line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; margin: 6px 0 2px; }
   .note { color: var(--muted); font-size: 13px; margin: 10px 0 0; white-space: pre-line; }
   .vault { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.4; }
-  .vault span { flex: 1 1 220px; } .vault a { color: var(--accent); font-size: 14px; padding: 12px 0; text-underline-offset: 3px; } .vault a[hidden] { display: none; }
+  .vault span { flex: 1 1 220px; } .vault a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: 14px; text-underline-offset: 3px; } .vault a[hidden] { display: none; }
   .sorry { max-width: 30em; margin: 0 auto; } #sorry .vault { justify-content: center; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   @media (max-height: 560px) and (min-width: 600px) { #menu .panel { width: min(780px, 94vw); max-width: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto auto 1fr auto; column-gap: 30px; align-items: start; } #menu h1 { grid-area: 1 / 1; font-size: 28px; } #menu .tag { grid-area: 2 / 1; margin-bottom: 6px; } #menu .steps { grid-area: 3 / 1 / 6 / 2; } #menu .steps li { margin: 4px 0; } #menu .keys-only, #menu .touch-only { grid-area: 1 / 2 / 4 / 3; } #menu .label { margin-top: 2px; } #menu .row { grid-area: 4 / 2; margin-top: 8px; } #menu .start { grid-area: 5 / 2; justify-content: flex-end; margin-top: 8px; } #menu .vault { grid-area: 6 / 1 / 7 / 3; margin-top: 6px; } }
