@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const C = window.WaterSort, levels = window.WaterSortLevels;
+  const C = window.WaterSort, levels = window.WaterSortLevels, WORDS = window.WaterSortWords;
   const $ = id => document.getElementById(id);
   const STORAGE = 'game-vault-water-sort-v1';
   const theme = window.WaterSortTheme;
@@ -9,19 +9,34 @@
   const PULSE_GAP = 400;
   const MUSIC = {src: 'music/quiet-margins.mp3', title: 'Quiet Margins'};
   const colours = [
-    {name:'sea blue', hex:'#7ebbd4', symbol:'●'},
-    {name:'coral', hex:'#e79788', symbol:'▲'},
-    {name:'gold', hex:'#e7c878', symbol:'◆'},
-    {name:'lavender', hex:'#b2a2d5', symbol:'■'},
-    {name:'mint', hex:'#8cc3a2', symbol:'✚'},
-    {name:'rose', hex:'#dba2be', symbol:'✦'},
-    {name:'apricot', hex:'#e7ad71', symbol:'≋'},
-    {name:'turquoise', hex:'#79c9c5', symbol:'○'}
+    {hex:'#7ebbd4', symbol:'●'},
+    {hex:'#e79788', symbol:'▲'},
+    {hex:'#e7c878', symbol:'◆'},
+    {hex:'#b2a2d5', symbol:'■'},
+    {hex:'#8cc3a2', symbol:'✚'},
+    {hex:'#dba2be', symbol:'✦'},
+    {hex:'#e7ad71', symbol:'≋'},
+    {hex:'#79c9c5', symbol:'○'}
   ];
   let session = C.newSession(levels[0], 0), finished = new Set();
   let symbols = false, sound = false, selected = null, hinted = null;
   let busy = false, hintPending = false, revision = 0, audio = null;
-  let saveAvailable = true, bootMessage = '';
+  let saveAvailable = true, bootMessage = '', language = 'en', message = ['welcome'], saveMessage = 'stays';
+  // The words of the language chosen; colour n by its name.
+  const t = (key, ...about) => typeof WORDS[language][key] === 'function' ? WORDS[language][key](...about) : WORDS[language][key];
+  const name = colour => WORDS[language].colours[colour];
+  // Until the player chooses a language, it follows the vault page they came from, or else the browser. Whoever has played here in English stays with it.
+  function firstLanguage(known, guessed = null) {
+    try {
+      const from = new URL(document.referrer), vault = new URL('../../', location.href);
+      if (from.origin === vault.origin && from.pathname.startsWith(vault.pathname)) {
+        const page = from.pathname.slice(vault.pathname.length);
+        if (/^hu\/((index|rate)\.html)?$/.test(page)) return 'hu';
+        if (/^((index|rate)\.html)?$/.test(page)) return 'en';
+      }
+    } catch (error) { /* No page before this one. */ }
+    return guessed || (!known && /^hu\b/i.test(navigator.language || '') ? 'hu' : 'en');
+  }
   let vibration = true, themeFallback = 'system', pulseTimer = 0, lastPulse = -Infinity, celebrationTimer = 0;
   let storedText = null;
   const player = $('music-player');
@@ -30,8 +45,12 @@
   try { storedText = known = localStorage.getItem(STORAGE); }
   catch (error) {
     saveAvailable = false;
-    bootMessage = 'A fresh puzzle is ready. Saving is unavailable in this browser.';
+    bootMessage = 'noStorage';
   }
+  // A language that was only guessed gives way to the vault page the player comes from next time (languageChosen: whether the button was pressed).
+  let languageChosen = false;
+  { const raw = parsed(storedText), kept = ['en', 'hu'].includes(raw?.language) ? raw.language : null;
+    languageChosen = Boolean(kept) && raw.languageChosen !== false; language = languageChosen ? kept : firstLanguage(Boolean(storedText), kept); }
   if (storedText) {
     let raw = null;
     try { if (storedText.length < 600000) raw = JSON.parse(storedText); }
@@ -45,28 +64,62 @@
     }
     if (saved) {
       session = saved.session;
-      bootMessage = 'Welcome back. Your colours are right where you left them.';
+      bootMessage = 'back';
     } else if (progress && raw.session === null) {
-      bootMessage = 'Your completed levels and preferences were restored. The previous puzzle reached the resume limit, so a fresh puzzle is ready.';
-    } else bootMessage = 'The saved puzzle could not be read. A fresh puzzle is ready.';
+      bootMessage = 'limit';
+    } else bootMessage = 'unread';
+  }
+
+  // A record that cannot be read whole is put aside, byte for byte, before anything is written over it. Where there is no room for that, it stays, and nothing is saved.
+  // Whole: reading it gives back exactly what stands in it. Earlier versions wrote fewer preferences.
+  function whole(raw) {
+    const p = C.restoreProgress(raw, levels), s = C.restoreSettings(raw), as = (key, ...values) => [undefined, ...values].includes(raw[key]);
+    return Boolean(p) && JSON.stringify([raw.finished, raw.symbols, raw.sound]) === JSON.stringify([p.finished, p.symbols, p.sound]) &&
+      as('vibration', s.vibration) && as('theme', s.theme) && as('language', 'en', 'hu') && as('languageChosen', true, false) && (raw.session === null || Boolean(C.restore(raw, levels)));
+  }
+  let checked = null; // the last record that was written, found whole or put aside here: it is not read through again
+  function putAside(text) {
+    if (text === null || text === checked) return;
+    if (whole(parsed(text))) { checked = text; return; }
+    let key = STORAGE + ':unread';
+    for (let n = 2; ![null, text].includes(localStorage.getItem(key)); n++) key = STORAGE + ':unread' + n;
+    localStorage.setItem(key, text); checked = text;
+  }
+
+  // The preferences as this page last read or wrote them. What another tab has chosen since is taken over, unless it was changed here too.
+  let themeKept = theme ? theme.choice() : themeFallback;
+  const preferences = () => ({symbols, sound, vibration, themeKept, language, languageChosen});
+  let agreed = preferences();
+  function adopt(raw) {
+    const mine = preferences(), settings = C.restoreSettings(raw), was = language;
+    if (mine.symbols === agreed.symbols) symbols = raw.symbols === true;
+    if (mine.sound === agreed.sound) sound = raw.sound === true;
+    if (mine.vibration === agreed.vibration) vibration = settings.vibration;
+    if (mine.themeKept === agreed.themeKept) themeKept = settings.theme; // seen here when the page is opened again
+    if (mine.language === agreed.language && mine.languageChosen === agreed.languageChosen && ['en', 'hu'].includes(raw.language) && raw.languageChosen !== false) { language = raw.language; languageChosen = true; }
+    if (language !== was) { translate(); renderMusic(); if (!busy) render(); }
   }
 
   function parsed(text) {
     try { return text && text.length < 600000 ? JSON.parse(text) : null; } catch (error) { return null; }
   }
 
-  // Shows what another tab has saved since, so that both go on from the same place.
+  // Shows what another tab has saved since, so that both go on from the same place. True when the puzzle here is another one now. Moves that could not be saved here stay.
+  let unsaved = false;
   function catchUp() {
-    if (busy) return;
+    if (busy) return false;
     let text = null;
-    try { text = localStorage.getItem(STORAGE); } catch (error) { return; }
-    if (text === null || text === known) return;
+    try { text = localStorage.getItem(STORAGE); } catch (error) { return false; }
+    if (text === null || text === known) return false;
     const raw = parsed(text), progress = C.restoreProgress(raw, levels), saved = C.restore(raw, levels);
-    if (!progress) return;
+    if (!progress) return false;
     known = text; progress.finished.forEach(level => finished.add(level));
-    symbols = progress.symbols; sound = progress.sound; vibration = C.restoreSettings(raw).vibration;
-    if (saved) { stopCelebration(); cancelHint(); $('restart-dialog').close(); selected = null; session = saved.session; say('This puzzle went on in another tab. Here it is.'); }
+    adopt(raw); agreed = preferences();
+    // Where the puzzle is the same, the other tab has only changed a preference, and nothing here is disturbed.
+    const other = !unsaved && saved && JSON.stringify(saved.session) !== JSON.stringify(session);
+    if (other) { stopCelebration(); cancelHint(); $('restart-dialog').close(); selected = null; session = saved.session; say('elsewhere'); }
     render();
+    return Boolean(other);
   }
 
   // A change of a preference (progress: false) leaves the puzzle as another tab has saved it since.
@@ -74,19 +127,36 @@
     const resumeLimited = session.history.length >= 5000;
     try {
       const now = localStorage.getItem(STORAGE), raw = now !== known ? parsed(now) : null, other = C.restoreProgress(raw, levels);
-      if (other) other.finished.forEach(level => finished.add(level));
-      const theirs = !progress && other && C.restore(raw, levels);
+      putAside(now);
+      if (other) { other.finished.forEach(level => finished.add(level)); adopt(raw); }
+      const theirs = !progress && !unsaved && other && C.restore(raw, levels);
       const text = JSON.stringify({version:1, session:theirs ? theirs.session : resumeLimited ? null : session, finished:[...finished], symbols, sound,
-        vibration, theme: theme ? theme.choice() : themeFallback});
-      localStorage.setItem(STORAGE, text); if (!theirs) known = text; // else catchUp still has something to show
-      saveAvailable = true;
-    } catch (error) { saveAvailable = false; }
-    $('save-status').textContent = !saveAvailable ? 'Saving unavailable. You can still play.'
-      : resumeLimited ? 'Completed levels and preferences saved. This long puzzle cannot resume after reload.'
-      : 'Progress saved in this browser.';
+        vibration, theme: themeKept, language, languageChosen});
+      localStorage.setItem(STORAGE, text); checked = text; if (!theirs) known = text; // else catchUp still has something to show
+      saveAvailable = true; unsaved = false; agreed = preferences();
+    } catch (error) { saveAvailable = false; unsaved ||= progress; }
+    saveMessage = !saveAvailable ? 'unsaved' : resumeLimited ? 'tooLong' : 'saved';
+    $('save-status').textContent = t(saveMessage);
   }
 
-  function say(message) { $('status').textContent = message; }
+  // Names a sentence and what it is about, so that it can be said again in the other language. A colour is given as {colour}.
+  function say(...what) { message = what; repeat(); }
+  function repeat() { $('status').textContent = t(message[0], ...message.slice(1).map(x => typeof x === 'object' ? name(x.colour) : x)); }
+
+  function translate() {
+    document.documentElement.lang = language;
+    document.querySelector('meta[name="description"]').content = t('description');
+    document.querySelectorAll('[data-t]').forEach(node => { node.textContent = t(node.dataset.t); });
+    document.querySelectorAll('[data-html]').forEach(node => { node.innerHTML = t(node.dataset.html); });
+    document.querySelectorAll('[data-label]').forEach(node => node.setAttribute('aria-label', t(node.dataset.label)));
+    document.querySelectorAll('[data-tip]').forEach(node => { node.title = t(node.dataset.tip); });
+    $('language').textContent = t('other'); $('language').lang = t('otherCode');
+    labelLevels();
+    $('save-status').textContent = t(saveMessage);
+    repeat();
+  }
+
+  function labelLevels() { [...$('level-grid').children].forEach((button, i) => button.setAttribute('aria-label', t('levelLabel', i + 1, levels[i].colours, finished.has(i)))); }
 
   function cancelHint() {
     revision++; hinted = null; hintPending = false;
@@ -168,7 +238,7 @@
         osc.start(start); osc.stop(start + .25);
       });
     } catch (error) {
-      sound = false; save(false); renderPreferences(); say('Sound is unavailable. The puzzle is ready to play.');
+      sound = false; save(false); renderPreferences(); say('noSound');
     }
   }
 
@@ -176,10 +246,10 @@
   // source is set on the first press, so nothing is downloaded before it; the choice lasts for this visit only.
   function renderMusic() {
     $('music').setAttribute('aria-pressed', String(musicWanted));
-    $('music').innerHTML = '<span aria-hidden="true">♪</span> Music ' + (musicWanted ? 'on' : 'off');
-    $('music').title = musicWanted ? 'Stop the music' : 'Play ' + MUSIC.title + ' once';
+    $('music').innerHTML = '<span aria-hidden="true">♪</span> ' + t('music', musicWanted);
+    $('music').title = t('musicTip', musicWanted, MUSIC.title);
     const line = $('music-title');
-    const html = musicUnavailable ? 'Music is unavailable. Press the music button to try again.'
+    const html = musicUnavailable ? t('musicMissing')
       : musicPlaying ? '<span aria-hidden="true">♪</span> ' + MUSIC.title : '';
     if (line.innerHTML !== html) line.innerHTML = html;
     line.hidden = !html;
@@ -207,16 +277,16 @@
     document.body.classList.toggle('show-symbols', symbols);
     $('symbols').setAttribute('aria-pressed', String(symbols));
     $('sound').setAttribute('aria-pressed', String(sound));
-    $('sound').innerHTML = '<span aria-hidden="true">♫</span> Sound ' + (sound ? 'on' : 'off');
+    $('sound').innerHTML = '<span aria-hidden="true">♫</span> ' + t('sound', sound);
     $('vibration').hidden = !canVibrate;
     $('vibration').setAttribute('aria-pressed', String(vibration));
-    $('vibration').innerHTML = '<span aria-hidden="true">∿</span> Vibration ' + (vibration ? 'on' : 'off');
+    $('vibration').innerHTML = '<span aria-hidden="true">∿</span> ' + t('vibration', vibration);
     $('theme').hidden = !theme;
     if (theme) {
       const target = theme.current() === 'day' ? 'night' : 'day';
-      $('theme').innerHTML = target === 'day' ? '<span aria-hidden="true">☀</span> Day' : '<span aria-hidden="true">☾</span> Night';
-      $('theme').setAttribute('aria-label', 'Switch to ' + target + ' theme');
-      $('theme').title = 'Switch to ' + target + ' theme';
+      $('theme').innerHTML = '<span aria-hidden="true">' + (target === 'day' ? '☀' : '☾') + '</span> ' + t(target);
+      $('theme').setAttribute('aria-label', t(target === 'day' ? 'toDay' : 'toNight'));
+      $('theme').title = t(target === 'day' ? 'toDay' : 'toNight');
     }
   }
 
@@ -233,8 +303,8 @@
 
   function render() {
     const won = C.won(session.board);
-    $('level-title').textContent = 'Level ' + String(session.level + 1).padStart(2, '0');
-    $('chapter').textContent = session.level < 8 ? 'FIRST DROPS' : session.level < 22 ? 'FIND YOUR FLOW' : session.level < 36 ? 'DEEPER WATERS' : 'A SEA OF COLOUR';
+    $('level-title').textContent = t('level', String(session.level + 1).padStart(2, '0'));
+    $('chapter').textContent = t('chapters')[session.level < 8 ? 0 : session.level < 22 ? 1 : session.level < 36 ? 2 : 3];
     $('moves').textContent = session.moves;
     $('sorted').textContent = session.board.filter(C.complete).length;
     $('total').textContent = ' / ' + levels[session.level].colours;
@@ -257,17 +327,15 @@
       button.classList.toggle('hint-from', hinted?.[0] === i);
       button.classList.toggle('hint-to', hinted?.[1] === i);
       button.setAttribute('aria-pressed', String(selected === i));
-      button.setAttribute('aria-label', 'Tube ' + (i + 1) + ': ' + (tube.length
-        ? tube.slice().reverse().map(c => colours[c].name).join(', ') + ', top to bottom. ' + (C.complete(tube) ? 'Sorted.' : (4 - tube.length) + ' spaces.')
-        : 'empty. 4 spaces.'));
+      button.setAttribute('aria-label', t('tube', i + 1, tube.slice().reverse().map(name), C.complete(tube)));
       fillWater(button.querySelector('.water'), tube);
       button.querySelector('.tube-number').textContent = String(i + 1).padStart(2, '0');
     });
     $('undo').disabled = busy || !session.history.length;
     $('hint').disabled = busy || won || hintPending;
-    $('hint').querySelector('span:not(.action-icon)').textContent = hintPending ? 'Thinking…' : 'Hint';
+    $('hint').querySelector('span:not(.action-icon)').textContent = t(hintPending ? 'thinking' : 'hint');
     $('extra').disabled = busy || won || Boolean(session.extra);
-    $('extra').querySelector('span:not(.action-icon)').textContent = session.extra ? 'Tube added' : 'Spare tube';
+    $('extra').querySelector('span:not(.action-icon)').textContent = t(session.extra ? 'spareAdded' : 'spare');
     $('restart-open').disabled = busy;
     $('levels-open').disabled = busy;
     $('next').disabled = busy;
@@ -275,9 +343,9 @@
     $('instructions').hidden = won && !busy;
     board.setAttribute('aria-describedby', won && !busy ? 'status' : 'instructions status');
     if (won) {
-      $('win-title').textContent = session.level === levels.length - 1 ? 'A lovely place to finish.' : 'Beautifully sorted.';
-      $('win-detail').textContent = session.moves + ' pours, and everything in its place.';
-      $('next').innerHTML = session.level === levels.length - 1 ? 'Explore the levels <span aria-hidden="true">▦</span>' : 'Next level <span aria-hidden="true">→</span>';
+      $('win-title').textContent = t(session.level === levels.length - 1 ? 'wonLast' : 'won');
+      $('win-detail').textContent = t('wonDetail', session.moves, levels[session.level].fewest, Boolean(session.extra));
+      $('next').innerHTML = session.level === levels.length - 1 ? t('explore') + ' <span aria-hidden="true">▦</span>' : t('next') + ' <span aria-hidden="true">→</span>';
     }
     renderPreferences();
   }
@@ -312,20 +380,20 @@
 
   async function selectTube(index) {
     if (busy) return;
-    const was = known; catchUp(); if (known !== was) return; // the board has just changed under the finger
-    if (C.won(session.board)) { say('All sorted. Choose the next level when you’re ready.'); return; }
+    if (catchUp()) return; // the board has just changed under the finger
+    if (C.won(session.board)) { say('allSorted'); return; }
     const tube = session.board[index];
     if (selected === null) {
-      if (!tube.length) { say('Choose a tube with some colour in it first.'); return; }
+      if (!tube.length) { say('chooseFull'); return; }
       cancelHint(); selected = index; render();
-      say('Tube ' + (index+1) + ' selected. Choose matching ' + colours[tube.at(-1)].name + ' or an empty tube.'); return;
+      say('selected', index + 1, {colour: tube.at(-1)}); return;
     }
-    if (selected === index) { selected = null; cancelHint(); render();say('Selection cleared.');return; }
+    if (selected === index) { selected = null; cancelHint(); render();say('cleared');return; }
     const from = selected, oldBoard = session.board, count = C.amount(oldBoard, from, index);
     const next = C.step(session, from, index);
     if (!next) {
       const button = $('board').children[index];button.classList.remove('invalid');void button.offsetWidth;button.classList.add('invalid');
-      say(tube.length === 4 ? 'That tube is full. Choose a tube with some space.' : 'The top colours need to match. An empty tube works too.');
+      say(tube.length === 4 ? 'full' : 'mismatch');
       pulse('refused');return;
     }
     const colour = oldBoard[from].at(-1);
@@ -342,7 +410,7 @@
       if (returnFocus && (document.activeElement === document.body || document.activeElement === $('board').children[index])) {
         (C.won(session.board) ? $('next') : $('board').children[index]).focus({preventScroll:true});
       }
-      say(C.won(session.board) ? 'Level complete. Beautifully sorted!' : 'Poured ' + count + ' ' + (count===1?'layer':'layers') + ' of ' + colours[colour].name + '.');
+      if (C.won(session.board)) say('complete'); else say('poured', count, {colour});
       if (C.won(session.board)) {
         showWin(); celebrate(); pulse('win');
       }
@@ -355,7 +423,7 @@
 
   function startLevel(index) {
     stopCelebration(); cancelHint(); selected = null; session = C.newSession(levels[index],index);
-    render();save();say('A fresh puzzle. Start with whichever colour catches your eye.');
+    render();save();say('fresh');
     $('board').children[0].focus({preventScroll:true});
     $('board').children[0].scrollIntoView({block:'nearest', behavior:glide()});
   }
@@ -368,10 +436,10 @@
       levels.forEach((level, i) => {
         const button = document.createElement('button');button.type='button';button.textContent=String(i+1).padStart(2,'0');
         button.className = (i===session.level?'current ':'') + (finished.has(i)?'finished':'');
-        button.setAttribute('aria-label','Level '+(i+1)+', '+level.colours+' colours'+(finished.has(i)?', completed':''));
         if (i===session.level) button.setAttribute('aria-current','true');
         button.addEventListener('click',()=>{$('levels-dialog').close();startLevel(i);});grid.append(button);
       });
+      labelLevels();
     }
     $(id).showModal();
   }
@@ -380,7 +448,7 @@
     if (busy || hintPending || C.won(session.board)) return;
     const returnFocus = document.activeElement === $('hint');
     cancelHint();selected=null;hintPending=true;
-    const token=revision;render();say('Finding a way through the colours…');
+    const token=revision;render();say('searching');
     const focusTarget = returnFocus ? $('board').children[0] : null;
     if (focusTarget) focusTarget.focus({preventScroll:true});
     let path=null;
@@ -406,38 +474,37 @@
     if(path?.length){
       hinted=path[0];selected=path[0][0];render();
       if (focusTarget && document.activeElement === focusTarget) $('board').children[path[0][0]].focus({preventScroll:true});
-      say('Try tube '+(path[0][0]+1)+' → tube '+(path[0][1]+1)+'. Tap the highlighted destination to pour.');
+      say('tryThis',path[0][0]+1,path[0][1]+1);
     }else{
       render();
-      say(result?.status==='unsolvable'
-        ? (session.extra ? 'This arrangement has no solution. Undo a pour or restart.' : 'This arrangement has no solution. Undo a pour, restart, or use the free spare tube.')
-        : (session.extra ? 'No hint found within this search. Try Undo or restart.' : 'No hint found within this search. Try Undo or the free spare tube.'));
+      say(result?.status==='unsolvable'?'dead':'noHint',Boolean(session.extra));
     }
   }
 
   $('undo').addEventListener('click',()=>{
-    if(busy)return;
+    if(busy||catchUp())return;
     const previous=C.undo(session);if(!previous)return;
     const returnFocus = document.activeElement === $('undo');
     const panelHadFocus = Boolean(document.activeElement?.closest('.game-panel'));
-    stopCelebration();cancelHint();selected=null;session=previous;render();save();say('One step back. Take another look.');
+    stopCelebration();cancelHint();selected=null;session=previous;render();save();say('undone');
     const focusNow = document.activeElement;
     if (panelHadFocus && ((returnFocus && $('undo').disabled) || !focusNow || focusNow === document.body ||
         !focusNow.isConnected || !focusNow.getClientRects().length)) $('board').children[0].focus({preventScroll:true});
   });
   $('extra').addEventListener('click',()=>{
-    if(busy)return;const next=C.addTube(session);if(!next)return;
+    if(busy||catchUp())return;const next=C.addTube(session);if(!next)return;
     const returnFocus = document.activeElement === $('extra');
-    cancelHint();selected=null;session=next;render();save();say('A little more breathing room. Your spare tube is ready.');
+    cancelHint();selected=null;session=next;render();save();say('spareReady');
     if (returnFocus) $('board').lastElementChild.focus({preventScroll:true});
   });
   $('hint').addEventListener('click',hint);
   $('next').addEventListener('click',()=>{if(!busy){if(session.level===levels.length-1)openDialog('levels-dialog');else startLevel(session.level+1);}});
   $('help-open').addEventListener('click',()=>openDialog('help'));
   $('levels-open').addEventListener('click',()=>openDialog('levels-dialog'));
-  $('restart-open').addEventListener('click',()=>openDialog('restart-dialog'));
-  $('restart-confirm').addEventListener('click',()=>{$('restart-dialog').close();startLevel(session.level);});
+  $('restart-open').addEventListener('click',()=>{if(!catchUp())openDialog('restart-dialog');});
+  $('restart-confirm').addEventListener('click',()=>{if(catchUp())return;$('restart-dialog').close();startLevel(session.level);});
   document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>$(button.dataset.close).close()));
+  $('language').addEventListener('click',()=>{language=language==='en'?'hu':'en';languageChosen=true;translate();render();renderMusic();save(false);});
   $('symbols').addEventListener('click',()=>{symbols=!symbols;renderPreferences();save(false);});
   $('sound').addEventListener('click',()=>{sound=!sound;renderPreferences();save(false);if(sound)tone();});
   $('music').addEventListener('click',toggleMusic);
@@ -446,13 +513,13 @@
   player.addEventListener('ended',()=>{if(musicWanted)stopMusic();});
   player.addEventListener('error',()=>{if(player.error&&musicWanted)stopMusic(true);});
   $('vibration').addEventListener('click',()=>{vibration=!vibration;if(!vibration)stopPulses();renderPreferences();save(false);});
-  $('theme').addEventListener('click',()=>{if(!theme)return;theme.toggle();renderPreferences();save(false);});
+  $('theme').addEventListener('click',()=>{if(!theme)return;theme.toggle();themeKept=theme.choice();renderPreferences();save(false);});
   if(theme)theme.follow(renderPreferences);
   document.addEventListener('keydown',event=>{
     if(document.querySelector('dialog[open]')||event.altKey||event.ctrlKey||event.metaKey||event.repeat)return;
     if(event.target.isContentEditable || event.target.closest('input,textarea,select,[role="textbox"]'))return;
     const key=event.key.toLowerCase();
-    if(key==='escape'){cancelHint();selected=null;render();say('Selection cleared.');}
+    if(key==='escape'){cancelHint();selected=null;render();say('cleared');}
     else if(['u','h','r'].includes(key) && event.target.closest('.game-panel')){
       event.preventDefault();$(key==='u'?'undo':key==='h'?'hint':'restart-open').click();
     } else if(event.target.dataset.tube!==undefined&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)){
@@ -466,8 +533,8 @@
   window.addEventListener('pagehide',()=>{stopPulses();if(audio)audio.suspend().catch(()=>{});});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPulses();if(audio)audio.suspend().catch(()=>{});}else catchUp();});
   if(C.won(session.board))finished.add(session.level);
-  render();renderMusic();
-  $('save-status').textContent=saveAvailable?'Progress stays in this browser.':'Saving unavailable. You can still play.';
+  saveMessage=saveAvailable?'stays':'unsaved';
+  translate();render();renderMusic();
   if(bootMessage)say(bootMessage);
   if(C.won(session.board))showWin();
 })();
