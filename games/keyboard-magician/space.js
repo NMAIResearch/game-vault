@@ -438,9 +438,11 @@ void main() {
     const drop = (x) => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); };
     const probe = target(4, 4), usable = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; drop(probe); if (!usable) return null;
     const P = {}, SOURCES = { paint: [QUAD, PAINT], sky: [QUAD, SKY], hole: [QUAD, HOLE], stream: [QUAD, STREAM], star: [STARV, DOT], dust: [DUST, DOT], trail: [TRAILV, TRAILF], range: [QUAD, RANGE], land: [QUAD, LAND], air: [QUAD, AIR], spark: [SPARKV, DOT], fly: [FLYV, FLYF], down: [QUAD, DOWN], up: [QUAD, UP], show: [QUAD, SHOW] };
-    for (const k in SOURCES) Object.defineProperty(P, k, { configurable: true, get() { const pr = finish(begin(k)); Object.defineProperty(P, k, { value: pr }); return pr; } });
+    const lazy = (k) => Object.defineProperty(P, k, { configurable: true, get() { const pr = finish(begin(k)); Object.defineProperty(P, k, { value: pr }); return pr; } });
+    for (const k in SOURCES) lazy(k);
+    const define = (k, vs, fs) => { if (!SOURCES[k]) { SOURCES[k] = [vs, fs]; lazy(k); } };
     // Begins everything a background needs and tells whether all of it is there.
-    const able = (d) => { const all = ["paint", "down", "up", "show", ...(d.land ? ["range", "land", "air", "spark", "fly"] : ["sky", "hole", "stream", "star", "dust", "trail"])]; all.forEach(begin); return !later || all.every((k) => gl.getProgramParameter(begun[k].p, later.COMPLETION_STATUS_KHR)); };
+    const able = (d) => { const all = ["paint", "down", "up", "show", ...(d.place ? own(d).needs(d) : d.land ? ["range", "land", "air", "spark", "fly"] : ["sky", "hole", "stream", "star", "dust", "trail"])]; all.forEach(begin); return !later || all.every((k) => gl.getProgramParameter(begun[k].p, later.COMPLETION_STATUS_KHR)); };
     const empty = gl.createVertexArray(), bind = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); return unit; };
     const full = () => { gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     const into = (x) => { gl.bindFramebuffer(gl.FRAMEBUFFER, x ? x.f : null); gl.viewport(0, 0, x ? x.w : canvas.width, x ? x.h : canvas.height); };
@@ -453,11 +455,13 @@ void main() {
       gl.deleteFramebuffer(x.f); return x.t;
     })());
     const tables = new Map(), made = new Map(); let S = null, land = null, job = null;
+    // The songs' own places live in a file of their own (places.js), which is fetched only when one is shown.
+    let places = null; const own = (d) => (places ||= d.engine({ gl, P, define, set, target, drop, into, full, bind, cloud, pattern, empty }));
     const frameOf = (tilt, roll = 0) => { const e = (tilt * Math.PI) / 180, r = (roll * Math.PI) / 180, X = [1, 0, 0], Y = [0, Math.cos(e), -Math.sin(e)], m = (x, y) => X.map((v, i) => v * x + Y[i] * y); return { uC: [0, Math.sin(e), Math.cos(e)], uR: m(Math.cos(r), Math.sin(r)), uUp: m(-Math.sin(r), Math.cos(r)) }; };
 
     // The points of a look are made once, as many as the quality asks for; this can be done ahead of time.
     function ready(d, share = 1) {
-      if (d.land) return;
+      if (d.land || d.place) return;
       const n = Math.round(d.dust.count * share), old = made.get(d.id); if (old && old[0].n >= n) return; if (old) old[0].free();
       made.set(d.id, [cloud(dust(d.dust.seed, n, d.dust.fingers, d.dust.share, d.dust.span)), old ? old[1] : cloud(trails(d.trails.seed, d.trails.count, d.trails.wide, d.dust.span), true)]);
     }
@@ -466,8 +470,8 @@ void main() {
       if (S) { [S.hdr, ...S.steps, ...S.pics].forEach(drop); if (S.sky) drop(S.sky); gl.deleteTexture(S.black); }
       const w = Math.max(16, Math.round(W * k)), h = Math.max(16, Math.round(H * k)); if (!detail.keep) { canvas.width = w; canvas.height = h; } job = null;
       const steps = []; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); steps.push(target(a, b)); }
-      S = { d, w, h, k, hdr: target(w, h), sky: d.land ? null : target(w, h), steps, pics: detail.keep ? [0, 1].map(() => target(w, h, gl.RGBA8, gl.UNSIGNED_BYTE)) : [], at: 0, count: 0, mix: 1, samples: detail.samples || 2, black: texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4), gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE), head: d.head ? [h - d.head[0] * k, h - d.head[1] * k, d.head[2]] : [0, 1, 1] };
-      if (d.land) layHills(d, detail); else layHoles(d, detail);
+      S = { d, w, h, k, hdr: target(w, h), sky: d.land || d.place ? null : target(w, h), steps, pics: detail.keep ? [0, 1].map(() => target(w, h, gl.RGBA8, gl.UNSIGNED_BYTE)) : [], at: 0, count: 0, mix: 1, samples: detail.samples || 2, black: texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4), gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE), head: d.head ? [h - d.head[0] * k, h - d.head[1] * k, d.head[2]] : [0, 1, 1] };
+      if (d.place) { S.dark = [-1e5, -1e5, 1]; own(d).lay(S, d, detail); } else if (d.land) layHills(d, detail); else layHoles(d, detail);
     }
     function layHoles(d, detail) {
       [0, 1, 2].forEach(pattern); const { w, h, k, sky } = S, L = paths(d.distance), at = (p) => [p[0] * k, h - p[1] * k];
@@ -502,6 +506,7 @@ void main() {
     }
     // Adds one sample to the landscape if it still lacks some, and tells whether it did.
     function refine() {
+      if (S && S.d.place) return places.refine(S);
       if (!S || !S.d.land || land.n >= land.want) return false;
       into(land); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(P.land.p); set(P.land, { ...S.view, tRange: bind(0, land.range.t), uSpan: land.span, uMoonR: S.moon, uJit: [((0.5 + land.n * 0.754877666) % 1) - 0.5, ((0.5 + land.n * 0.569840291) % 1) - 0.5] }); full(); land.n++; return true;
     }
@@ -512,7 +517,7 @@ void main() {
       const { w, h, d } = S, list = [() => { into(S.hdr); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }];
       // Draws only one of several strips of the picture.
       const strip = (i, n, draw) => () => { into(S.hdr); if (n > 1) { const a = Math.floor((h * i) / n); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, a, w, Math.floor((h * (i + 1)) / n) - a); } draw(); gl.disable(gl.SCISSOR_TEST); };
-      if (d.land) hills(list, strip, time, pulse, parts); else holes(list, strip, time, pulse, samples, parts);
+      if (d.place) places.steps(S, list, strip, time, parts); else if (d.land) hills(list, strip, time, pulse, parts); else holes(list, strip, time, pulse, samples, parts);
       const chain = [S.hdr, ...S.steps];
       // Glow: shrink step by step, then add the steps back from the widest to the finest.
       list.push(() => { gl.disable(gl.BLEND); gl.useProgram(P.down.p); for (let i = 1; i < chain.length; i++) { const s = chain[i - 1]; into(chain[i]); set(P.down, { t: bind(0, s.t), px: [1 / s.w, 1 / s.h], cut: i === 1 ? 0.5 : 0 }); full(); } });
@@ -598,6 +603,6 @@ void main() {
       flow: { start: 0.9, heart: [0, 1, 0, 1], glow: [0.5, 1.2, 0.004], birth: [0.5, 0.7, 1.0], way: [0.56, 0.54, 1.0], fall: [0.60, 0.44, 1.0] },
       dust: { seed: 37, count: 320000, span: 4.6, fingers: 420, share: 0.7, bright: wide ? 0.57 : 0.3 }, trails: { seed: 53, count: 260, wide: 1.6, bright: wide ? 0.7 : 0.35 } }) },
   };
-  return { create, paths, scene, LOOKS, NS, NP, NU, PMAX, UMAX };
+  return { create, paths, scene, LOOKS, NS, NP, NU, PMAX, UMAX, GLSL: { HEAD, QUAD, NOISE, FLAT, DOT } };
 })();
 if (typeof module !== "undefined") module.exports = Space;

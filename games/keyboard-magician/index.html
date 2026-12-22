@@ -47,14 +47,52 @@
   .seg button, .btn { font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
   .seg button[aria-pressed="true"] { border-color: var(--accent); background: rgba(159, 216, 255, 0.14); }
   .row { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+  [data-look]:disabled { opacity: 0.55; cursor: default; }
   .opt { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--ink); }
-  #buzzOption[hidden] { display: none; }
+  #buzzOption[hidden] { display: none; } #buzzOption { flex-wrap: nowrap; } #buzzOption input { flex: none; }
   .opt input[type="range"] { width: 130px; accent-color: var(--accent); }
   .opt input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
   .opt output { color: var(--muted); font-size: 13px; min-width: 4.2em; }
   .start { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
   .btn.primary { background: linear-gradient(180deg, #c6e9ff, #8fc9f5); color: #071226; border: 0; font-weight: 650; padding: 11px 28px; font-size: 16px; }
   .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+  /* The start screen: the chosen song's place stands open; beside it, on narrow screens below it, the shelf of songs. */
+  .home { display: block; align-items: stretch; justify-content: stretch; padding: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(170, 195, 255, 0.35) transparent; }
+  .home > * { padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px)); }
+  .mast { padding-top: calc(14px + env(safe-area-inset-top, 0px)); text-shadow: 0 1px 10px rgba(0, 0, 10, 0.9); }
+  .mast h1 { font-size: 19px; letter-spacing: 0.02em; }
+  .mast .tag { margin: 0; font-size: 13px; color: #cfd8f5; }
+  .now { height: 27vh; height: 27svh; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; padding-bottom: 14px; text-shadow: 0 1px 14px rgba(0, 0, 10, 0.95), 0 0 3px rgba(0, 0, 10, 0.9); background: linear-gradient(180deg, rgba(8, 11, 28, 0) 30%, rgba(8, 11, 28, 0.55)); }
+  .now h2 { font-size: clamp(27px, 7.4vw, 46px); line-height: 1.08; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+  .now p { margin: 5px 0 0; font-size: 14.5px; color: #dde4fb; }
+  #seenLine { color: #ffe7a8; } #seenLine:empty { display: none; }
+  .pick, .shelf { background: rgba(8, 11, 28, 0.90); }
+  .pick { border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding-top: 2px; }
+  .shelf { padding-top: 6px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); min-height: 60vh; }
+  #tally { margin: 0 0 10px; color: #ffe7a8; } #tally:empty { display: none; }
+  .shelf h2.label { font-weight: 400; margin-top: 16px; } .hint { text-transform: none; letter-spacing: 0; }
+  .home .start { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; margin: 0; padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(10, 14, 34, 0.97); border-top: 1px solid var(--line); flex-wrap: nowrap; }
+  .home .start .btn.primary { min-height: 48px; padding: 11px 34px; }
+  .chosen { flex: 1; min-width: 0; } #barSong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .chosen .best { font-size: 13px; line-height: 1.3; }
+  .home details { border-top: 1px solid var(--line); margin-top: 16px; } .home details + details { margin-top: 0; }
+  .home summary { cursor: pointer; padding: 13px 0; min-height: 48px; color: var(--ink); font-weight: 600; } .home details[open] { padding-bottom: 12px; }
+  .group-tracks { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); }
+  .track { padding: 0 0 9px; overflow: hidden; border-radius: 14px; background: rgba(255, 255, 255, 0.045); position: relative; }
+  .track b, .track span { padding: 0 11px; } .track b { font-size: 14.5px; line-height: 1.25; margin-top: 8px; } .track span { font-size: 12px; margin-top: 2px; }
+  .pic { display: block; position: relative; aspect-ratio: 16 / 9; background: #0b1024 url("covers-asleep.webp?42ed7df5") var(--at) / 600% 300%; }
+  .pic::after { content: ""; position: absolute; inset: 0; background: url("covers-awake.webp?97a3b3e2") var(--at) / 600% 300%; opacity: var(--lit); }
+  @media (min-width: 760px), (min-width: 560px) and (max-height: 500px) {
+    .home { display: grid; grid-template-columns: minmax(300px, 46%) 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "mast now" "shelf now" "shelf pick" "shelf start"; overflow: hidden; }
+    .home > * { padding-left: 26px; padding-right: 26px; }
+    .mast { grid-area: mast; background: rgba(8, 11, 28, 0.80); padding-top: 20px; padding-bottom: 8px; } .mast h1 { font-size: 24px; } .mast .tag { font-size: 14px; }
+    .shelf { grid-area: shelf; min-height: 0; padding-bottom: 26px; overflow: hidden auto; background: rgba(8, 11, 28, 0.80); scrollbar-width: thin; scrollbar-color: rgba(170, 195, 255, 0.35) transparent; }
+    .now { grid-area: now; height: auto; min-height: 0; padding-bottom: 18px; background: linear-gradient(180deg, rgba(8, 11, 28, 0) 46%, rgba(8, 11, 28, 0.60)); } .now p { font-size: 16px; }
+    .pick { grid-area: pick; background: linear-gradient(180deg, rgba(8, 11, 28, 0.60), rgba(8, 11, 28, 0.74)); border: 0; border-radius: 0; padding-top: 6px; }
+    .home .start { grid-area: start; position: static; min-width: 0; background: rgba(8, 11, 28, 0.74); border: 0; padding-top: 16px; padding-bottom: 24px; justify-content: flex-start; flex-direction: row-reverse; }
+    .home .start .btn.primary { padding: 13px 52px; font-size: 18px; } #barSong { display: none; } .chosen .best { font-size: 14px; }
+    .pick .seg button { background: rgba(10, 14, 34, 0.55); } .pick .seg button[aria-pressed="true"] { background: rgba(96, 150, 200, 0.42); }
+  }
+  @media (max-height: 500px) { .home > * { padding-left: 14px; padding-right: 14px; } .mast { padding-top: 8px; } .mast .tag { display: none; } .pick .label { margin: 6px 0 4px; } .home .start { padding-top: 8px; padding-bottom: 8px; } .now h2 { font-size: 26px; } }
   .how { margin-top: 14px; color: var(--muted); font-size: 13.5px; }
   .jam-hold { float: right; width: 300px; max-width: 100%; height: auto; margin: 0 0 6px; }
   kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; margin: 0 1px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); font: 600 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; color: var(--ink); }
@@ -77,11 +115,7 @@
     .opt { max-width: 100%; flex-wrap: wrap; }
     .panel { padding: 18px 16px 14px; }
     .tracks { gap: 12px; }
-    .group-tracks { grid-template-columns: 1fr 1fr; gap: 8px; }
-    .track { padding: 9px 11px; }
-    .track b { font-size: 14.5px; }
-    .track span { font-size: 11.5px; }
-    .start { position: sticky; bottom: -14px; margin: 14px -16px -14px; padding: 10px 16px 12px; background: rgba(12, 18, 42, 0.97); border-top: 1px solid var(--line); }
+    .group-tracks { grid-template-columns: 1fr 1fr; gap: 10px; }
   }
 </style>
 </head>
@@ -91,51 +125,68 @@
 <div id="beatTriggers" class="beat-triggers" role="group" aria-label="Beat triggers" hidden></div>
 <button type="button" id="hudPause" class="hud-pause" aria-label="Pause" hidden>II</button>
 
-<div id="menu" class="overlay">
-  <div class="panel" role="dialog" aria-labelledby="title">
+<div id="menu" class="overlay home">
+  <header class="mast">
     <h1 id="title">Keyboard Magician</h1>
-    <p class="tag">Play recorded songs with keys or taps. Choose four-lane Jam or Six Strings.</p>
-    <div class="label" id="lookLabel">Background<span class="keys-only"> (V changes it while you play)</span></div>
-    <div class="seg looks" role="group" aria-labelledby="lookLabel">
-      <button type="button" data-look="hills">Moonlit hills</button>
-      <button type="button" data-look="bigbang">Big bang</button>
-      <button type="button" data-look="twin">Twin holes</button>
-      <label class="opt"><input type="checkbox" data-move> Movement</label>
-    </div>
-    <p class="note" id="lookNote" hidden></p>
-    <div class="label" id="trackLabel">Track</div>
-    <div class="tracks" id="tracks" role="group" aria-labelledby="trackLabel"></div>
-    <div class="label" id="modeLabel">Controls</div>
-    <div class="seg" id="modes" role="group" aria-labelledby="modeLabel">
-      <button type="button" data-mode="jam">Jam: <span class="keys-only">1 to 4 + Backspace or Enter</span><span class="touch-only">tap four lanes</span></button>
-      <button type="button" data-mode="six">Six Strings: <span class="keys-only">S D F J K L</span><span class="touch-only">6 lanes</span></button>
-    </div>
+    <p class="tag">Every song has a place of its own. Play it awake.</p>
+  </header>
+  <section class="now" aria-labelledby="songName">
+    <h2 id="songName"></h2>
+    <p id="placeLine"></p>
+    <p id="seenLine"></p>
+  </section>
+  <section class="pick" aria-label="How to play it">
     <div class="label" id="diffLabel">Difficulty</div>
     <div class="seg" id="diffs" role="group" aria-labelledby="diffLabel">
       <button type="button" data-diff="easy">Easy</button>
       <button type="button" data-diff="normal">Normal</button>
       <button type="button" data-diff="hard">Hard</button>
     </div>
-    <div class="label">Options</div>
-    <div class="row">
-      <label class="opt"><input type="checkbox" id="optBeat"> <span id="beatText">Soft beat</span></label>
-      <label class="opt" id="buzzOption" hidden><input type="checkbox" id="optBuzz"> Vibrate on hit (can freeze touch and sound on some phones)</label>
-      <label class="opt">Speed <input type="range" id="optSpeed" min="1" max="5" step="1"> <output id="speedOut"></output></label>
-      <label class="opt">Volume <input type="range" id="optVol" min="0" max="100" step="5"> <output id="volOut"></output></label>
-      <label class="opt">Bass <input type="range" id="optBass" min="0" max="12" step="1"> <output id="bassOut"></output></label>
-      <label class="opt">Audio offset <input type="range" id="optOffset" min="-300" max="300" step="1"> <output id="offsetOut"></output></label>
+    <div class="label" id="modeLabel">Controls</div>
+    <div class="seg" id="modes" role="group" aria-labelledby="modeLabel">
+      <button type="button" data-mode="jam">Jam: <span class="keys-only">1 to 4 + Backspace or Enter</span><span class="touch-only">tap four lanes</span></button>
+      <button type="button" data-mode="six">Six Strings: <span class="keys-only">S D F J K L</span><span class="touch-only">6 lanes</span></button>
     </div>
-    <div class="buttons"><button type="button" class="btn" id="calibrateBtn">Calibrate timing</button><button type="button" class="btn" id="resetTiming">Reset timing</button></div>
-    <p class="note">Positive offset corrects presses that register late. Saved in this browser; recalibrate when changing headphones or speakers.</p>
-    <div class="start">
-      <div id="bestLine" class="best" aria-live="polite"></div>
-      <button type="button" class="btn primary" id="playBtn">Play</button>
+  </section>
+  <div class="start">
+    <div class="chosen"><b id="barSong" aria-hidden="true"></b><div id="bestLine" class="best" aria-live="polite"></div></div>
+    <button type="button" class="btn primary" id="playBtn">Play</button>
+  </div>
+  <section class="shelf" aria-labelledby="trackLabel">
+    <h2 class="label" id="trackLabel">Songs<span class="keys-only hint"> (arrow keys move between them)</span></h2>
+    <p class="note" id="tally"></p>
+    <div class="tracks" id="tracks" role="group" aria-labelledby="trackLabel"></div>
+    <div class="label" id="lookLabel">Background<span class="keys-only"> (V changes it while you play)</span></div>
+    <div class="seg looks" role="group" aria-labelledby="lookLabel">
+      <button type="button" data-look="place">The song's own place</button>
+      <button type="button" data-look="hills">Moonlit hills</button>
+      <button type="button" data-look="bigbang">Big bang</button>
+      <button type="button" data-look="twin">Twin holes</button>
+      <label class="opt"><input type="checkbox" data-move> Movement</label>
     </div>
-    <div class="how" id="how"></div>
+    <p class="note" id="lookNote" hidden></p>
+    <details id="soundBox">
+      <summary>Sound, speed and timing</summary>
+      <div class="row">
+        <label class="opt">Speed <input type="range" id="optSpeed" min="1" max="5" step="1"> <output id="speedOut"></output></label>
+        <label class="opt">Volume <input type="range" id="optVol" min="0" max="100" step="5"> <output id="volOut"></output></label>
+        <label class="opt">Bass <input type="range" id="optBass" min="0" max="12" step="1"> <output id="bassOut"></output></label>
+        <label class="opt">Audio offset <input type="range" id="optOffset" min="-300" max="300" step="1"> <output id="offsetOut"></output></label>
+        <label class="opt"><input type="checkbox" id="optBeat"> <span id="beatText">Soft beat</span></label>
+        <label class="opt" id="buzzOption" hidden><input type="checkbox" id="optBuzz"> Vibrate on hit (can freeze touch and sound on some phones)</label>
+      </div>
+      <div class="buttons"><button type="button" class="btn" id="calibrateBtn">Calibrate timing</button><button type="button" class="btn" id="resetTiming">Reset timing</button></div>
+      <p class="note">Positive offset corrects presses that register late. Saved in this browser; recalibrate when changing headphones or speakers.</p>
+    </details>
+    <details id="howBox">
+      <summary>How to play</summary>
+      <p class="how">Every note you hit wakes the song's place a little: lights come on, and at a good moment somebody may pass by. The lights you have lit stay lit here.</p>
+      <div class="how" id="how"></div>
+    </details>
     <div class="foot">
       <a href="../../">&larr; Game Vault</a>
     </div>
-  </div>
+  </section>
 </div>
 
 <div id="calibration" class="overlay" hidden>
@@ -164,6 +215,7 @@
     </div>
     <div class="label" id="pauseLook">Background<span class="keys-only"> (or press V while playing)</span></div>
     <div class="seg looks" style="justify-content:center" role="group" aria-labelledby="pauseLook">
+      <button type="button" data-look="place">The song's own place</button>
       <button type="button" data-look="hills">Moonlit hills</button>
       <button type="button" data-look="bigbang">Big bang</button>
       <button type="button" data-look="twin">Twin holes</button>
@@ -177,6 +229,7 @@
     <h2 id="resTitle"></h2>
     <div class="stars" id="resStars" aria-label=""></div>
     <div class="best" id="resBest"></div>
+    <p class="note" id="resPlace"></p>
     <div class="stats" id="resStats"></div>
     <div class="buttons">
       <button type="button" class="btn primary" id="againBtn">Play again</button>
@@ -189,7 +242,7 @@
 
 <script src="timings.js"></script>
 <script src="core.js"></script>
-<script src="space.js?72d2dfbe"></script>
+<script src="space.js?1f72511f"></script>
 <script src="stage.js?b9473c44"></script>
 <script>
 (() => {
@@ -389,11 +442,16 @@ function alignSkip(buf, ref) {
 /* ---------- settings and best scores ---------- */
 
 const STORE = "midnight-strings";
-const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, vibrate: false, speed: 3, vol: 80, bass: 6, offset: 0, look: "hills", move: true };
+const defaults = { song: SONGS[0].id, mode: "jam", diff: "normal", beat: false, vibrate: false, speed: 3, place: true, vol: 80, bass: 6, offset: 0, look: "hills", move: true };
 const settings = Object.assign({}, defaults, read(STORE + ":settings"));
 if (!SONGS.some(s => s.id === settings.song)) settings.song = defaults.song;
 const LOOKS = ["hills", "bigbang", "twin"];
 if (!LOOKS.includes(settings.look)) settings.look = defaults.look;
+// Every song has a place of its own (places.js), shown unless the player picks one of the three backgrounds above. kept:
+// how many times somebody has come by, and for each song how far its place has ever been woken and what was seen there.
+const kept = Object.assign({ visit: 0, songs: {} }, read(STORE + ":places")); if (!Number.isFinite(kept.visit)) kept.visit = 0; if (!kept.songs || typeof kept.songs !== "object") kept.songs = {};
+kept.visit++; write(STORE + ":places", kept);
+let placesGone = false, placesAsked = false; const ownPlace = () => settings.place && !placesGone, placesHere = () => typeof Places !== "undefined";
 settings.offset = Number.isFinite(settings.offset) ? Math.max(-300, Math.min(300, settings.offset)) : 0;
 function read(key) { try { return JSON.parse(localStorage.getItem(key) || "null") || {}; } catch (e) { return {}; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
@@ -507,6 +565,7 @@ function songTime(stamp, calibrated = true) {
 }
 function stopRun(immediate) {
   if (!run) return;
+  rememberGuests(run);
   clearInterval(schedTimer);
   if (run.recording) {
     const { src, gain } = run.recording;
@@ -633,8 +692,17 @@ function settleHolds(T) {
     }
   }
 }
+// The lights a player has lit stay lit: the best of all visits is kept for the menu.
+function keepPlace(r) {
+  r.lit = Math.min(1, litBy(r) + 0.22 * Math.min(1, r.maxStreak / 40)); const k = kept.songs[r.song.id] || { lit: 0 };
+  k.lit = Math.max(k.lit || 0, Math.round(r.lit * 1000) / 1000); kept.songs[r.song.id] = k; rememberGuests(r); write(STORE + ":places", kept);
+}
+// Gives those who were seen here for the first time.
+function rememberGuests(r) {
+  if (!r.met || !r.met.length || r.told) return []; r.told = true; const k = (kept.songs[r.song.id] ||= { lit: 0 }), seen = (k.seen ||= []), fresh = r.met.filter((g) => !seen.includes(g.who)); seen.push(...fresh.map((g) => g.who)); r.fresh = fresh; write(STORE + ":places", kept); return fresh;
+}
 function finish() {
-  run.ended = true; clearInterval(schedTimer);
+  run.ended = true; clearInterval(schedTimer); keepPlace(run);
   const r = run, acc = accuracy(), stars = acc >= 0.95 ? 5 : acc >= 0.88 ? 4 : acc >= 0.78 ? 3 : acc >= 0.65 ? 2 : acc >= 0.5 ? 1 : 0;
   const key = r.scoreKey, prev = best[key];
   const isBest = !prev || r.score > prev.score;
@@ -657,6 +725,8 @@ function finish() {
     [timing ? Math.round(timing.spread * 1000) + " ms" : "No hits", "Timing spread (SD)"], [r.timingErrors.length, "Hits measured"]
   ];
   $("#resStats").replaceChildren(...stats.map(([v, l]) => { const d = document.createElement("div"); d.className = "stat"; const b = document.createElement("b"); b.textContent = v; const s = document.createElement("span"); s.textContent = l; d.append(b, s); return d; }));
+  const first = r.fresh || [], here = kept.songs[r.song.id], many = (here.seen || []).length, big = (x) => x[0].toUpperCase() + x.slice(1);
+  $("#resPlace").textContent = placesHere() ? `This place is ${Math.round(100 * r.lit)}% awake${here.lit > r.lit + 0.005 ? ` (best ${Math.round(100 * here.lit)}%)` : ""}.${first.length ? ` ${big(first.map((g) => g.name).join(" and "))} passed by for the first time: ${many} of 3 seen here.` : ""}` : "";
   showOnly("#results");
   $("#againBtn").focus();
 }
@@ -814,16 +884,16 @@ function paintGlow(x, col) {
 }
 // A note: a ball of saturated light with a bright heart and a crisp white rim, so it stands out from any background.
 const gem = (col) => small("gem", col, 256, 256, paintGem);
+// The same colour, darker, so that its brightness (0 to 1, as eyes see it) is no more than "most".
+function dim(hex, most) { const n = parseInt(hex.slice(1), 16), f = (v) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), lum = 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); return blend(hex, "#000000", lum > most ? 1 - (most / lum) ** (1 / 2.3) : 0); }
 function paintGem(x, col) {
-  let gr = x.createRadialGradient(128, 128, 52, 128, 128, 128);
-  gr.addColorStop(0, rgba(col, 0.85)); gr.addColorStop(0.25, rgba(col, 0.34)); gr.addColorStop(1, rgba(col, 0)); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
-  x.fillStyle = "rgba(0,0,8,0.9)"; x.beginPath(); x.arc(128, 128, 64, 0, TAU); x.fill();
-  gr = x.createRadialGradient(128, 128, 2, 128, 128, 60);
-  for (const [t, c] of [[0, "#ffffff"], [0.16, blend(col, "#ffffff", 0.72)], [0.42, blend(col, "#ffffff", 0.1)], [0.66, col], [0.9, blend(col, "#00001c", 0.3)], [1, blend(col, "#00001c", 0.5)]]) gr.addColorStop(t, c);
-  x.fillStyle = gr; x.beginPath(); x.arc(128, 128, 60, 0, TAU); x.fill();
-  x.strokeStyle = rgba(blend(col, "#ffffff", 0.35), 0.9); x.lineWidth = 9; x.beginPath(); x.arc(128, 128, 56, 0, TAU); x.stroke();
-  x.strokeStyle = "#ffffff"; x.lineWidth = 4.5; x.beginPath(); x.arc(128, 128, 59, 0, TAU); x.stroke();
-  x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,0.85)"; x.lineWidth = 5; x.beginPath(); x.arc(128, 128, 43, Math.PI * 1.13, Math.PI * 1.47); x.stroke();
+  // A ball lit from within: white in the middle, then its colour, then a deep shell of the same colour. Without a white rim and a
+  // dark ring, a spot it passes over lights up once and goes dark once (with them it was up to three times for each note), and
+  // only the middle is bright. That keeps fast runs below the flash limit for web pages (WCAG 2.3.1).
+  const shell = dim(col, 0.085); let gr = x.createRadialGradient(128, 128, 58, 128, 128, 128); gr.addColorStop(0, rgba(col, 0.30)); gr.addColorStop(0.3, rgba(col, 0.15)); gr.addColorStop(1, rgba(col, 0)); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  gr = x.createRadialGradient(128, 128, 2, 128, 128, 62);
+  for (const [t, c] of [[0, "#ffffff"], [0.18, blend(col, "#ffffff", 0.74)], [0.38, blend(col, "#ffffff", 0.12)], [0.54, col], [0.70, shell], [1, shell]]) gr.addColorStop(t, c);
+  x.fillStyle = gr; x.beginPath(); x.arc(128, 128, 62, 0, TAU); x.fill();
 }
 const flare = (col) => small("flare", col, 256, 256, paintFlare);
 function paintFlare(x, col) {
@@ -839,7 +909,7 @@ function paintFlare(x, col) {
 const comet = (col) => small("comet", col, 64, 256, paintComet);
 function paintComet(x, col) {
   x.globalCompositeOperation = "lighter";
-  for (const [k, a, c] of [[1, 0.2, col], [0.62, 0.3, col], [0.3, 0.5, blend(col, "#ffffff", 0.45)]]) {
+  for (const [k, a, c] of [[1, 0.14, col], [0.62, 0.18, col], [0.3, 0.22, blend(col, "#ffffff", 0.45)]]) {
     const gr = x.createLinearGradient(0, 256, 0, 0); for (let i = 0; i <= 12; i++) gr.addColorStop(i / 12, rgba(c, a * (1 - i / 12) ** 1.6));
     x.fillStyle = gr; x.beginPath(); x.moveTo(32 - 30 * k, 256); x.quadraticCurveTo(32 - 13 * k, 128, 32, 0); x.quadraticCurveTo(32 + 13 * k, 128, 32 + 30 * k, 256); x.closePath(); x.fill();
   }
@@ -855,19 +925,19 @@ const LAST = LEVELS.length - 1, SHARE = PHONE ? 0.12 : 0.16, gaps = [], opening 
 // The screen's rhythm is tick, in milliseconds. No picture is drawn sooner than "least" after the one before. While nothing
 // is played, about half as many are enough on a phone, which keeps it cool.
 let tick = 0, least = 0; const playing = () => run && !run.paused && !run.ended, gap = () => (PHONE && tick && !playing() ? 25 : Math.max(1, least));
-const at = { holes: PHONE ? 1 : 0, land: PHONE ? 1 : 0 }, price = { holes: 0, land: 0 }, known = { holes: false, land: false }, broken = { ...known }, kind = () => (settings.look === "hills" ? "land" : "holes"), fine = (k = kind()) => (k === "land" ? LAND : LEVELS)[at[k]];
+const at = { holes: PHONE ? 1 : 0, land: PHONE ? 1 : 0, place: PHONE ? 1 : 0 }, price = { holes: 0, land: 0, place: 0 }, known = { holes: false, land: false, place: false }, broken = { ...known }, kindOf = (d) => (d.place ? "place" : d.land ? "land" : "holes"), kind = () => (ownPlace() ? "place" : settings.look === "hills" ? "land" : "holes"), fine = (k = kind()) => (k === "holes" ? LEVELS : LAND)[at[k]];
 let laid = "", scene = null, space = null, dirty = true, pull = null, birth = null, before = 0, mean = 16, shown = 0, showAt = 0, clock = 12, clockAt = 0, spaceAt = 0, ease = 0, owed = 0, calmSince = 0, rest = 30000, tried = -1e9, sharp = 2;
 let song = null, again = true, tired = 0, soften = false, asking = 0, askedAt = 0, own = 0, doubt = 0, settling = 0, vain = false, waited = false, heavy = 0, turns = 0;
 // The background moves unless the player switches that off or the device asks for less motion.
 const moving = () => settings.move && !reduceMotion;
 function begin() {
-  broken.holes = broken.land = false; pen = null;
+  broken.holes = broken.land = broken.place = false; pen = null;
   try { space = Space.create(back); } catch (err) { space = null; if (TEST) console.error(String(err)); }
-  if (space && space.soft) { at.holes = at.land = LAST; known.holes = known.land = true; } else if (space) try { pen = Pen.card(space.gl); } catch (err) { space = null; if (TEST) console.error(String(err)); }
+  if (space && space.soft) { at.holes = at.land = at.place = LAST; known.holes = known.land = known.place = true; } else if (space) try { pen = Pen.card(space.gl); } catch (err) { space = null; if (TEST) console.error(String(err)); }
   if (!pen) pen = Pen.plain(cv); cv.style.opacity = pen.fast ? "0" : "1"; back.style.opacity = space ? "1" : "0"; shown = 0; laid = ""; dirty = true;
 }
 begin();
-if (TEST && new URLSearchParams(location.search).has("level")) { at.holes = at.land = Number(new URLSearchParams(location.search).get("level")); known.holes = known.land = true; price.holes = price.land = Number(new URLSearchParams(location.search).get("price")) || 0; }
+if (TEST && new URLSearchParams(location.search).has("level")) { at.holes = at.land = at.place = Number(new URLSearchParams(location.search).get("level")); known.holes = known.land = known.place = true; price.holes = price.land = price.place = Number(new URLSearchParams(location.search).get("price")) || 0; }
 back.addEventListener("webglcontextlost", (e) => { e.preventDefault(); space = null; pen = Pen.plain(cv); cv.style.opacity = "1"; back.style.opacity = "0"; laid = ""; dirty = true; resize(); });
 back.addEventListener("webglcontextrestored", () => { begin(); resize(); });
 function resize() {
@@ -890,7 +960,7 @@ function groups() { return geo.L === 6 ? [[0, 2], [3, 5]] : [[0, geo.L - 1]]; }
 // z is 0 at the rings and 1 at the far end. Notes travel at an even speed while the strings narrow into the distance.
 function P(lf, z) { const s = 1 - (1 - geo.far) * Math.min(1.05, Math.max(-0.25, z)); return [geo.cx + lf * geo.laneW * s, geo.yB - (geo.yB - geo.yT) * z, s]; }
 function seg(x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
-function lay(d) { mark = ""; const q = fine(d.land ? "land" : "holes"); space.setup(d, W, H, Math.min(q.k, window.devicePixelRatio || 1, Math.sqrt(4.2e6 / (W * H))), { ...q, keep: pen.fast }); }
+function lay(d) { mark = ""; const q = fine(kindOf(d)); space.setup(d, W, H, Math.min(q.k, window.devicePixelRatio || 1, Math.sqrt(4.2e6 / (W * H))), { ...q, keep: pen.fast }); }
 // What one picture of the space costs on this machine at the present level, in milliseconds: three are drawn and waited
 // for, again and again for at most "time" milliseconds while they seem too slow, because a graphics card that was idle
 // needs a moment to wake up. The best round counts.
@@ -904,7 +974,7 @@ function cost(time, most) {
 const budget = () => (PHONE ? 1.5 : 1) * (tick || 16.7);
 // Once for each kind of background, the hills and the holes: the finest level within the budget.
 function settle(d) {
-  const k = d.land ? "land" : "holes", most = budget(); known[k] = true; at[k] = PHONE ? 1 : 0; lay(d); let ms = cost(run ? 120 : 500, most);
+  const k = kindOf(d), most = budget(); known[k] = true; at[k] = PHONE ? 1 : 0; lay(d); let ms = cost(run ? 120 : 500, most);
   while (at[k] < LAST - 1 && ms > most) { at[k]++; lay(d); ms = cost(120, most); }
   if (ms > 6 * most) { at[k] = LAST; lay(d); } price[k] = ms; showLook();
 }
@@ -971,21 +1041,63 @@ function onBeat(now) {
   if (beatsOf !== run) { const b = run.beats || [], gap = b.length > 1 ? (b[b.length - 1] - b[0]) / (b.length - 1) : 1, n = gap > 0.65 ? 1 : gap > 0.325 ? 2 : 4; beatsOf = run; swells = b.filter((_, k) => k % n === 0); }
   const t = songTime(now, false) + 0.12, i = KM_CORE.beatIndex(swells, t), age = i < 0 ? 9 : t - swells[i], x = age < 0.12 ? age / 0.12 : Math.max(0, 1 - (age - 0.12) / 0.5); return x * x * (3 - 2 * x);
 }
-const shape = (look, half) => Space.scene(look, W, H, { farY: geo.yT, farHalf: half * geo.far, nearY: geo.yB, nearHalf: half });
+const shape = (look, half) => { const F = { farY: geo.yT, farHalf: half * geo.far, nearY: geo.yB, nearHalf: half }; return look !== "place" ? Space.scene(look, W, H, F) : placesHere() ? Places.scene(placeOf, W, H, F, kept.visit) : { id: "", land: true, place: "" }; };
+const RAILS_PLACE = ["#e4e9ff", "#c0ccff"];
+// The places are fetched when the first one is wanted. If that fails, the background chosen before is shown.
+function fetchPlaces() {
+  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?0e54e570";
+  tag.onload = () => { if (placesHere()) { laid = ""; renderNow(); } else tag.onerror(); }; tag.onerror = () => { placesGone = true; laid = ""; showLook(); }; document.head.appendChild(tag);
+}
+// How the place feels just now. It wakes with every note played, a little more while a streak lasts; after a miss the
+// lights that came on last go out again, slowly. The big light follows the song's own loudness, a second ahead, and
+// never changes faster than eyes find pleasant. In the menu a place lies as the player left it.
+const beside = matchMedia("(min-width: 760px), (min-width: 560px) and (max-height: 500px)"); // the shelf stands beside the picture
+let placeOf = settings.song, placeAt = 0, feltAt = 0, aside = -1; // aside: 1 the picture is moved for the menu, 0 it is where it belongs
+const WAKE_UP = 0.30, WAKE_DOWN = 0.10, POWER = 0.28, towards = (x, to, up, down) => x + Math.max(-down, Math.min(up, to - x));
+const litBy = (r) => 0.04 + 0.74 * Math.min(1, r.weight / Math.max(1, 0.9 * r.chart.length)) ** 0.75;
+// Now and then somebody passes by: once a streak is going and the song has got somewhere, and once more near the end if the
+// place is well awake. Whoever has not been seen here yet comes first. Both are chosen in the count-in, so that nothing has
+// to be drawn while playing.
+// Nobody passes where the place is not drawn or stands still, and nobody counts who came while no picture was made.
+const passersCome = () => ownPlace() && !!space && !broken.place && moving() && !fine().still;
+function passing(r, T, f) {
+  if (!r.guests) { const all = Places.sights(placeOf), seen = (kept.songs[placeOf] || {}).seen || [], turn = all.map((_, i) => (i + kept.visit) % all.length); r.guests = [...turn.filter((i) => !seen.includes(all[i].who)), ...turn.filter((i) => seen.includes(all[i].who))].slice(0, 2); r.met = []; r.came = 0; f.soon = [...r.guests]; }
+  if (!r.guest) {
+    const n = r.came, far = T / r.length, come = n === 0 ? (far > 0.2 && r.streak >= 15 && f.power > 0.45) || (far > 0.45 && r.streak >= 8) : n === 1 && far > 0.66 && far < 0.92 && r.streak >= 20 && f.wake > 0.45; if (!come || n >= r.guests.length) return null;
+    const i = r.guests[n], one = Places.sights(placeOf)[i]; r.came++; r.guest = { i, who: one.who, name: one.name, from: T, pace: one.pace * Math.max(0.6, Math.min(1.25, (W / H + 0.4) / 2.18)), t: 0, sec: 0, back: (kept.visit + i) % 2 === 1, high: ((kept.visit * 0.618 + i * 0.3) % 1) };
+  }
+  const g = r.guest; g.sec = T - g.from; g.t = g.sec / g.pace; if (g.t >= 1) { r.guest = null; return null; } if (g.t > 0.3 && !g.met && shown > 0 && ease < 3) { g.met = true; r.met.push(g); } return g;
+}
+// With "Movement" off a place still wakes, but nothing in it moves: a new picture is made only when the light has changed.
+const shownAs = [-1, -1, -1, -1]; function lightChanged() { if (!ownPlace() || !placesHere()) return false; const f = Places.feel; if (Math.abs(f.wake - shownAs[0]) < 0.012 && Math.abs(f.power - shownAs[1]) < 0.04 && f.shift[0] === shownAs[2] && f.shift[1] === shownAs[3]) return false; shownAs[0] = f.wake; shownAs[1] = f.power; shownAs[2] = f.shift[0]; shownAs[3] = f.shift[1]; return true; }
+function feelPlace(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - feltAt) / 1000)), f = Places.feel; feltAt = now;
+  let wake, power, song; if (run && !run.ended) { const T = lastT ?? 0; wake = litBy(run) + 0.22 * Math.min(1, run.streak / 40); power = T < 0 ? 0.05 : Places.strength(placeOf, T + 1); song = Math.max(0, Math.min(1, T / run.length)); if (T < 0) wake = 0.04; }
+  else { const k = kept.songs[placeOf]; wake = 0.16 + 0.84 * ((run ? run.lit : k && k.lit) || 0); power = 0.34; song = run ? 1 : 0.25; }
+  f.sight = run && !run.ended && passersCome() ? passing(run, lastT ?? -9, f) : null;
+  f.wake = towards(f.wake, wake, WAKE_UP * dt, (run && !run.ended && (lastT ?? -1) >= 0 ? WAKE_DOWN : 0.5) * dt); f.power = towards(f.power, power, POWER * dt, POWER * dt); f.song = towards(f.song, song, 0.2 * dt, 0.5 * dt);
+  // In the menu the picture stands beside the shelf, or above it. When a song begins it glides to its place while the count runs.
+  const to = run ? 0 : 1; aside = aside < 0 || !moving() || fine().still ? to : towards(aside, to, 0.42 * dt, 0.42 * dt); const q = aside * aside * (3 - 2 * aside), two = beside.matches; f.play = 1 - q;
+  f.shift[0] = two ? (q * 0.23 * W) / H : 0; f.shift[1] = two ? 0 : q * ((scene && scene.lift) || 0);
+  if (fine().still) { f.wake = 0.7; f.power = 0.4; } // drawn only once: then half awake from the start
+}
 // Begins a picture: the space behind, then the parts of the field that stand still.
 function drawSpace(now) {
   if (!tick) { if (opening.length < 17 && !run) opening.push(now); else { const d = opening.slice(1).map((x, i) => x - opening[i]).sort((a, b) => a - b); tick = Math.min(34, Math.max(4, d[Math.floor(d.length / 4)] || 16.7)); } }
-  const key = [W, H, dpr, geo.L, geo.pads, geo.laneW, geo.yB, settings.look, run ? run.mode : "", document.body.classList.contains("touch")].join(), fresh = key !== laid; if (fresh) { laid = key; dirty = true; }
+  // Which song's place: at once when a song begins, in the menu when the choice has rested for a moment.
+  if (ownPlace()) { if (!placesHere()) fetchPlaces(); const want = run ? run.song.id : settings.song; if (want === placeOf) placeAt = now; else if (run || now - placeAt > 260) { placeOf = want; placeAt = now; } }
+  const key = [W, H, dpr, geo.L, geo.pads, geo.laneW, geo.yB, ownPlace() ? `place ${placeOf} ${kept.visit} ${placesHere()}` : settings.look, run ? run.mode : "", document.body.classList.contains("touch")].join(), fresh = key !== laid; if (fresh) { laid = key; dirty = true; }
   if (dirty) {
-    const half = P(laneF(geo.L - 1) + 0.5, 0)[0] - W / 2, d = scene = shape(settings.look, half);
+    const half = P(laneF(geo.L - 1) + 0.5, 0)[0] - W / 2, d = scene = shape(ownPlace() ? "place" : settings.look, half);
     if (!pull !== !!d.land) fx.length = 0; // what is still glowing belongs to the other kind of background
     pull = d.land ? null : { x: d.at[0], y: d.at[1], r: d.size, slope: Math.sin((d.tilt * Math.PI) / 180) }; birth = d.land ? { x: W / 2, y: geo.yT, r: half * geo.far } : { x: d.white.at[0], y: d.white.at[1], r: d.white.size };
     if (fresh) { paintField(); if (run) warm(); }
-    const m = [W, H, scene.id, at.holes, at.land, settings.move, ...scene.at || [], scene.size, ...(scene.white ? [...scene.white.at, scene.white.size] : [])].join(); if (m === mark && space && space.state && shownKind === kind()) dirty = false; else mark = m;
+    const m = [W, H, scene.id, at.holes, at.land, settings.move, ownPlace() && fine().still && run ? 1 : 0, ...scene.at || [], scene.size, ...(scene.white ? [...scene.white.at, scene.white.size] : [])].join(); if (m === mark && space && space.state && shownKind === kind()) dirty = false; else mark = m;
   }
   // Whatever goes wrong with a background, the game goes on without it. The menu comes first; then the space fades in.
-  let drawn = true; if (space && tick && !broken[kind()]) try { drawn = backdrop(now); } catch (err) { fail(kind(), err); }
-  if (drawn && tick) dirty = false; const ready = space && tick && !broken[kind()] && space.state && shownKind === kind() && (!pen.fast || space.state.count > 0);
+  const here = !ownPlace() || placesHere(); if (here && ownPlace()) feelPlace(now);
+  let drawn = here; if (here && space && tick && !broken[kind()]) try { drawn = backdrop(now); } catch (err) { fail(kind(), err); }
+  if (drawn && tick) dirty = false; const ready = here && space && tick && !broken[kind()] && space.state && shownKind === kind() && (!pen.fast || space.state.count > 0);
   shown = ready ? Math.min(1, shown + (showAt ? Math.min(0.1, (now - showAt) / 600) : 0)) : 0; showAt = now; if (!pen.fast && space) back.style.opacity = ready ? "1" : "0";
   pen.begin(ready && pen.fast ? { ...space.pictures(), show: shown } : null, !!run);
 }
@@ -996,19 +1108,20 @@ function backdrop(now) {
   if (dirty) { if (!space.able(scene)) return false; if (!known[kind()]) settle(scene); else lay(scene); shownKind = kind(); spaceAt = owed = 0; }
   const finer = !dirty && space.refine(), S = space.state; if (!pen.fast) { if (dirty || finer) space.frame(clock); return true; }
   // The first picture is drawn at once, so that nothing is missing after a change. Then each gets its share.
-  if (!S.count) { space.work(clock, 99, 1); spaceAt = now; return true; } if (still) { if (finer || S.count < 2 || S.mix < 1) space.work(clock, 99, 1); return true; }
+  if (!S.count) { space.work(clock, 99, 1); spaceAt = now; return true; } if (still) { if (finer || S.count < 2 || S.mix < 1 || (!fine().still && lightChanged())) space.work(clock, 99, 1); return true; }
   if (ease > 2) return true; const ms = price[kind()] || 1, free = (tick * SHARE) / (1 << ease);
   // A cheap one is renewed in one go, on a phone some twenty times a second, elsewhere about sixty times: it moves so
-  // slowly that more would not be seen. In between, the one before melts into the new one.
-  if (ms <= free * 1.6) { const wait = PHONE ? 45 : 14; if (now - spaceAt > wait - 4) { space.work(clock, 99, 1); spaceAt = now; } space.melt(wait > 20 ? (now - spaceAt) / wait : 1); return true; }
+  // slowly that more would not be seen (a song's own place moves least and is renewed seventeen times). In between, the one before melts into the new one.
+  if (ms <= free * 1.6) { const wait = PHONE ? (ownPlace() ? 58 : 45) : 14; if (now - spaceAt > wait - 4) { space.work(clock, 99, 1); spaceAt = now; } space.melt(wait > 20 ? (now - spaceAt) / wait : 1); return true; }
   // A dearer one is cut into small steps, a few for each picture of the screen.
   const parts = Math.min(12, Math.ceil((ms * 0.45) / free)), each = ms / (2.5 * parts + 6); owed += free; const n = Math.floor(owed / each); if (n) { space.work(clock, n, parts); owed -= n * each; } return true;
 }
 function fail(k, err) { broken[k] = true; showLook(); if (TEST) console.error(String(err)); }
-// The other backgrounds are made ready while the menu is open, so that a change does not halt the game.
+// The other backgrounds are made ready while the menu is open, so that a change does not halt the game. Not on a phone in a
+// song's own place: there is no key V there, and what is not needed is not made.
 function prepare() {
-  const rest = LOOKS.filter((l) => l !== settings.look), next = () => {
-    if (run || (space && shownKind !== kind() && !broken[kind()])) { setTimeout(next, run ? 3000 : 600); return; } if (!rest.length || !space) return; const d = shape(rest[0], 220), k = d.land ? "land" : "holes";
+  const rest = ownPlace() && PHONE ? [] : LOOKS.filter((l) => ownPlace() || l !== settings.look), next = () => {
+    if (run || (space && shownKind !== kind() && !broken[kind()])) { setTimeout(next, run ? 3000 : 600); return; } if (!rest.length || !space) return; const d = shape(rest[0], 220), k = kindOf(d);
     try { if (!broken[k]) { if (!space.able(d)) { setTimeout(next, 300); return; } if (!known[k]) { settle(d); dirty = true; } space.ready(d, fine("holes").dust); } } catch (err) { fail(k, err); dirty = true; }
     rest.shift(); setTimeout(next, 600);
   };
@@ -1025,7 +1138,7 @@ function ground(z) {
 // The parts of the field that do not move, painted once for each size and look.
 function paintField() {
   const c = document.createElement("canvas"); c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const NEAR = pull ? -0.06 : -0.12, [rail, sheen] = RAILS[settings.look], ya = P(0, NEAR)[1], yb = P(0, 1.07)[1], FAR = 1.07;
+  const NEAR = pull ? -0.06 : -0.12, [rail, sheen] = ownPlace() ? RAILS_PLACE : RAILS[settings.look], ya = P(0, NEAR)[1], yb = P(0, 1.07)[1], FAR = 1.07;
   const along = (f, n = 28) => { const gr = g.createLinearGradient(0, ya, 0, yb); for (let i = 0; i <= n; i++) gr.addColorStop(i / n, f(NEAR + ((FAR - NEAR) * i) / n)); return gr; };
   for (const [a, b] of groups()) {
     const left = laneF(a) - 0.5, right = laneF(b) + 0.5, [x1, y1] = P(left, FAR), [x2] = P(right, FAR), [x3, y3] = P(right, NEAR), [x4] = P(left, NEAR);
@@ -1077,33 +1190,36 @@ function targets() {
   }
 }
 /* What moves. */
+// How lit each lane is by its finger: at once when the finger comes down, then fading over half a second.
+const warmth = new Float32Array(6); let warmAt = 0, strummed = 0;
+function keepWarm(now) { const dt = Math.min(0.1, Math.max(0, (now - warmAt) / 1000)); warmAt = now; for (let l = 0; l < 6; l++) warmth[l] = run.held[l] ? Math.min(1, warmth[l] + dt * 14) : Math.max(0, warmth[l] - dt * 2.1); strummed = Math.max(run.strumFlash, strummed - dt * 2.1); }
 function drawField(T, heard, now) {
   const lead = leadTime(), swell = birth && pull ? onBeat(now) : 0; if (swell > 0.01) put(glow("#dfe9ff"), birth.x, birth.y - birth.r * 0.35, birth.r * 1.7, 0.16 * swell);
   for (const [a, b] of groups()) for (const bt of run.beats) {
     if (bt < T) continue; const z = (bt - T) / lead; if (z >= 0.96) break; if (z < 0.045) continue;
     const [lx, ly, s] = P(laneF(a) - 0.5, z), [rx] = P(laneF(b) + 0.5, z); pen.line(lx, ly, rx, ly, 1.6 * s, "#cddaff", 0.26 * (1 - z) * Math.min(1, ground(z) * 1.2));
   }
-  for (let l = 0; l < geo.L; l++) if (run.held[l]) heldString(l);
+  keepWarm(now); for (let l = 0; l < geo.L; l++) if (warmth[l] > 0.01) heldString(l, warmth[l]);
   const bi = KM_CORE.beatIndex(run.beats || [], heard), pulse = settings.beat && bi >= 0 ? Math.max(0, 1 - (heard - run.beats[bi]) / .16) : 0;
   if (pulse > 0) { const [left, y] = P(laneF(0) - .5, 0), [right] = P(laneF(geo.L - 1) + .5, 0); pen.line(left, y, right, y, reduceMotion ? 2 : 2 + pulse * 3, "#d2ebff", pulse * .65); }
 }
 // A string whose finger is down shines brighter along its whole way.
-function heldString(l) {
+function heldString(l, k) {
   const lf = laneF(l), col = COLS[l], light = blend(col, "#ffffff", 0.3), stops = [[0, 1], [0.7, 0.75], [0.92, 0.6], [1, 0]];
-  for (let i = 0; i < 3; i++) { const [x1, y1] = P(lf, stops[i][0]), [x2, y2] = P(lf, stops[i + 1][0]); pen.line(x1, y1, x2, y2, 10, col, 0.45 * stops[i][1], 0.45 * stops[i + 1][1], true, true); pen.line(x1, y1, x2, y2, 2.4, i ? light : col, 0.6 * stops[i][1], 0.6 * stops[i + 1][1], true); }
-  let a = fall(lf, 0); for (let i = 1; i <= 12; i++) { const b = fall(lf, i / 12), q = (i - 1) / 12; pen.line(a[0], a[1], b[0], b[1], 2.6 * a[2], col, 0.7 * (1 - q) ** 0.8, 0.7 * (1 - i / 12) ** 0.8, true); a = b; }
+  for (let i = 0; i < 3; i++) { const [x1, y1] = P(lf, stops[i][0]), [x2, y2] = P(lf, stops[i + 1][0]); pen.line(x1, y1, x2, y2, 10, col, 0.32 * k * stops[i][1], 0.32 * k * stops[i + 1][1], true, true); pen.line(x1, y1, x2, y2, 2.4, i ? light : col, 0.6 * k * stops[i][1], 0.6 * k * stops[i + 1][1], true); }
+  let a = fall(lf, 0); for (let i = 1; i <= 12; i++) { const b = fall(lf, i / 12), q = (i - 1) / 12; pen.line(a[0], a[1], b[0], b[1], 2.6 * a[2], col, 0.7 * k * (1 - q) ** 0.8, 0.7 * k * (1 - i / 12) ** 0.8, true); a = b; }
 }
 function drawTargets(now) {
   const L = geo.L, r = geo.laneW * 0.3, [lx, ly] = P(laneF(0) - 0.5, 0), [rx] = P(laneF(L - 1) + 0.5, 0);
   for (let l = 0; l < L; l++) {
     const col = COLS[l], [x, y] = P(laneF(l), 0), back = run.laneFeedback[l];
-    if (run.held[l]) {
-      const [tx, ty, ts] = P(laneF(l), 0.36), w = geo.laneW * 0.4; pen.band([[x, y, w, 0, 1], [tx, ty, w * ts, 0, 0]], 1, col, 0.45, true, true); put(glow(col), x, y, r * 2.5, 0.8);
-      pen.ring(x, y, r, 12, col, 0.45, true, true); pen.ring(x, y, r, 4, col, 1); pen.ring(x, y, r * 0.6, 1.3, "#ffffff", 0.7);
+    const k = warmth[l]; if (k > 0.01) {
+      const [tx, ty, ts] = P(laneF(l), 0.36), w = geo.laneW * 0.4; pen.band([[x, y, w, 0, 1], [tx, ty, w * ts, 0, 0]], 1, col, 0.30 * k, true, true); put(glow(col), x, y, r * 2.2, 0.34 * k);
+      pen.ring(x, y, r, 12, col, 0.40 * k, true, true); pen.ring(x, y, r, 4, col, k); pen.ring(x, y, r * 0.6, 1.3, "#ffffff", 0.7 * k);
     }
-    if (back) { const fade = Math.max(0, Math.min(1, 1 - (now - back.at) / 280)); if (fade > 0) pen.ring(x, y, r + (1 - fade) * 9, back.hit ? 4 : 2, back.hit ? "#ffffff" : "#ff5a6e", fade); }
+    if (back) { const fade = Math.max(0, Math.min(1, 1 - (now - back.at) / 280)); if (fade > 0) pen.ring(x, y, r + (1 - fade) * 2, back.hit ? 3.4 : 2, back.hit ? "#ffffff" : "#ff5a6e", fade); }
   }
-  if (run.mode === "jam" && run.strumFlash > 0) { const f = run.strumFlash; pen.line(lx - 10, ly, rx + 10, ly, 16, "#bed7ff", 0.5 * f, 0.5 * f, true, true); pen.line(lx - 10, ly, rx + 10, ly, 2.6, "#ffffff", 0.85 * f, 0.85 * f, true); }
+  if (run.mode === "jam" && strummed > 0) { const f = strummed; pen.line(lx - 10, ly, rx + 10, ly, 16, "#bed7ff", 0.30 * f, 0.30 * f, true, true); pen.line(lx - 10, ly, rx + 10, ly, 2.6, "#ffffff", 0.6 * f, 0.6 * f, true); }
 }
 // A long note: a solid bar of light with a white core. Its far end is rounded off.
 function beam(lf, col, z0, z1, alpha) {
@@ -1116,10 +1232,10 @@ function beam(lf, col, z0, z1, alpha) {
 const pale = (col) => blend(col, "#59607a", 0.6);
 function lost(n, T) {
   const late = T - n.t, q = Math.min(1, Math.max(0, late / 0.62)) ** 1.25, gone = n.state === 2; if (late < 0 || q >= 1) return;
-  for (const l of n.lanes) { const [x, y, s] = fall(laneF(l), q); put(gem(gone ? pale(COLS[l]) : COLS[l]), x, y, geo.laneW * 0.29 * Math.max(0.06, s ** 1.2) * 2.17, (gone ? 0.8 : 1) * (1 - q ** 3), false); }
+  for (const l of n.lanes) { const [x, y, s] = fall(laneF(l), q); put(gem(gone ? pale(COLS[l]) : COLS[l]), x, y, Math.min(geo.laneW, 82) * 0.29 * Math.max(0.06, s ** 1.2) * 2.17, (gone ? 0.8 : 1) * (1 - q ** 3), false); }
 }
 function drawNotes(T) {
-  const lead = leadTime(), R = geo.laneW * 0.29;
+  const lead = leadTime(), R = Math.min(geo.laneW, 82) * 0.29;
   for (const h of run.holds) for (const l of h.lanes) { const lf = laneF(l), col = COLS[l], [x, y] = P(lf, 0), r = geo.laneW * 0.3; beam(lf, col, 0, (h.end - T) / lead, 1); put(glow(col), x, y, r * 2, 0.95); put(flare("#ffffff"), x, y, r * 1.7, 0.95); }
   for (let i = run.next - 1; i >= 0 && T - run.chart[i].t < 0.62; i--) if (run.chart[i].state === 2) lost(run.chart[i], T);
   let end = run.next; while (end < run.chart.length && (run.chart[end].t - T) / lead <= 1.05) end++;
@@ -1128,12 +1244,12 @@ function drawNotes(T) {
     if (n.state === 2 || z < 0) { if (n.state === 0 && n.hold) for (const l of n.lanes) beam(laneF(l), COLS[l], 0, (n.end - T) / lead, 0.95); lost(n, T); continue; }
     // A new note is born as a spark of light at the dark track's far end, and takes on its colour and shape quickly.
     const young = Math.max(0, Math.min(1, (z - 0.86) / 0.19)), fade = 1 - young ** 3, [, y, s] = P(0, z), r = R * s * (1 - 0.55 * young ** 1.5);
-    if (n.lanes.length > 1) { let x0 = Infinity, x1 = -Infinity; for (const l of n.lanes) { const x = P(laneF(l), z)[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); } pen.line(x0, y, x1, y, 3.4 * s, "#ffffff", 0.75 * fade); }
+    if (n.lanes.length > 1) { let x0 = Infinity, x1 = -Infinity; for (const l of n.lanes) { const x = P(laneF(l), z)[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); } pen.line(x0, y, x1, y, 3 * s, "#ffffff", 0.34 * fade); }
     for (const l of n.lanes) {
       const lf = laneF(l), col = COLS[l], [x] = P(lf, z);
       if (n.hold) beam(lf, col, z, (n.end - T) / lead, 0.95 * fade);
       else { const [x1, y1] = P(lf, Math.min(1.03, z + 0.12 + 0.12 * Math.max(0, Math.min(1, (z - 0.55) / 0.45)))); pen.slant(comet(col), x, y, geo.laneW * 0.43 * s, x1, y1, fade); }
-      pen.image(glow(col), x - r * 2.5, y + r * 0.15, x + r * 2.5, y + r * 2.05, 0.6 * fade, true); put(gem(col), x, y, r * 2.17, 1 - young ** 2.2, false);
+      pen.image(glow(col), x - r * 2.5, y + r * 0.15, x + r * 2.5, y + r * 2.05, 0.28 * fade, true); put(gem(col), x, y, r * 2.17, 1 - young ** 2.2, false);
       if (young > 0) { const q = R * s; put(glow(col), x, y, q * 3, 0.9 * young); put(flare(col), x, y, q * 3.2, 0.9 * young); put(glow("#ffffff"), x, y, q * 1.2, young); }
     }
   }
@@ -1156,12 +1272,12 @@ function swallow(f, p) {
 }
 // What falls in below comes out again above: the light round the white hole takes on a little of the note's colour.
 function echo(f, p) { put(glow(f.col), birth.x, birth.y - birth.r * 0.3, birth.r * 2.1, 0.15 * Math.sin(Math.PI * p) ** 2); }
-const LIFE = { strand: 0.75, swallow: 0.9, echo: 1.2, ring: 0.5, flare: 0.35, spark: 0.7, fly: 2 };
+const LIFE = { strand: 0.75, swallow: 0.9, echo: 1.2, ring: 0.5, flare: 0.5, spark: 0.7, fly: 2 };
 function burst(lane, j) {
   const [x, y] = P(laneF(lane), 0), col = COLS[lane], now = performance.now(), perfect = j === "Perfect";
-  fx.push({ k: "ring", x, y, col, t0: now, r: geo.laneW * 0.3 }, { k: "flare", x, y, col, t0: now, s: geo.laneW * (perfect ? 1.5 : 1.1) });
+  fx.push({ k: "ring", x, y, col, t0: now, r: geo.laneW * 0.3 }, { k: "flare", x, y, col, t0: now, s: geo.laneW * (perfect ? 0.62 : 0.5) });
   if (reduceMotion) return;
-  if (!pull) { for (let i = 0; i < (perfect ? 5 : 3); i++) fx.push({ k: "fly", x: x + (Math.random() - 0.5) * geo.laneW * 0.4, y, col: i % 2 ? "#ffd879" : col, t0: now + i * 45, vx: (Math.random() - 0.5) * 56, vy: -40 - Math.random() * 50, p: Math.random() * 6.28, s: 9 + Math.random() * 6 }); return; }
+  if (!pull) { for (let i = 0; i < (perfect ? 3 : 2); i++) fx.push({ k: "fly", x: x + (Math.random() - 0.5) * geo.laneW * 0.4, y, col: i % 2 ? "#ffd879" : col, t0: now + i * 45, vx: (Math.random() - 0.5) * 56, vy: -40 - Math.random() * 50, p: Math.random() * 6.28, s: 9 + Math.random() * 6 }); return; }
   fx.push({ k: "strand", lane, col, t0: now }, { k: "swallow", lane, col, t0: now + 220 }, { k: "echo", col, t0: now + 520 });
   for (let i = 0; i < (perfect ? 8 : 5); i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.6, sp = 30 + Math.random() * 90; fx.push({ k: "spark", x, y, col, t0: now, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp }); }
 }
@@ -1171,9 +1287,9 @@ function drawFx(now, under) {
     if (p > 1) { fx.splice(i, 1); continue; }
     if (age < 0 || (f.k === "strand" || f.k === "swallow" || f.k === "echo" || f.k === "fly") !== under) continue;
     if (f.k === "strand") strand(f, p); else if (f.k === "swallow") { if (shown) swallow(f, p); } else if (f.k === "echo") echo(f, p);
-    else if (f.k === "ring") pen.ring(f.x, f.y, f.r * (1 + p * 2), 1 + 3.5 * (1 - p), f.col, 1 - p, true);
+    else if (f.k === "ring") pen.ring(f.x, f.y, f.r * (1 + 0.45 * Math.sqrt(p)), 1 + 2.2 * (1 - p), f.col, 0.8 * (1 - p), true); // it opens a little and stays by its pad
     // Fireflies, set free by a note: they rise slowly, sway and go out.
-    else if (f.k === "fly") { const a = Math.min(1, p / 0.12) * (1 - p) ** 1.3 * (0.75 + 0.25 * Math.sin(age * 9 + f.p)), x = f.x + f.vx * age * (1 - 0.35 * p) + Math.sin(age * 2.6 + f.p) * 7, y = f.y + f.vy * age; put(glow(f.col), x, y, f.s, 0.8 * a); put(glow("#fffbe8"), x, y, f.s * 0.36, a); }
+    else if (f.k === "fly") { const a = Math.min(1, p / 0.12) * (1 - p) ** 1.3 * (0.75 + 0.25 * Math.sin(age * 9 + f.p)), x = f.x + f.vx * age * (1 - 0.35 * p) + Math.sin(age * 2.6 + f.p) * 7, y = f.y + f.vy * age; put(glow(f.col), x, y, f.s, 0.7 * a); put(glow("#fffbe8"), x, y, f.s * 0.3, 0.8 * a); }
     else if (f.k === "flare") put(flare(f.col), f.x, f.y, f.s * (0.75 + p * 0.5), 1 - p);
     else { const ax = (pull.x - f.x) * 1.2, ay = (pull.y - f.y) * 2.5, x = f.x + f.vx * age + 0.5 * ax * age * age, y = f.y + f.vy * age + 0.5 * ay * age * age; pen.line(x, y, x - (f.vx + ax * age) * 0.05, y - (f.vy + ay * age) * 0.05, 0.7 + 2 * (1 - p), blend(f.col, "#ffffff", 0.3), 1 - p, 0.4 * (1 - p), true); }
   }
@@ -1198,7 +1314,7 @@ function drawHud(T, now) {
   if (mult > 1) { const x = W - pad - w - 8; pen.image(plate(), x - 27, ly - 14, x, ly + 5); pen.text(`×${mult}`, x - 13.5, ly, { ...INK.times, colour: TIMES[mult] }); }
   if (T < 0) pen.text(Math.ceil(-T), W / 2, H * 0.4, { ...INK.count, a: Math.min(1, -T) });
   const j = run.judge, age = j ? Math.max(0, (now - j.t0) / 1000) : 9;
-  if (age < 0.7) { const y = geo.yB - geo.laneW * 1.15 - age * 18, a = 1 - age / 0.7; pen.text(j.text, W / 2, y, { ...INK.judge, a, colour: WORDS[j.text] || OTHER }); if (j.late) pen.text(j.late, W / 2, y + 17, { ...INK.late, a }); }
+  if (age < 0.95) { const late = Math.max(0, age - 0.35), y = geo.yB - geo.laneW * 1.15 - late * 18, a = 1 - late / 0.6; pen.text(j.text, W / 2, y, { ...INK.judge, a, colour: WORDS[j.text] || OTHER }); if (j.late) pen.text(j.late, W / 2, y + 17, { ...INK.late, a }); }
 }
 // How well does the game run on this device? With ?speed at the end of the address a few lines at the bottom say it, for the
 // last seconds and for the whole song. Nothing is sent anywhere.
@@ -1323,8 +1439,36 @@ $("#usePlayTiming").addEventListener("click", () => {
 /* ---------- menus ---------- */
 
 function showOnly(sel) { for (const id of ["#menu", "#pause", "#results", "#calibration"]) $(id).hidden = id !== sel; $("#hudPause").hidden = sel !== null || !run; syncBeatPads(); if (sel !== null) beatTriggers.hidden = true; }
-function toMenu() { stopRun(false); renderMenu(); showOnly("#menu"); $("#playBtn").focus(); }
+function toMenu() { stopRun(false); kept.visit++; write(STORE + ":places", kept); renderMenu(); showOnly("#menu"); showChosen(); $("#playBtn").focus({ preventScroll: true }); }
 function save() { write(STORE + ":settings", settings); }
+// On wide screens the shelf is moved only if the chosen song's card is not wholly in view: then the card comes as near to the
+// middle as it can without cutting a heading at the upper or lower edge. On narrow ones the menu begins at the top.
+function showChosen() {
+  const m = $("#menu"), b = document.querySelector('#tracks [aria-pressed="true"]'), box = $(".shelf"); if (getComputedStyle(m).display !== "grid") { m.scrollTop = 0; return; } if (!b) return;
+  const zero = box.getBoundingClientRect().top - box.scrollTop, high = box.clientHeight, most = box.scrollHeight - high, span = (e) => { const r = e.getBoundingClientRect(); return [r.top - zero, r.bottom - zero]; }, [top, end] = span(b);
+  if (top >= box.scrollTop && end <= box.scrollTop + high) return;
+  const heads = [...box.querySelectorAll(".label, .group-name, #tally")].map(span), cut = (y) => heads.some(([a, z]) => z > a && a < y + 4 && z > y), mid = Math.round((top + end - high) / 2);
+  const fits = (y) => y >= 0 && y <= most && y <= top && y + high >= end && !(y && cut(y)); let to = -1;
+  for (const both of [true, false]) for (let d = 0; d <= high && to < 0; d++) for (const y of [mid + d, mid - d]) if (to < 0 && fits(y) && !(both && cut(y + high))) to = y;
+  box.scrollTop = to < 0 ? top : to;
+}
+// The order of the songs in the two pictures the cards are cut from: asleep, and awake.
+const COVERS = ["lowbattery", "rentingname", "wrongturn", "glasshours", "queueprice", "coldalloy", "obsidian", "overclocked", "overfit", "feedback", "orbit", "borrowed", "humanchorus", "afterimage", "circularreceipts", "thinwalls", "flipmybit", "cosmiclatte"];
+// The chosen song beside the shelf: its name, where it lies and who has been seen there.
+function renderNow() {
+  const s = SONGS.find((x) => x.id === settings.song), k = kept.songs[s.id], p = placesHere() ? Places.SONGS[s.id] : null; $("#songName").textContent = $("#barSong").textContent = s.title;
+  $("#placeLine").textContent = p ? p.name + (k && k.lit ? `, ${Math.round(100 * k.lit)}% awake` : ", still asleep") : ""; const seen = p ? Places.sights(s.id).filter((x) => k && k.seen && k.seen.includes(x.who)).map((x) => x.name) : [], more = passersCome() ? 3 - seen.length : 0;
+  $("#seenLine").textContent = seen.length ? `Seen here: ${seen.join(", ")}${more ? `. ${more === 1 ? "One more passes" : "Two more pass"} by at times.` : "."}` : "";
+  const all = Object.entries(kept.songs).filter(([id]) => SONGS.some((x) => x.id === id)), sights = all.reduce((a, [, x]) => a + (x.seen ? x.seen.length : 0), 0), awake = all.filter(([, x]) => Math.round(100 * x.lit) >= 80).length; // the same rounding as on the cards
+  $("#tally").textContent = all.length ? `${awake} of ${SONGS.length} places at least 80% awake, ${sights} of ${3 * SONGS.length} passers-by seen` : "";
+}
+// Arrow keys move between the songs, by what stands where on the screen; Home and End go to the first and the last.
+$("#tracks").addEventListener("keydown", (e) => {
+  const all = [...document.querySelectorAll("#tracks button.track")], i = all.indexOf(document.activeElement); if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return; let to = -1;
+  if (e.key === "ArrowRight") to = Math.min(all.length - 1, i + 1); else if (e.key === "ArrowLeft") to = Math.max(0, i - 1); else if (e.key === "Home") to = 0; else if (e.key === "End") to = all.length - 1;
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") { const a = all[i].getBoundingClientRect(), down = e.key === "ArrowDown" ? 1 : -1; let best = Infinity; all.forEach((b, n) => { const r = b.getBoundingClientRect(), dy = (r.top - a.top) * down; if (dy < 8) return; const d = dy * 4 + Math.abs(r.left - a.left); if (d < best) { best = d; to = n; } }); }
+  if (to < 0) return; e.preventDefault(); all[to].focus(); all[to].scrollIntoView({ block: "nearest" });
+});
 function renderMenu() {
   const tracks = $("#tracks");
   // The buttons are replaced below; a song button that has focus hands it to the same song's new button.
@@ -1332,8 +1476,9 @@ function renderMenu() {
   const button = (s) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "track"; b.dataset.song = s.id;
     b.setAttribute("aria-pressed", String(s.id === settings.song));
-    const t = document.createElement("b"); t.textContent = s.title;
-    b.append(t);
+    const t = document.createElement("b"); t.textContent = s.title; const pic = document.createElement("i"), said = document.createElement("span"), k = kept.songs[s.id], n = COVERS.indexOf(s.id); pic.className = "pic"; pic.setAttribute("aria-hidden", "true");
+    pic.style.cssText = `--at:${20 * (n % 6)}% ${50 * Math.floor(n / 6)}%;--lit:${Math.round(100 * ((k && k.lit) || 0)) / 100}`; said.textContent = k && k.lit ? `${Math.round(100 * k.lit)}% awake${k.seen && k.seen.length ? ` · ${k.seen.length} seen` : ""}` : "Still asleep";
+    b.append(pic, t, said);
     b.addEventListener("click", () => { settings.song = s.id; save(); renderMenu(); });
     return b;
   };
@@ -1405,15 +1550,16 @@ for (const b of $("#modes").children) b.addEventListener("click", () => { settin
 for (const b of $("#diffs").children) b.addEventListener("click", () => { settings.diff = b.dataset.diff; save(); renderMenu(); });
 const lookButtons = document.querySelectorAll("[data-look]"), moveBoxes = document.querySelectorAll("[data-move]");
 function showLook() {
-  for (const b of lookButtons) b.setAttribute("aria-pressed", String(b.dataset.look === settings.look));
+  renderNow(); for (const b of lookButtons) { b.setAttribute("aria-pressed", String(b.dataset.look === (ownPlace() ? "place" : settings.look))); if (placesGone && b.dataset.look === "place") { b.disabled = true; b.textContent = "The song's own place (not available)"; } }
   for (const b of moveBoxes) { b.checked = moving(); b.disabled = reduceMotion; }
   const note = $("#lookNote"); const none = !space || broken[kind()]; note.hidden = !none && !fine().still;
   note.textContent = none && space ? "This browser cannot draw this background. Another one may work; the game plays the same with each." : space ? "Drawing is slow on this device, so the background stands still. If hardware acceleration is switched off in your browser, switch it on to see it move." : "This browser cannot draw the background (it needs WebGL 2). The game plays the same.";
 }
-function setLook(name) { settings.look = name; save(); showLook(); }
+const ALL_LOOKS = ["place", ...LOOKS];
+function setLook(name) { settings.place = name === "place"; if (LOOKS.includes(name)) settings.look = name; save(); showLook(); }
 for (const b of lookButtons) b.addEventListener("click", () => setLook(b.dataset.look));
 for (const b of moveBoxes) b.addEventListener("change", () => { settings.move = b.checked; save(); showLook(); });
-addEventListener("keydown", (e) => { if (e.code === "KeyV" && !e.repeat && !calibration && !e.ctrlKey && !e.metaKey && !e.altKey) setLook(LOOKS[(LOOKS.indexOf(settings.look) + 1) % LOOKS.length]); });
+addEventListener("keydown", (e) => { if (e.code === "KeyV" && !e.repeat && !calibration && !e.ctrlKey && !e.metaKey && !e.altKey) { const all = placesGone ? LOOKS : ALL_LOOKS; setLook(all[(all.indexOf(ownPlace() ? "place" : settings.look) + 1) % all.length]); } });
 $("#optBeat").addEventListener("change", (e) => { settings.beat = e.target.checked; save(); });
 $("#optBuzz").addEventListener("change", (e) => { settings.vibrate = e.target.checked; save(); });
 $("#optSpeed").addEventListener("input", (e) => { settings.speed = Number(e.target.value); save(); renderMenu(); });
@@ -1429,8 +1575,8 @@ $("#againBtn").addEventListener("click", startRun);
 $("#tracksBtn").addEventListener("click", toMenu);
 
 addEventListener("resize", resize);
-resize(); renderMenu(); requestAnimationFrame(frame);
-if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: settings.look, mean, state: space && space.state, frame: space && space.frame, work: space && space.work, beat: onBeat(performance.now()), fast: pen.fast, price: price[kind()], tick, ease, least, sharp, dpr, shown, drawn: drawnT, rest, soften, softer, sheet: pen.sheet, count: space && space.state && space.state.count, packed: Object.keys(PACKED).length, unpacked: Object.keys(TRACKS).length }), setLook, setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
+resize(); renderMenu(); showChosen(); requestAnimationFrame(frame);
+if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: ownPlace() ? "place" : settings.look, scene: scene && scene.id, mean, state: space && space.state, frame: space && space.frame, work: space && space.work, beat: onBeat(performance.now()), fast: pen.fast, price: price[kind()], tick, ease, least, sharp, dpr, shown, drawn: drawnT, rest, soften, softer, sheet: pen.sheet, count: space && space.state && space.state.count, packed: Object.keys(PACKED).length, unpacked: Object.keys(TRACKS).length }), setLook, kept, feel: () => (placesHere() ? Places.feel : null), setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
 })();
 </script>
 </body>
