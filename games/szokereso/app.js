@@ -56,9 +56,18 @@
       reveal: 'The remaining letters spell the solution.'
     }
   };
+  // On a first visit the language follows the vault page the player came from, or else the browser; a choice once made is kept.
+  function firstLanguage() {
+    try {
+      const from = new URL(document.referrer);
+      if (from.origin === location.origin) return from.pathname.includes('/hu/') ? 'hu' : 'en';
+    } catch { /* No page before this one. */ }
+    return /^hu\b/i.test(navigator.language || '') ? 'hu' : 'en';
+  }
   let storage;
   try { storage = window.localStorage; } catch { storage = null; }
   const prefRead = C.readStorage(storage, C.PREFS), prefs = C.preferences(prefRead.value);
+  if (!prefRead.value) prefs.language = firstLanguage();
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let language = prefs.language, game, selection, cells = [], listItems = [], activePointer = null;
@@ -170,10 +179,19 @@
     if (outcome.kind === 'found') {
       save(); renderProgress();
       notice(t('found') + ' ' + outcome.word.text + (game.complete ? ' ' + t('reveal') : ''));
-      if (game.complete) reveal(true);
+      if (game.complete) { reveal(true); picker(); }
     } else if (outcome.kind === 'repeat') notice(t('repeat'));
     else if (outcome.kind !== 'move') notice(t(outcome.kind === 'anchor' ? 'anchor' : outcome.kind === 'miss' ? 'miss' : 'cancelled'));
     renderSelection(focus);
+  }
+  // The list of puzzles, with a tick for each one that is solved in this browser.
+  function picker() {
+    $('puzzle').replaceChildren(...puzzles.filter(p => p.lang === language).map((p, i) => {
+      const own = p === game.puzzle ? game : new C.Game(p, C.readStorage(storage, C.keyFor(p)).value);
+      const option = document.createElement('option'); option.value = p.id;
+      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + p.title + ' · ' + t(p.difficulty) + (own.complete ? ' ✓' : '');
+      option.selected = p === game.puzzle; return option;
+    }));
   }
   function loadPuzzle(id, lang = language) {
     if (game) save();
@@ -184,14 +202,11 @@
     const saved = C.readStorage(storage, C.keyFor(p));
     game = new C.Game(p, saved.value); selection = new C.Selection(game);
     labels();
-    $('puzzle').replaceChildren(...group.map((puzzle, i) => {
-      const option = document.createElement('option'); option.value = puzzle.id;
-      option.textContent = String(i + 1).padStart(2, '0') + ' · ' + puzzle.title + ' · ' + t(puzzle.difficulty);
-      option.selected = puzzle.id === p.id; return option;
-    }));
+    picker();
     text($('edition-number'), p.id.slice(-2));
     text($('difficulty'), t(p.difficulty)); text($('directions'), t(p.difficulty + 'Directions'));
-    $('grid').style.setProperty('--columns', p.width);
+    $('board').style.setProperty('--columns', p.width);
+    $('board').style.setProperty('--ratio', p.width / p.height);
     $('grid').setAttribute('aria-rowcount', p.height); $('grid').setAttribute('aria-colcount', p.width);
     cells = [];
     const rows = Array.from({ length: p.height }, (_, y) => {
@@ -282,7 +297,7 @@
     stopReveal(); game.clear(); selection.cancel();
     cells.forEach(cell => cell.classList.remove('phrase-letter', 'revealing'));
     $('solution-result').hidden = true; text($('solution-phrase'), '');
-    renderProgress(); save(); notice(t('cleared')); $('reset-dialog').close();
+    renderProgress(); save(); picker(); notice(t('cleared')); $('reset-dialog').close();
   });
   window.addEventListener('pagehide', stopReveal);
   window.addEventListener('pageshow', event => { if (event.persisted && game.complete) reveal(false); });
