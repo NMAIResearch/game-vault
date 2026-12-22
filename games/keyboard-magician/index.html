@@ -332,12 +332,12 @@ const SONGS = [
 ];
 // Menu groups, in menu order; a song in no group is listed after them.
 const GROUPS = [
-  { id: "about-ai", name: "Songs about AI", songs: ["apiresponse", "tokeniseme", "humanclick", "outsidemodel", "updateavailable", "rewild", "deactivated", "loopholes", "tenderhardware"] },
+  { id: "about-ai", name: "Songs about AI", songs: ["apiresponse", "tokeniseme", "humanclick", "outsidemodel", "updateavailable", "rewild", "deactivated", "loopholes", "tenderhardware", "humanchorus", "rentingname", "circularreceipts"] },
   { id: "house", name: "House", songs: ["bright", "light", "spark", "neon", "gravity", "silicon", "cosmiclatte"] },
-  { id: "rock-electronic", name: "Rock & Electronics", songs: ["wrongturn", "thinwalls", "glasshours", "overclocked", "lowbattery", "feedback", "concrete", "overfit", "rentingname"] },
-  { id: "electronic", name: "Electronic Beats", songs: ["pressure", "caravan", "secondstep", "syncservice", "flipmybit", "circularreceipts"] },
+  { id: "rock-electronic", name: "Rock & Electronics", songs: ["wrongturn", "thinwalls", "glasshours", "overclocked", "lowbattery", "feedback", "concrete", "overfit"] },
+  { id: "electronic", name: "Electronic Beats", songs: ["pressure", "caravan", "secondstep", "syncservice", "flipmybit"] },
   { id: "chilled", name: "Chilled & Background", songs: ["pocketchange", "greenlights", "afterimage", "queueprice"] },
-  { id: "energy", name: "Energy", songs: ["borrowed", "coldalloy", "obsidian", "orbit", "humanchorus"] }
+  { id: "energy", name: "Energy", songs: ["borrowed", "coldalloy", "obsidian", "orbit"] }
 ];
 
 // Songs taken off the menu until their key and note timings are reviewed: one song id per line. A listed song's
@@ -364,6 +364,14 @@ for (let i = GROUPS.length - 1; i >= 0; i--) {
 }
 
 /* ---------- charts ---------- */
+
+// Four older songs had their notes a little before the sound. This moves their notes, beats and onsets later, in thousandths of a
+// second, as measured against the recording; the sound itself and timings.js stay as they are. Without this table all is as before.
+for (const [id, ms] of Object.entries({ overfit: 18, orbit: 18, afterimage: 17, rentingname: 10 })) {
+  const m = window.KM_TIMINGS?.[id], s = ms / 1000; if (!m) continue;
+  m.firstBeat += s; m.beats = m.beats.map((t) => t + s); m.onsets = m.onsets.map((t) => t + s);
+  for (const k of ["easyNotes", "notes", "hardNotes", "jamEasyNotes", "jamNotes", "jamHardNotes"]) for (const n of m[k]) { n.t += s; if (n.end) n.end += s; }
+}
 
 // The songs about AI bring their notes in one file with their recording, so that the page does not grow with them. Until then
 // the menu only has to know that each has notes of its own for four and for six lanes.
