@@ -8,6 +8,19 @@
   const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
   const rect = (r, attrs = '') => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" ${attrs}/>`;
   const text = (x,y,s,attrs='') => `<text x="${x}" y="${y}" stroke="none" ${attrs}>${esc(s)}</text>`;
+  // At night light paper turns dark and dark ink turns light, and every colour keeps its hue. What gives light, and what is a hole, has a colour of its own.
+  const NIGHT = {
+    '#e8c36d':'#ecc75f', '#d9bd69':'#e2bf5c', '#d9a243':'#ffd36b', '#f5d983':'#ffe59a', '#d8b858':'#f0cd6a', // the sun and the lamps
+    '#d48a75':'#8c4f3f', '#cf8b73':'#8a5040', '#c68370':'#8c5142', '#abc19c':'#3c5538', '#536c47':'#b9d8a9', // what words or signs stand on, and the tick
+    '#f7f0d9':'#3d4b50', '#ced0d7':'#0d131b', '#faf6df':'#f3ecc6', // the sky by day, by night, and its stars
+    '#fff0bc':'#6f5a24', '#edcf70':'#ffdf80', '#d6e9e3':'#7d8f6a', '#e2ad60':'#f2ab4a', '#d99951':'#dc8f38', // the sheet with the lamp behind it
+    '#83877c':'#10120f', '#c3c6b5':'#8f9385', '#69776c':'#141814', '#c0c7b4':'#7c8677', '#e0d9b9':'#c9c19b', '#665f52':'#12130f', '#626e68':'#141816', '#e8e4d7':'#9a9d92' // the drain, the vent, the postbox and the oven
+  };
+  function turned(hex) {
+    const c = [1,3,5].map(i => .94-.8*parseInt(hex.slice(i,i+2),16)/255), grey = 2*(.213*c[0]+.715*c[1]+.072*c[2]);
+    return '#'+c.map(v => Math.round(C.clamp(grey-v,0,1)*255).toString(16).padStart(2,'0')).join('');
+  }
+  const night = (markup, own = {}) => markup.replace(/<g class="lit">.*?<\/g>|#[0-9a-f]{6}\b/g, m => m[0]==='<' ? m : own[m] || (NIGHT[m] ??= turned(m)));
   function drawing(o, state, solved, ui, lang) {
     const t = key => ui[key][lang];
     switch (o.shape) {
@@ -27,7 +40,7 @@
       case 'flower': return solved ? '<path d="M35 72 L37 27 M36 55 Q9 36 20 60 L35 66 M36 48 Q65 31 52 56 L37 61" fill="#9eb68b"/><path d="M34 20 C12 8 15 -5 33 6 C41 -11 59 -3 48 13 C71 13 68 35 48 28 C51 49 27 45 30 29 C11 37 7 18 28 18 Z" fill="#d89278"/><circle cx="38" cy="19" r="8" fill="#e8c565"/>' : '<path d="M13 59 Q35 54 57 63" fill="none" stroke="#c7c1b4"/>';
       case 'littleTree': case 'tallTree': return `<path d="M${o.w*.48} ${o.h*.45} L${o.w*.46} ${o.h} L${o.w*.64} ${o.h} L${o.w*.6} ${o.h*.4}" fill="#b99070"/><path d="M${o.w*.5} 3 Q${o.w*.08} 9 6 ${o.h*.37} Q-3 ${o.h*.66} ${o.w*.35} ${o.h*.64} Q${o.w*.6} ${o.h*.86} ${o.w*.81} ${o.h*.61} Q${o.w*1.05} ${o.h*.65} ${o.w*.95} ${o.h*.34} Q${o.w*.93} 6 ${o.w*.5} 3 Z" fill="${o.shape==='littleTree'?'#9ebc9a':'#bdc7a2'}"/><path d="M${o.w*.53} ${o.h*.7} L${o.w*.35} ${o.h*.49} M${o.w*.53} ${o.h*.57} L${o.w*.73} ${o.h*.35}" fill="none"/>`;
       case 'guide': return `<path d="M16 0 V62 M4 5 L16 -5 L28 5" fill="none" stroke-dasharray="4 5"/>`;
-      case 'shadow': return `<path d="M0 0 Q${o.w*.6} -9 ${o.w} 12 Q${o.w*.6} 28 0 17 Z" fill="#777d72" fill-opacity=".27" stroke="#777d72"/>`;
+      case 'shadow': return `<path d="M0 0 Q${o.w*.6} -9 ${o.w} 12 Q${o.w*.6} 28 0 17 Z" class="cast" fill="#777d72" fill-opacity=".27" stroke="#777d72"/>`;
       case 'lamp': return '<path d="M14 65 H65 M38 63 L47 40 L26 17" fill="none" stroke-width="5"/><path d="M4 28 L17 5 L40 5 L53 28 Z" fill="#d9bd69"/><path d="M9 32 H48" stroke="#d9a243" stroke-width="4"/>';
       case 'cat': return `<path d="M18 118 Q10 93 27 76 L27 45 L13 8 L40 23 Q48 17 58 23 L80 8 L75 50 Q84 71 62 80 Q80 89 73 119 Z" fill="${o.id==='leftCat'?'#d6a67f':'#9caeb4'}"/><path d="M68 108 Q94 101 82 83" fill="none" stroke-width="7"/><path d="M28 117 L43 115 L44 96 M55 98 L56 117 H69" fill="none"/><circle cx="37" cy="47" r="2.5" fill="#29382f"/><circle cx="60" cy="47" r="2.5" fill="#29382f"/><path d="M44 58 L49 62 L54 57 M49 62 V69 M25 60 L8 57 M26 66 L7 70 M68 60 L85 56 M69 66 L87 70" fill="none"/>`;
       case 'strip': return `${state.folded?'':`<rect x="-7" width="${o.w+14}" height="${o.h}" fill="#f0dfac" fill-opacity=".52" stroke="none"/>`}<path d="M0 0 V${o.h} M${o.w} 0 V${o.h}" stroke-dasharray="4 8"/><circle cx="${o.w/2}" cy="${o.h/2}" r="18" fill="#fff9ea"/>${text(o.w/2,o.h/2+7,'↔','text-anchor="middle" font-size="23"')}`;
@@ -84,7 +97,7 @@
       }
       markup += '</g>';
     }
-    return markup;
+    return options.night ? night(markup,pack?.night) : markup;
   }
-  return { scene, drawing, esc };
+  return { scene, drawing, esc, night };
 });

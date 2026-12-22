@@ -40,7 +40,7 @@
     catchUp(saved);
     if (at >= 0) { index = at; resuming = true; }
   } catch { progressOK=false; }
-  const t = key => D.ui[key][lang];
+  const t = key => D.ui[key][lang], theme = window.ThinkAgainTheme;
   const level = () => D.levels[index];
   const state = () => games[index];
   const music = new window.ThinkAgainMusic.Player($('music-player'), D.tracks, refreshMusic);
@@ -61,9 +61,26 @@
     } catch { progressOK=false; owed = new Set(scenes); }
     $('storage-status').textContent=t(saveOK && progressOK?'saved':'storageMissing');
   }
-  function save() {
-    saveOK = C.writePrefs(storage, { language:lang, music:prefs.music, volume:Number($('volume').value) });
+  // Writes what was chosen here, and leaves every other choice as the browser holds it: another tab may have changed it since.
+  const unsaved = new Set();
+  function save(what) {
+    unsaved.add(what);
+    const now = C.readPrefs(storage), mine = { language:lang, music:prefs.music, volume:Number($('volume').value), theme:theme?.choice() };
+    const next = now.ok ? { language:now.language, music:now.music, volume:now.volume, theme:theme?.kept() } : mine;
+    for (const key of unsaved) next[key] = mine[key];
+    saveOK = C.writePrefs(storage, next);
+    if (saveOK) unsaved.clear();
     $('storage-status').textContent = t(saveOK && progressOK ? 'saved' : 'storageMissing');
+  }
+  // Another tab has chosen something: it holds here too. Music neither starts nor stops by it.
+  function follow() {
+    const now = C.readPrefs(storage);
+    if (!now.ok) return;
+    if (!unsaved.has('language')) lang = now.language;
+    if (!unsaved.has('music')) prefs.music = now.music;
+    if (!unsaved.has('volume')) { $('volume').value = String(now.volume); $('music-player').volume = now.volume; }
+    if (!unsaved.has('theme')) theme?.set(theme.kept());
+    repaint();
   }
   function refreshMusic() {
     $('music-label').textContent = t(music.wanted ? 'musicPause' : 'musicPlay');
@@ -84,9 +101,13 @@
     for (const key of ['up','down','left','right']) $(key).setAttribute('aria-label',t(key));
     $('storage-status').textContent = t(saveOK && progressOK ? 'saved' : 'storageMissing');
     $('context-controls').setAttribute('aria-label',t('sceneActions'));
+    $('theme').hidden = !theme;
+    $('theme').title = t(theme?.current() === 'night' ? 'toDay' : 'toNight');
+    $('theme').setAttribute('aria-label',$('theme').title);
     refreshMusic();
   }
   function renderNav() {
+    const at = document.activeElement?.dataset?.level;
     $('level-list').replaceChildren(...D.levels.map((l,i) => {
       const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.dataset.level = String(i);
@@ -97,7 +118,10 @@
       const title = document.createElement('span'); title.className = 'nav-title'; title.textContent = l.title[lang];
       b.append(number,title); li.append(b); return li;
     }));
+    if (at) $('level-list').querySelector('[data-level="'+at+'"]')?.focus({preventScroll:true});
   }
+  // The same picture in other colours or words: what has already moved does not move again.
+  function repaint() { render(); $('scene').classList.add('settled'); }
   function render() {
     labels();
     document.body.dataset.screen=screen;
@@ -114,7 +138,8 @@
     $('objective').textContent = l.objective[lang];
     const focused = document.activeElement?.closest?.('[data-object]')?.dataset.object;
     const width=$('scene').getBoundingClientRect().width||800;
-    $('scene').innerHTML = R.scene(l,s,lang,D.ui,{targetSize:Math.max(56,44*800/width)});
+    $('scene').classList.remove('settled');
+    $('scene').innerHTML = R.scene(l,s,lang,D.ui,{targetSize:Math.max(56,44*800/width),night:theme?.current() === 'night'});
     if (focused) $('scene').querySelector('[data-object="'+focused+'"]')?.focus({preventScroll:true});
     $('selection').textContent = s.selected ? t('selected')+': '+s.objects[s.selected].label[lang] : t('nothing');
     $('feedback').textContent = complete ? l.payoff[lang] : typeof s.feedback==='object' ? s.feedback[lang] : t(s.feedback);
@@ -285,16 +310,18 @@
   $('browse').addEventListener('click',() => open(0));
   for (const code of ['en','hu']) $('lang-'+code).addEventListener('click',() => {
     if (drag) { games[index]=drag.state; drag=null; }
-    lang=code; render(); save();
+    lang=code; repaint(); save('language');
   });
+  $('theme').addEventListener('click',() => { theme.toggle(); repaint(); save('theme'); });
+  theme?.follow(repaint);
   $('help-open').addEventListener('click',() => $('help').showModal());
   $('help-close').addEventListener('click',() => { $('help').close(); $('help-open').focus(); });
   $('music-toggle').addEventListener('click',() => {
     if (music.wanted) { prefs.music=false; music.pause(); }
     else { prefs.music=true; music.start(); }
-    save();
+    save('music');
   });
-  $('volume').addEventListener('input',() => { $('music-player').volume=Number($('volume').value); save(); });
+  $('volume').addEventListener('input',() => { $('music-player').volume=Number($('volume').value); save('volume'); });
   // The list of scenes lies over the page, so Escape or a press beside it closes it.
   // That key or press does nothing else: it is taken before the page underneath can hear it.
   const closePicker = () => { $('level-picker').open=false; $('level-picker').querySelector('summary').focus({preventScroll:true}); };
@@ -319,7 +346,7 @@
     if (drag) return [];
     try { const changed = catchUp(stored()); if (changed.length) render(); return changed; } catch { return []; /* The page's own state stands. */ }
   }
-  window.addEventListener('storage',e => { if (e.key === PROGRESS) look(); });
+  window.addEventListener('storage',e => { if (e.key === PROGRESS) look(); else if (e.key === 'think-again:preferences:v1' && e.newValue) follow(); });
   document.addEventListener('visibilitychange',() => { if (!document.hidden) look(); });
   window.addEventListener('resize',()=>{if(!drag)render();});
   render();

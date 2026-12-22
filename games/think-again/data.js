@@ -218,6 +218,14 @@
       "en": "Some changes could not be saved. You can still play.",
       "hu": "Néhány változtatást nem sikerült menteni. A játék folytatható."
     },
+    "toNight": {
+      "en": "Night edition",
+      "hu": "Éjszakai kiadás"
+    },
+    "toDay": {
+      "en": "Day edition",
+      "hu": "Nappali kiadás"
+    },
     "credits": {
       "en": "Code and recording notices",
       "hu": "Kód- és felvételi licencek"
