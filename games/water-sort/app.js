@@ -26,7 +26,8 @@
   let storedText = null;
   const player = $('music-player');
   let musicWanted = false, musicPlaying = false, musicAttempt = 0, musicUnavailable = false;
-  try { storedText = localStorage.getItem(STORAGE); }
+  let known = null; // the record as this page last read or wrote it; if the browser holds another one, a second tab has played on
+  try { storedText = known = localStorage.getItem(STORAGE); }
   catch (error) {
     saveAvailable = false;
     bootMessage = 'A fresh puzzle is ready. Saving is unavailable in this browser.';
@@ -50,11 +51,32 @@
     } else bootMessage = 'The saved puzzle could not be read. A fresh puzzle is ready.';
   }
 
+  function parsed(text) {
+    try { return text && text.length < 600000 ? JSON.parse(text) : null; } catch (error) { return null; }
+  }
+
+  // Shows what another tab has saved since, so that both go on from the same place.
+  function catchUp() {
+    if (busy) return;
+    let text = null;
+    try { text = localStorage.getItem(STORAGE); } catch (error) { return; }
+    if (text === null || text === known) return;
+    const raw = parsed(text), progress = C.restoreProgress(raw, levels), saved = C.restore(raw, levels);
+    if (!progress) return;
+    known = text; progress.finished.forEach(level => finished.add(level));
+    symbols = progress.symbols; sound = progress.sound; vibration = C.restoreSettings(raw).vibration;
+    if (saved) { stopCelebration(); cancelHint(); selected = null; session = saved.session; say('This puzzle went on in another tab. Here it is.'); }
+    render();
+  }
+
   function save() {
     const resumeLimited = session.history.length >= 5000;
     try {
-      localStorage.setItem(STORAGE, JSON.stringify({version:1, session:resumeLimited ? null : session, finished:[...finished], symbols, sound,
-        vibration, theme: theme ? theme.choice() : themeFallback}));
+      const now = localStorage.getItem(STORAGE);
+      if (now !== known) { const other = C.restoreProgress(parsed(now), levels); if (other) other.finished.forEach(level => finished.add(level)); }
+      const text = JSON.stringify({version:1, session:resumeLimited ? null : session, finished:[...finished], symbols, sound,
+        vibration, theme: theme ? theme.choice() : themeFallback});
+      localStorage.setItem(STORAGE, text); known = text;
       saveAvailable = true;
     } catch (error) { saveAvailable = false; }
     $('save-status').textContent = !saveAvailable ? 'Saving unavailable. You can still play.'
@@ -249,6 +271,7 @@
     $('next').disabled = busy;
     $('win').hidden = !won || busy;
     $('instructions').hidden = won && !busy;
+    board.setAttribute('aria-describedby', won && !busy ? 'status' : 'instructions status');
     if (won) {
       $('win-title').textContent = session.level === levels.length - 1 ? 'A lovely place to finish.' : 'Beautifully sorted.';
       $('win-detail').textContent = session.moves + ' pours, and everything in its place.';
@@ -318,16 +341,19 @@
       }
       say(C.won(session.board) ? 'Level complete. Beautifully sorted!' : 'Poured ' + count + ' ' + (count===1?'layer':'layers') + ' of ' + colours[colour].name + '.');
       if (C.won(session.board)) {
-        $('win').scrollIntoView({block:'nearest', behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
-        celebrate(); pulse('win');
+        showWin(); celebrate(); pulse('win');
       }
     }
   }
+
+  const glide = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  function showWin() { $('win').scrollIntoView({block:'nearest', behavior:glide()}); }
 
   function startLevel(index) {
     stopCelebration(); cancelHint(); selected = null; session = C.newSession(levels[index],index);
     render();save();say('A fresh puzzle. Start with whichever colour catches your eye.');
     $('board').children[0].focus({preventScroll:true});
+    $('board').children[0].scrollIntoView({block:'nearest', behavior:glide()});
   }
 
   function openDialog(id) {
@@ -430,10 +456,14 @@
       $('board').children[(Number(event.target.dataset.tube)+delta+session.board.length)%session.board.length].focus();
     }
   });
-  window.addEventListener('pagehide',()=>{save();stopPulses();if(audio)audio.suspend().catch(()=>{});});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){save();stopPulses();if(audio)audio.suspend().catch(()=>{});}});
+  // Every move and every choice is saved when it is made, so leaving the page saves nothing.
+  window.addEventListener('storage',event=>{if(event.key===STORAGE)catchUp();});
+  window.addEventListener('pageshow',event=>{if(event.persisted)catchUp();});
+  window.addEventListener('pagehide',()=>{stopPulses();if(audio)audio.suspend().catch(()=>{});});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopPulses();if(audio)audio.suspend().catch(()=>{});}else catchUp();});
   if(C.won(session.board))finished.add(session.level);
   render();renderMusic();
   $('save-status').textContent=saveAvailable?'Progress stays in this browser.':'Saving unavailable. You can still play.';
   if(bootMessage)say(bootMessage);
+  if(C.won(session.board))showWin();
 })();

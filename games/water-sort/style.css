@@ -17,3 +17,8 @@
 @media(min-width:651px) and (max-height:900px){.topbar{padding:8px 0}.intro{padding:12px 0 14px;display:flex;align-items:baseline;justify-content:center;gap:20px}.intro .eyebrow{display:none}h1{font-size:40px}p.subtitle{margin:0}.game-top{padding-top:16px}.board-wrap{padding-top:18px}.board-wrap:has(.many){padding-top:14px}.board{padding-top:16px}.board.many{row-gap:12px}.instruction{margin-top:8px}}
 @media(min-width:800px) and (max-height:900px){.board.many .glass{height:148px}.board.many .water{height:122px}}
 .actions kbd{opacity:1;color:#a6babb}button:disabled{opacity:.5}.tube:disabled{opacity:1}
+@media(max-width:650px),(max-height:900px){.tube.selected{transform:translateY(-8px)}}
+/* Short phones: the glasses get lower and the subtitle goes, so that the buttons stay on the screen. */
+@media(max-width:650px) and (max-height:760px){p.subtitle{display:none}.intro{padding:6px 0 8px}h1{font-size:28px}.game-top{padding-top:10px}.board-wrap{padding-top:14px}.board{min-height:0;padding:4px 0}.glass{height:140px}.water{height:112px}.board.many .glass{height:112px}.board.many .water{height:88px}.board.many .liquid{font-size:14px}.board.many{row-gap:13px}.tube-number,.board.many .tube-number{margin-top:5px}.instruction{margin-top:4px}.status{line-height:1.45;min-height:35px}.actions{padding:3px 7px}.actions button{min-height:50px}}
+@media(max-width:650px) and (max-height:650px){.topbar{padding:0 0 4px}.board.many .glass{height:102px}.board.many .water{height:80px}.instruction{display:none}}
+.tube{scroll-margin:16px}
