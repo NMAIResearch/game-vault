@@ -158,12 +158,14 @@
     }
     return s;
   }
+  // language is null until one was ever kept; languageChosen: whether the player pressed a language button, or the record is older than that mark.
   function readPrefs(storage) {
     try {
       const p = JSON.parse(storage.getItem('think-again:preferences:v1')) || {};
-      return { ok: true, language: p.language === 'hu' ? 'hu' : 'en',
+      const language = ['hu', 'en'].includes(p.language) ? p.language : null;
+      return { ok: true, language, languageChosen: Boolean(language) && p.languageChosen !== false,
         music: p.music === true, volume: Number.isFinite(p.volume) ? clamp(p.volume, 0, 1) : 0.35 };
-    } catch { return { ok: false, language: 'en', music: false, volume: 0.35 }; }
+    } catch { return { ok: false, language: null, languageChosen: false, music: false, volume: 0.35 }; }
   }
   function writePrefs(storage, prefs) {
     try { storage.setItem('think-again:preferences:v1', JSON.stringify(prefs)); return true; }

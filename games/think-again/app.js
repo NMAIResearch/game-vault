@@ -5,7 +5,20 @@
   let storage = null;
   try { storage = window.localStorage; } catch { /* Preferences are optional. */ }
   const prefs = C.readPrefs(storage);
-  let lang = prefs.language, saveOK = prefs.ok, progressOK = true, index = 0, screen = 'title';
+  // Until the player chooses a language, it follows the vault page they came from, or else the one guessed before, or else the browser.
+  function firstLanguage(guessed) {
+    try {
+      const from = new URL(document.referrer), vault = new URL('../../', location.href);
+      if (from.origin === vault.origin && from.pathname.startsWith(vault.pathname)) {
+        const page = from.pathname.slice(vault.pathname.length);
+        if (/^hu\/((index|rate)\.html)?$/.test(page)) return 'hu';
+        if (/^((index|rate)\.html)?$/.test(page)) return 'en';
+      }
+    } catch { /* No page before this one. */ }
+    return guessed || (/^hu\b/i.test(navigator.language || '') ? 'hu' : 'en');
+  }
+  let languageChosen = prefs.languageChosen;
+  let lang = languageChosen ? prefs.language : firstLanguage(prefs.language), saveOK = prefs.ok, progressOK = true, index = 0, screen = 'title';
   const games = D.levels.map(C.initial), hintCounts = D.levels.map(() => 0), demos = D.levels.map(() => 0);
   const PROGRESS = 'think-again:progress:v2', solved = new Set();
   let owed = new Set(); // scenes that could not be saved: they go with the next one
@@ -65,9 +78,10 @@
   const unsaved = new Set();
   function save(what) {
     unsaved.add(what);
-    const now = C.readPrefs(storage), mine = { language:lang, music:prefs.music, volume:Number($('volume').value), theme:theme?.choice() };
-    const next = now.ok ? { language:now.language, music:now.music, volume:now.volume, theme:theme?.kept() } : mine;
+    const now = C.readPrefs(storage), mine = { language:lang, languageChosen, music:prefs.music, volume:Number($('volume').value), theme:theme?.choice() };
+    const next = now.ok ? { language:now.languageChosen ? now.language : lang, languageChosen:now.languageChosen, music:now.music, volume:now.volume, theme:theme?.kept() } : mine;
     for (const key of unsaved) next[key] = mine[key];
+    if (unsaved.has('language')) next.languageChosen = true;
     saveOK = C.writePrefs(storage, next);
     if (saveOK) unsaved.clear();
     $('storage-status').textContent = t(saveOK && progressOK ? 'saved' : 'storageMissing');
@@ -76,7 +90,7 @@
   function follow() {
     const now = C.readPrefs(storage);
     if (!now.ok) return;
-    if (!unsaved.has('language')) lang = now.language;
+    if (!unsaved.has('language') && now.languageChosen) { lang = now.language; languageChosen = true; }
     if (!unsaved.has('music')) prefs.music = now.music;
     if (!unsaved.has('volume')) { $('volume').value = String(now.volume); $('music-player').volume = now.volume; }
     if (!unsaved.has('theme')) theme?.set(theme.kept());
@@ -93,6 +107,7 @@
     document.title = t('title') + ' | Game Vault';
     document.querySelector('meta[name="description"]').content = t('subtitle');
     document.querySelectorAll('[data-text]').forEach(n => { n.textContent = t(n.dataset.text); });
+    $('vault-link').setAttribute('href', lang === 'hu' ? '../../hu/' : '../../');
     for (const code of ['en','hu']) $('lang-'+code).setAttribute('aria-pressed',String(code === lang));
     $('fiction').textContent = D.fiction[lang];
     $('help-fiction').textContent = D.fiction[lang];
@@ -310,7 +325,7 @@
   $('browse').addEventListener('click',() => open(0));
   for (const code of ['en','hu']) $('lang-'+code).addEventListener('click',() => {
     if (drag) { games[index]=drag.state; drag=null; }
-    lang=code; repaint(); save('language');
+    lang=code; languageChosen=true; repaint(); save('language');
   });
   $('theme').addEventListener('click',() => { theme.toggle(); repaint(); save('theme'); });
   theme?.follow(repaint);

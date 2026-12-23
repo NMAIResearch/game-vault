@@ -6,6 +6,10 @@
       "en": "Think Again",
       "hu": "Gondold újra"
     },
+    "vault": {
+      "en": "GAME VAULT",
+      "hu": "JÁTÉK SZÉF"
+    },
     "eyebrow": {
       "en": "THE PLAYFUL SUPPLEMENT",
       "hu": "A JÁTÉKOS MELLÉKLET"

@@ -8,6 +8,7 @@ export const LANGUAGES = ["en", "hu"];
 export const UI = {
   en: {
     description: "Chess against a bot that talks a big game. Check its claims: some of them are false.",
+    vault: "Game Vault",
     subtitle: "Play chess against Sir Claims-a-Lot. It talks a big game. Check its claims.",
     board: "Chess board", promote: "Promote to", cancel: "Cancel", again: "New game", seeBoard: "See the board", lookBack: "Look back at the claims",
     freshTitle: "Start a new game?", freshText: "The game on the board ends here.", keepPlaying: "Keep playing", newer: "Show the newer game",
@@ -53,6 +54,7 @@ export const UI = {
   },
   hu: {
     description: "Sakk egy nagyszájú robot ellen. Ellenőrizd az állításait: van köztük hamis is.",
+    vault: "Játék Széf",
     subtitle: "Sakkozz Sir Nagyotmond ellen. Nagy a szája. Ellenőrizd, amit állít!",
     board: "Sakktábla", promote: "Mi legyen a gyalogból?", cancel: "Mégse", again: "Új játszma", seeBoard: "Megnézem a táblát", lookBack: "Visszanézem az állításokat",
     freshTitle: "Új játszmát kezdesz?", freshText: "A mostani játszma itt véget ér.", keepPlaying: "Folytatom ezt", newer: "Mutasd az újabbat",

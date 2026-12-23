@@ -139,7 +139,7 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <a class="back" href="../../"><span aria-hidden="true">←</span> Game Vault</a>
+    <a class="back" id="back" href="../../"><span aria-hidden="true">←</span> <span data-t="vault">Game Vault</span></a>
     <div class="languages" role="group" aria-label="Language / Nyelv"><button type="button" id="lang-en" lang="en" aria-pressed="true">English</button><button type="button" id="lang-hu" lang="hu" aria-pressed="false">Magyar</button></div><span class="break"></span>
     <h1>Fact <span>Checkmate</span></h1>
     <p data-t="subtitle">Play chess against Sir Claims-a-Lot. It talks a big game. Check its claims.</p>
@@ -251,8 +251,8 @@
 </div>
 
 <script type="module">
-import { Chess, chooseMove, makeClaim, verifyClaim, claimText, whole, spoken, other } from "./logic.js?v=5";
-import { LANGUAGES, UI, SAY } from "./words.js?v=3";
+import { Chess, chooseMove, makeClaim, verifyClaim, claimText, whole, spoken, other } from "./logic.js?v=6";
+import { LANGUAGES, UI, SAY } from "./words.js?v=4";
 
 const params = new URLSearchParams(location.search);
 const TEST = params.has("test");
@@ -305,6 +305,7 @@ function translate() {
   document.documentElement.lang = settings.language;
   document.querySelector('meta[name="description"]').content = T().description;
   for (const el of document.querySelectorAll("[data-t]")) el.textContent = T()[el.dataset.t];
+  $("#back").setAttribute("href", settings.language === "hu" ? "../../hu/" : "../../");
   for (const l of LANGUAGES) $("#lang-" + l).setAttribute("aria-pressed", String(l === settings.language));
   $("#boardWrap").setAttribute("aria-label", T().board);
   $("#lookPrevious").setAttribute("aria-label", T().previous);

@@ -3,7 +3,7 @@
   'use strict';
   const words = {
     en: {
-      code: 'en', other: 'Magyar', otherCode: 'hu',
+      code: 'en', vault: 'Game Vault', other: 'Magyar', otherCode: 'hu',
       description: 'A little colour, a little calm. Pour, sort and unwind with an ad-free water sort puzzle.',
       skip: 'Skip to the puzzle', symbols: 'Symbols', symbolsTip: 'Show a different symbol for each colour',
       sound: on => 'Sound ' + (on ? 'on' : 'off'), music: on => 'Music ' + (on ? 'on' : 'off'), vibration: on => 'Vibration ' + (on ? 'on' : 'off'),
@@ -56,7 +56,7 @@
       restartClose: 'Cancel restart', keepPlaying: 'Keep playing', restartYes: 'Restart level'
     },
     hu: {
-      code: 'hu', other: 'English', otherCode: 'en',
+      code: 'hu', vault: 'Játék Széf', other: 'English', otherCode: 'en',
       description: 'Egy kis szín, egy kis nyugalom. Töltögess, rendezz és pihenj, reklám nélkül.',
       skip: 'Ugrás a játékhoz', symbols: 'Jelek', symbolsTip: 'Minden szín saját jelet kap',
       sound: on => 'Hang: ' + (on ? 'be' : 'ki'), music: on => 'Zene: ' + (on ? 'be' : 'ki'), vibration: on => 'Rezgés: ' + (on ? 'be' : 'ki'),

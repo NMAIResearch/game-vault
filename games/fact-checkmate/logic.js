@@ -3,7 +3,7 @@
 // (_moves, _makeMove, _undoMove) directly because the public move objects build SAN and FEN strings for every move;
 // that is safe only because chess.js is pinned to the copy in this folder.
 import { Chess } from "./chess.js";
-import { SAY } from "./words.js?v=3";
+import { SAY } from "./words.js?v=4";
 
 export { Chess };
 export const NAMES = SAY.en.pieces; // the page before this one, where a browser still holds it, asks for the names here

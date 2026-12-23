@@ -150,6 +150,7 @@
     document.querySelectorAll('[data-html]').forEach(node => { node.innerHTML = t(node.dataset.html); });
     document.querySelectorAll('[data-label]').forEach(node => node.setAttribute('aria-label', t(node.dataset.label)));
     document.querySelectorAll('[data-tip]').forEach(node => { node.title = t(node.dataset.tip); });
+    $('back').setAttribute('href', language === 'hu' ? '../../hu/' : '../../');
     $('language').textContent = t('other'); $('language').lang = t('otherCode');
     labelLevels();
     $('save-status').textContent = t(saveMessage);

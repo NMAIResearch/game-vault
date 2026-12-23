@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const strings = {
     hu: {
-      title: 'Szókereső', eyebrow: 'A JÁTÉKOS MELLÉKLET', subtitle: 'Szavak között egy rejtett mondat.',
+      title: 'Szókereső', vault: 'Játék Széf', eyebrow: 'A JÁTÉKOS MELLÉKLET', subtitle: 'Szavak között egy rejtett mondat.',
       how: 'Útmutató', skip: 'Ugrás a rejtvényhez', puzzle: 'Rejtvény', puzzleNav: 'Rejtvényválasztó',
       previous: 'Előző rejtvény', next: 'Következő rejtvény', easy: 'Könnyű', medium: 'Közepes', hard: 'Nehéz',
       day: 'NAPPALI KIADÁS', night: 'ÉJSZAKAI KIADÁS', light: 'Nappali kiadás', dark: 'Éjszakai kiadás',
@@ -33,7 +33,7 @@
       reveal: 'A megmaradó betűk adják a megfejtést.'
     },
     en: {
-      title: 'Word Search', eyebrow: 'THE PUZZLE SUPPLEMENT', subtitle: 'A little message between the words.',
+      title: 'Word Search', vault: 'Game Vault', eyebrow: 'THE PUZZLE SUPPLEMENT', subtitle: 'A little message between the words.',
       how: 'How to play', skip: 'Skip to the puzzle', puzzle: 'Puzzle', puzzleNav: 'Choose a puzzle',
       previous: 'Previous puzzle', next: 'Next puzzle', easy: 'Easy', medium: 'Medium', hard: 'Hard',
       day: 'DAY EDITION', night: 'NIGHT EDITION', light: 'Day edition', dark: 'Night edition',
@@ -63,7 +63,7 @@
     }
   };
   // On a first visit the language follows the vault page the player came from, or else the browser; a choice once made is kept.
-  function firstLanguage() {
+  function firstLanguage(guessed) {
     try {
       const from = new URL(document.referrer), vault = new URL('../../', location.href);
       if (from.origin === vault.origin && from.pathname.startsWith(vault.pathname)) {
@@ -72,12 +72,15 @@
         if (/^((index|rate)\.html)?$/.test(page)) return 'en';
       }
     } catch { /* No page before this one. */ }
-    return /^hu\b/i.test(navigator.language || '') ? 'hu' : 'en';
+    return guessed || (/^hu\b/i.test(navigator.language || '') ? 'hu' : 'en');
   }
   let storage;
   try { storage = window.localStorage; } catch { storage = null; }
   const prefRead = C.readStorage(storage, C.PREFS), prefs = C.preferences(prefRead.value);
-  if (!['hu', 'en'].includes(prefRead.value?.language)) prefs.language = firstLanguage();
+  // A language that was only guessed gives way to the vault page the player comes from next time (languageChosen: whether a button was pressed).
+  const kept = ['hu', 'en'].includes(prefRead.value?.language) ? prefRead.value.language : null;
+  prefs.languageChosen = Boolean(kept) && prefRead.value.languageChosen !== false;
+  if (!prefs.languageChosen) prefs.language = firstLanguage(kept);
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let language = prefs.language, game, selection, cells = [], listItems = [], activePointer = null;
@@ -137,6 +140,7 @@
     document.title = t('title') + ' | Game Vault';
     document.querySelector('meta[name="description"]').content = t('subtitle');
     document.querySelectorAll('[data-text]').forEach(node => text(node, t(node.dataset.text)));
+    $('vault-link').setAttribute('href', language === 'hu' ? '../../hu/' : '../../');
     for (const lang of ['hu', 'en']) $('lang-' + lang).setAttribute('aria-pressed', String(lang === language));
     for (const [id, key] of [['puzzle-nav', 'puzzleNav'], ['previous-puzzle', 'previous'], ['next-puzzle', 'next'], ['board-panel', 'title'], ['grid', 'grid']]) $(id).setAttribute('aria-label', t(key));
     applyTheme();
@@ -366,7 +370,10 @@
   $('previous-puzzle').addEventListener('click', () => nextPuzzle(-1));
   $('next-puzzle').addEventListener('click', () => nextPuzzle(1));
   $('another').addEventListener('click', () => { nextPuzzle(1); $('puzzle').focus(); });
-  for (const lang of ['hu', 'en']) $('lang-' + lang).addEventListener('click', () => { if (lang !== language) loadPuzzle(prefs.last[lang], lang); });
+  for (const lang of ['hu', 'en']) $('lang-' + lang).addEventListener('click', () => {
+    prefs.languageChosen = true;
+    if (lang !== language) loadPuzzle(prefs.last[lang], lang); else save(false);
+  });
   // Another tab has played on: its finds are joined to those on this page, and the ticks follow.
   window.addEventListener('storage', event => {
     if (!event.key) return;
