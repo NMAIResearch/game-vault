@@ -237,6 +237,10 @@
         }
         buildFilters();
         render(null);
+        // The cards push "How it works" down after the browser has looked for it, so a link to it is followed once more.
+        // Someone who comes back from a game stays where the browser put them.
+        const [arrival] = performance.getEntriesByType("navigation");
+        if (location.hash === "#how" && !(arrival && arrival.type === "back_forward")) document.getElementById("how").scrollIntoView();
     })();
 })();
 </script>
