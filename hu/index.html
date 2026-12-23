@@ -89,7 +89,9 @@
         return node;
     }
     const glyph = text => make("span", { "aria-hidden": "true", text });
-    const spoken = text => make("span", { className: "sr-only", text });
+    const spoken = (...parts) => make("span", { className: "sr-only" }, parts);
+    // A title in parts, each with its language, so that a screen reader says it right: the part named title_hu is Hungarian, the rest English.
+    const titleParts = g => String(g.title).split(" / ").flatMap((part, i) => [...(i ? [" / "] : []), part === g.title_hu ? part : make("span", { lang: "en", text: part })]);
     const isWebLink = url => typeof url === "string" && /^https?:\/\//i.test(url);
     const TAGS = {"classic": "klasszikus", "strategy": "stratégia", "ai": "MI", "rhythm": "ritmus", "music": "zene", "calm": "nyugalmas", "casual": "könnyed", "action": "akció", "speed": "sebesség", "surf": "szörf", "arcade": "ügyességi", "physics": "fizika", "puzzle": "fejtörő", "words": "szójáték"};
     const tagName = tag => TAGS[tag] || tag;
@@ -137,8 +139,9 @@
         const external = isWebLink(g.external_url);
         const play = external ? g.external_url : "../games/" + id + "/";
         const article = make("article", { className: "game" });
-        article.append(make("h3", {}, [make("a", { href: play, text: g.title })]));
+        article.append(make("h3", {}, [make("a", { href: play }, titleParts(g))]));
         if (g.phone === true) article.append(make("p", { className: "phone-line" }, [glyph("📱 "), "Telefonon is játszható"]));
+        article.append(make("p", { className: "language-line", text: (g.languages || []).includes("hu") ? "Magyarul is játszható" : "Angol nyelvű" }));
         article.append(make("p", { className: "vibe-line", text: g.vibe_hu || g.vibe || "" }));
         // Where the game runs and what it was built with; the maker stands at the foot of the card.
         const where = whereItRuns(g.platform);
@@ -161,17 +164,17 @@
         article.append(meta);
         const actions = make("div", { className: "actions" });
         actions.append(external
-            ? make("a", { className: "btn btn-primary", href: play }, [g.external_label_hu || g.external_label || "Indítás", glyph("↗"), spoken(": " + g.title)])
-            : make("a", { className: "btn btn-primary", href: play }, [glyph("▶"), "Indítás", spoken(": " + g.title)]));
+            ? make("a", { className: "btn btn-primary", href: play }, [g.external_label_hu || g.external_label || "Indítás", glyph("↗"), spoken(": ", ...titleParts(g))])
+            : make("a", { className: "btn btn-primary", href: play }, [glyph("▶"), "Indítás", spoken(": ", ...titleParts(g))]));
         if (isWebLink(g.full_version_url)) {
-            actions.append(make("a", { className: "btn btn-quiet", href: g.full_version_url }, ["Teljes változat", glyph("↗"), spoken(": " + g.title)]));
+            actions.append(make("a", { className: "btn btn-quiet", href: g.full_version_url }, ["Teljes változat", glyph("↗"), spoken(": ", ...titleParts(g))]));
         }
         if (g.discuss_url) {
-            actions.append(make("a", { className: "btn btn-quiet", href: "rate.html?id=" + id }, [glyph("💬"), "Értékelés", spoken(": " + g.title)]));
+            actions.append(make("a", { className: "btn btn-quiet", href: "rate.html?id=" + id }, [glyph("💬"), "Értékelés", spoken(": ", ...titleParts(g))]));
         }
         article.append(actions);
         const foot = make("p", { className: "feedback-line" }, [make("a", { href: FEEDBACK + "?game=" + encodeURIComponent(g.title) },
-            ["Visszajelzés küldése", spoken(": " + g.title)])]);
+            ["Visszajelzés küldése", spoken(": ", ...titleParts(g))])]);
         if (g.made_by) foot.append(" ", make("span", { className: "maker", text: "Készítette: " + g.made_by }));
         article.append(foot);
         return article;

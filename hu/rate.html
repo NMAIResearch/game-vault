@@ -74,7 +74,13 @@
         return;
     }
     document.title = `${g.title}: értékelés és hozzászólások | Játék Széf`;
-    title.textContent = g.title;
+    // Each part of the title with its language, as on the cards.
+    title.replaceChildren(...String(g.title).split(" / ").flatMap((part, i) => {
+        const span = document.createElement("span");
+        span.textContent = part;
+        if (part !== g.title_hu) span.lang = "en";
+        return i ? [" / ", span] : [span];
+    }));
     document.getElementById("feedback-link").search = "?game=" + encodeURIComponent(g.title);
     vibe.textContent = g.vibe_hu || g.vibe || "";
     document.getElementById("meta").textContent = g.built_with ? `készült: ${g.built_with}` : "";
