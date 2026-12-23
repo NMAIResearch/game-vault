@@ -81,6 +81,7 @@
   .track b, .track span { padding: 0 11px; } .track b { font-size: 14.5px; line-height: 1.25; margin-top: 8px; } .track span { font-size: 12px; margin-top: 2px; }
   .pic { display: block; position: relative; aspect-ratio: 16 / 9; background: #0b1024 url("covers-asleep.webp?42ed7df5") var(--at) / 600% 300%; }
   .pic::after { content: ""; position: absolute; inset: 0; background: url("covers-awake.webp?97a3b3e2") var(--at) / 600% 300%; opacity: var(--lit); }
+  .pic.none, .pic.none::after { background-image: none; }
   .pic.more { background-image: url("covers-more-asleep.webp?4bc2e13c"); background-size: 500% 200%; } .pic.more::after { background-image: url("covers-more-awake.webp?162c21d1"); background-size: 500% 200%; }
   @media (min-width: 760px), (min-width: 560px) and (max-height: 500px) {
     .home { display: grid; grid-template-columns: minmax(300px, 46%) 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "mast now" "shelf now" "shelf pick" "shelf start"; overflow: hidden; }
@@ -365,20 +366,34 @@ for (let i = GROUPS.length - 1; i >= 0; i--) {
 
 /* ---------- charts ---------- */
 
+const NOTE_LISTS = ["easyNotes", "notes", "hardNotes", "jamEasyNotes", "jamNotes", "jamHardNotes"];
+const allTimes = (a) => Array.isArray(a) && a.length > 0 && a.every(Number.isFinite);
+const allNotes = (a) => Array.isArray(a) && a.length > 0 && a.every((n) => n && Number.isFinite(n.t) && Array.isArray(n.lanes) && n.lanes.length > 0);
+
 // Four older songs had their notes a little before the sound. This moves their notes, beats and onsets later, in thousandths of a
-// second, as measured against the recording; the sound itself and timings.js stay as they are. Without this table all is as before.
-for (const [id, ms] of Object.entries({ overfit: 18, orbit: 18, afterimage: 17, rentingname: 10 })) {
-  const m = window.KM_TIMINGS?.[id], s = ms / 1000; if (!m) continue;
-  m.firstBeat += s; m.beats = m.beats.map((t) => t + s); m.onsets = m.onsets.map((t) => t + s);
-  for (const k of ["easyNotes", "notes", "hardNotes", "jamEasyNotes", "jamNotes", "jamHardNotes"]) for (const n of m[k]) { n.t += s; if (n.end) n.end += s; }
+// second, as measured against the recording; the sound itself and timings.js stay as they are. Only a whole record is moved, once,
+// and a note that stands in two lists moves once. Without this table all is as before.
+const LATER = { overfit: 18, orbit: 18, afterimage: 17, rentingname: 10 };
+for (const id in LATER) {
+  const m = window.KM_TIMINGS && window.KM_TIMINGS[id], s = LATER[id] / 1000;
+  if (!m || m.movedBy || !Number.isFinite(m.firstBeat) || !allTimes(m.beats) || !allTimes(m.onsets) || !NOTE_LISTS.every((k) => allNotes(m[k]))) continue;
+  const moved = new Map(), later = (n) => { if (!moved.has(n)) moved.set(n, Object.assign({}, n, { t: n.t + s }, Number.isFinite(n.end) ? { end: n.end + s } : {})); return moved.get(n); };
+  const fresh = { firstBeat: m.firstBeat + s, beats: m.beats.map((t) => t + s), onsets: m.onsets.map((t) => t + s), movedBy: LATER[id] };
+  for (const k of NOTE_LISTS) fresh[k] = m[k].map(later);
+  Object.assign(m, fresh);
 }
 
-// The songs about AI bring their notes in one file with their recording, so that the page does not grow with them. Until then
-// the menu only has to know that each has notes of its own for four and for six lanes.
-for (const s of SONGS) (window.KM_TIMINGS ||= {})[s.id] ??= { laneDistribution: "as-pressed", jamEasyNotes: [0], jamNotes: [0], jamHardNotes: [0] };
+// These nine songs bring their notes in one file with their recording, so that the page does not grow with them. Until that file is
+// here the menu knows only that they have notes for four and for six lanes; there is nothing that could be played or counted.
+const BRINGS_NOTES = new Set(["apiresponse", "tokeniseme", "humanclick", "outsidemodel", "updateavailable", "rewild", "deactivated", "loopholes", "tenderhardware"]);
 
 function makeChart(song, built, mode, diff) {
   return KM_CORE.chart(song, built, mode, diff, window.KM_TIMINGS[song.id]);
+}
+// The notes for a run, or nothing if the song's record is missing or not whole.
+function realChart(song, mode, diff) {
+  const m = window.KM_TIMINGS && window.KM_TIMINGS[song.id]; if (!m || !Number.isFinite(m.duration) || !allTimes(m.beats)) return null;
+  try { const c = makeChart(song, null, mode, diff), L = mode === "jam" ? 4 : 6; return allNotes(c) && c.every((n) => n.lanes.every((l) => Number.isInteger(l) && l >= 0 && l < L)) ? c : null; } catch (e) { return null; }
 }
 
 /* ---------- audio ---------- */
@@ -407,7 +422,14 @@ function audioInit() {
 }
 // Recorded songs live in their own script, loaded only when that song is played. Only the song that was started last is
 // kept unpacked, because that takes about 80 MB; a few others are kept as small as they came.
-const TRACKS = {}, PACKED = {};
+const TRACKS = {}, PACKED = {}, TRIES = {};
+// Said to the player as it stands. What came is forgotten, so that the next try fetches the file again.
+function notLoaded(song) {
+  const again = BRINGS_NOTES.has(song.id) || (window.KM_TIMINGS && window.KM_TIMINGS[song.id]), err = new Error(again ? "This song did not load. Press Play to try again." : "The notes of this song did not load. Please reload the page.");
+  err.plain = true; TRIES[song.id] = (TRIES[song.id] || 0) + 1; delete TRACKS[song.id]; delete PACKED[song.id];
+  if (window.KM_TRACKS) delete window.KM_TRACKS[song.track.key]; if (BRINGS_NOTES.has(song.id) && window.KM_TIMINGS) delete window.KM_TIMINGS[song.id];
+  return err;
+}
 function loadTrack(song) {
   for (const id in TRACKS) if (id !== song.id) delete TRACKS[id];
   if (TRACKS[song.id]) return TRACKS[song.id];
@@ -416,7 +438,7 @@ function loadTrack(song) {
       let bytes = PACKED[song.id];
       if (!bytes) {
         const b64 = (window.KM_TRACKS || {})[song.track.key];
-        if (!b64) { reject(new Error("Recorded song data is missing.")); return; }
+        if (!b64 || !window.KM_TIMINGS || !window.KM_TIMINGS[song.id]) { reject(notLoaded(song)); return; }
         const bin = atob(b64); bytes = PACKED[song.id] = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         delete window.KM_TRACKS[song.track.key];
@@ -427,8 +449,8 @@ function loadTrack(song) {
     };
     if (PACKED[song.id] || (window.KM_TRACKS || {})[song.track.key]) { decode(); return; }
     const tag = document.createElement("script");
-    tag.src = song.track.file; tag.onload = () => { tag.remove(); decode(); };
-    tag.onerror = () => reject(new Error("Recorded song file is missing."));
+    const file = song.track.file, n = TRIES[song.id]; tag.src = n ? file + (file.includes("?") ? "&" : "?") + "again=" + n : file; tag.onload = () => { tag.remove(); decode(); };
+    tag.onerror = () => { tag.remove(); reject(notLoaded(song)); };
     document.head.appendChild(tag);
   });
   return TRACKS[song.id].catch(err => { delete TRACKS[song.id]; throw err; });
@@ -483,9 +505,9 @@ const SCORE_VERSION = "audio-grid-v3";
 // Songs whose charts were rebuilt score under their own key, so a best from an old chart is never shown or compared as
 // the new chart's. Every other song keeps its key, and no stored score is changed or removed.
 const SCORE_VERSIONS = { wrongturn: "riff-chart-v1", secondstep: "audio-grid-v4" };
-const usesAuthoredLanes = (song) => window.KM_TIMINGS?.[song]?.laneDistribution === "as-pressed";
+const usesAuthoredLanes = (song) => BRINGS_NOTES.has(song) || window.KM_TIMINGS?.[song]?.laneDistribution === "as-pressed";
 const modeForSong = (song, mode, diff = settings.diff) =>
-  usesAuthoredLanes(song) && !KM_CORE.authoredJamNotes(window.KM_TIMINGS[song], diff) ? "six" : mode;
+  usesAuthoredLanes(song) && !BRINGS_NOTES.has(song) && !KM_CORE.authoredJamNotes(window.KM_TIMINGS[song], diff) ? "six" : mode;
 // Easy was rebuilt in four songs when their beats were mended; the old best stays stored and is shown beside it.
 const EASY_AGAIN = { cosmiclatte: 1, overfit: 1, borrowed: 1, queueprice: 1 };
 const scoreKeyFor = (song, mode, diff) => {
@@ -534,8 +556,8 @@ async function startRun() {
     const recording = await loadTrack(song);
     btn.textContent = "Play"; btn.disabled = false;
     stopRun(true);
-    const timing = window.KM_TIMINGS[song.id];
-    const chart = makeChart(song, null, saved.mode, saved.diff);
+    const timing = window.KM_TIMINGS[song.id], chart = realChart(song, saved.mode, saved.diff);
+    if (!chart) throw notLoaded(song);
     const bus = ctx.createGain(); bus.connect(master);
     const beats = timing.beats;
     const events = beats.map(t => ({t}));
@@ -563,7 +585,7 @@ async function startRun() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   } catch (err) {
     stopRun(true); showOnly("#menu");
-    $("#bestLine").textContent = "Could not start: " + err.message;
+    $("#bestLine").textContent = err.plain ? err.message : "Could not start: " + err.message;
   } finally {
     starting = false; $("#playBtn").textContent = "Play"; $("#playBtn").disabled = false;
   }
@@ -1068,7 +1090,7 @@ const shape = (look, half) => { const F = { farY: geo.yT, farHalf: half * geo.fa
 const RAILS_PLACE = ["#e4e9ff", "#c0ccff"];
 // The places are fetched when the first one is wanted. If that fails, the background chosen before is shown.
 function fetchPlaces() {
-  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?31de0384";
+  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?ec79afef";
   tag.onload = () => { if (placesHere()) { laid = ""; renderNow(); } else tag.onerror(); }; tag.onerror = () => { placesGone = true; laid = ""; showLook(); }; document.head.appendChild(tag);
 }
 // How the place feels just now. It wakes with every note played, a little more while a streak lasts; after a miss the
@@ -1500,7 +1522,7 @@ function renderMenu() {
   const button = (s) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "track"; b.dataset.song = s.id;
     b.setAttribute("aria-pressed", String(s.id === settings.song));
-    const t = document.createElement("b"); t.textContent = s.title; const pic = document.createElement("i"), said = document.createElement("span"), k = kept.songs[s.id], more = MORE.indexOf(s.id), n = more < 0 ? COVERS.indexOf(s.id) : more; pic.className = more < 0 ? "pic" : "pic more"; pic.setAttribute("aria-hidden", "true");
+    const t = document.createElement("b"); t.textContent = s.title; const pic = document.createElement("i"), said = document.createElement("span"), k = kept.songs[s.id], more = MORE.indexOf(s.id), n = more < 0 ? COVERS.indexOf(s.id) : more; pic.className = n < 0 ? "pic none" : more < 0 ? "pic" : "pic more"; pic.setAttribute("aria-hidden", "true");
     pic.style.cssText = `--at:${more < 0 ? `${20 * (n % 6)}% ${50 * Math.floor(n / 6)}%` : `${25 * (n % 5)}% ${100 * Math.floor(n / 5)}%`};--lit:${Math.round(100 * ((k && k.lit) || 0)) / 100}`; said.textContent = k && k.lit ? `${Math.round(100 * k.lit)}% awake${k.seen && k.seen.length ? ` · ${k.seen.length} seen` : ""}` : "Still asleep";
     b.append(pic, t, said);
     b.addEventListener("click", () => { settings.song = s.id; save(); renderMenu(); });
