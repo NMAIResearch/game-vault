@@ -242,7 +242,6 @@
   </div>
 </div>
 
-<script src="timings.js"></script>
 <script src="core.js"></script>
 <script src="space.js?1f72511f"></script>
 <script src="stage.js?b9473c44"></script>
@@ -366,26 +365,16 @@ for (let i = GROUPS.length - 1; i >= 0; i--) {
 
 /* ---------- charts ---------- */
 
-const NOTE_LISTS = ["easyNotes", "notes", "hardNotes", "jamEasyNotes", "jamNotes", "jamHardNotes"];
 const allTimes = (a) => Array.isArray(a) && a.length > 0 && a.every(Number.isFinite);
 const allNotes = (a) => Array.isArray(a) && a.length > 0 && a.every((n) => n && Number.isFinite(n.t) && Array.isArray(n.lanes) && n.lanes.length > 0);
 
-// Four older songs had their notes a little before the sound. This moves their notes, beats and onsets later, in thousandths of a
-// second, as measured against the recording; the sound itself and timings.js stay as they are. Only a whole record is moved, once,
-// and a note that stands in two lists moves once. Without this table all is as before.
-const LATER = { overfit: 18, orbit: 18, afterimage: 17, rentingname: 10 };
-for (const id in LATER) {
-  const m = window.KM_TIMINGS && window.KM_TIMINGS[id], s = LATER[id] / 1000;
-  if (!m || m.movedBy || !Number.isFinite(m.firstBeat) || !allTimes(m.beats) || !allTimes(m.onsets) || !NOTE_LISTS.every((k) => allNotes(m[k]))) continue;
-  const moved = new Map(), later = (n) => { if (!moved.has(n)) moved.set(n, Object.assign({}, n, { t: n.t + s }, Number.isFinite(n.end) ? { end: n.end + s } : {})); return moved.get(n); };
-  const fresh = { firstBeat: m.firstBeat + s, beats: m.beats.map((t) => t + s), onsets: m.onsets.map((t) => t + s), movedBy: LATER[id] };
-  for (const k of NOTE_LISTS) fresh[k] = m[k].map(later);
-  Object.assign(m, fresh);
-}
-
-// These nine songs bring their notes in one file with their recording, so that the page does not grow with them. Until that file is
-// here the menu knows only that they have notes for four and for six lanes; there is nothing that could be played or counted.
-const BRINGS_NOTES = new Set(["apiresponse", "tokeniseme", "humanclick", "outsidemodel", "updateavailable", "rewild", "deactivated", "loopholes", "tenderhardware"]);
+// A song's notes come when it is chosen: most songs have them in a small file of their own, notes/<song>.js, and the songs that are
+// missing in this list bring them in one file with their recording. Until then the menu knows only that a song has notes for four and
+// for six lanes; there is nothing that could be played or counted. The mark behind each address changes with the file.
+const NOTES = {"wrongturn": "87360420", "thinwalls": "c9c93eee", "glasshours": "0837027a", "overclocked": "e95efce1", "lowbattery": "d44a89f8", "feedback": "3607e03d", "afterimage": "00959795", "borrowed": "76edca58", "coldalloy": "c7282ab7", "obsidian": "f7317280", "cosmiclatte": "260315f3", "flipmybit": "d4c39b4b", "overfit": "f881fb0e", "queueprice": "f4153d19", "orbit": "a819fad1", "rentingname": "ef856849", "humanchorus": "53062564", "circularreceipts": "8c74fb02", "bright": "5932803a", "light": "d1be944b", "spark": "2db2006f", "neon": "fd56d1ef", "gravity": "054e9d8c", "silicon": "b4059476", "concrete": "eb903467", "pressure": "5abda244", "caravan": "0f620220", "secondstep": "a821e7ae", "syncservice": "03af0967", "pocketchange": "5bf83901", "greenlights": "2973c391"};
+const notesFile = (song) => `notes/${song.id}.js?${NOTES[song.id]}`;
+// Off the menu: their notes are from before there were lists for each level.
+const OLD_NOTES = new Set(["bright", "light", "spark", "neon", "gravity", "silicon", "concrete", "pressure", "caravan", "secondstep", "syncservice", "pocketchange", "greenlights"]);
 
 function makeChart(song, built, mode, diff) {
   return KM_CORE.chart(song, built, mode, diff, window.KM_TIMINGS[song.id]);
@@ -423,36 +412,44 @@ function audioInit() {
 // Recorded songs live in their own script, loaded only when that song is played. Only the song that was started last is
 // kept unpacked, because that takes about 80 MB; a few others are kept as small as they came.
 const TRACKS = {}, PACKED = {}, TRIES = {};
-// Said to the player as it stands. What came is forgotten, so that the next try fetches the file again.
-function notLoaded(song) {
-  const again = BRINGS_NOTES.has(song.id) || (window.KM_TIMINGS && window.KM_TIMINGS[song.id]), err = new Error(again ? "This song did not load. Press Play to try again." : "The notes of this song did not load. Please reload the page.");
-  err.plain = true; TRIES[song.id] = (TRIES[song.id] || 0) + 1; delete TRACKS[song.id]; delete PACKED[song.id];
-  if (window.KM_TRACKS) delete window.KM_TRACKS[song.track.key]; if (BRINGS_NOTES.has(song.id) && window.KM_TIMINGS) delete window.KM_TIMINGS[song.id];
+const hasSound = (song) => Boolean(PACKED[song.id] || (window.KM_TRACKS || {})[song.track.key]);
+const hasNotes = (song) => Boolean((window.KM_TIMINGS || {})[song.id]);
+// What did not come whole, the sound or the notes, is forgotten, so that the next try fetches it again under a new address. The error
+// is said to the player as it stands.
+function forget(song, what) {
+  const apart = NOTES[song.id], file = what === "notes" && apart ? notesFile(song) : song.track.file, err = new Error("This song did not load. Press Play to try again.");
+  err.plain = true; TRIES[file] = (TRIES[file] || 0) + 1; delete TRACKS[song.id];
+  if (!apart || what === "sound") { delete PACKED[song.id]; if (window.KM_TRACKS) delete window.KM_TRACKS[song.track.key]; }
+  if ((!apart || what === "notes") && window.KM_TIMINGS) delete window.KM_TIMINGS[song.id];
   return err;
+}
+function fetchScript(file) {
+  return new Promise((resolve) => {
+    const tag = document.createElement("script"), n = TRIES[file]; tag.src = n ? file + (file.includes("?") ? "&" : "?") + "again=" + n : file;
+    tag.onload = tag.onerror = () => { tag.remove(); resolve(); }; document.head.appendChild(tag);
+  });
 }
 function loadTrack(song) {
   for (const id in TRACKS) if (id !== song.id) delete TRACKS[id];
   if (TRACKS[song.id]) return TRACKS[song.id];
-  TRACKS[song.id] = new Promise((resolve, reject) => {
-    const decode = () => {
-      let bytes = PACKED[song.id];
+  TRACKS[song.id] = (async () => {
+    // Sound and notes are fetched side by side, however long that takes; what is here already is not fetched again.
+    const want = []; if (!hasSound(song)) want.push(song.track.file); if (NOTES[song.id] && !hasNotes(song)) want.push(notesFile(song));
+    await Promise.all(want.map(fetchScript));
+    let gone = null; if (!hasSound(song)) gone = forget(song, "sound"); if (!hasNotes(song)) gone = forget(song, "notes"); if (gone) throw gone;
+    let bytes = PACKED[song.id], buf;
+    try {
       if (!bytes) {
-        const b64 = (window.KM_TRACKS || {})[song.track.key];
-        if (!b64 || !window.KM_TIMINGS || !window.KM_TIMINGS[song.id]) { reject(notLoaded(song)); return; }
-        const bin = atob(b64); bytes = PACKED[song.id] = new Uint8Array(bin.length);
+        const bin = atob(window.KM_TRACKS[song.track.key]); bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         delete window.KM_TRACKS[song.track.key];
       }
       // The six songs played last are kept; an older one is fetched again, usually from the browser's own store.
       delete PACKED[song.id]; PACKED[song.id] = bytes; const kept = Object.keys(PACKED); if (kept.length > 6) delete PACKED[kept[0]];
-      ctx.decodeAudioData(bytes.slice().buffer).then((buf) => { buf.kmSkip = alignSkip(buf, window.KM_TIMINGS[song.id].ref); resolve(buf); }).catch(reject);
-    };
-    if (PACKED[song.id] || (window.KM_TRACKS || {})[song.track.key]) { decode(); return; }
-    const tag = document.createElement("script");
-    const file = song.track.file, n = TRIES[song.id]; tag.src = n ? file + (file.includes("?") ? "&" : "?") + "again=" + n : file; tag.onload = () => { tag.remove(); decode(); };
-    tag.onerror = () => { tag.remove(); reject(notLoaded(song)); };
-    document.head.appendChild(tag);
-  });
+      buf = await ctx.decodeAudioData(bytes.slice().buffer);
+    } catch (e) { throw forget(song, "sound"); }
+    buf.kmSkip = alignSkip(buf, window.KM_TIMINGS[song.id].ref); return buf;
+  })();
   return TRACKS[song.id].catch(err => { delete TRACKS[song.id]; throw err; });
 }
 // MP3 decoders differ in how much encoder delay they keep. Compare the decoded audio's loudness envelope (4 ms RMS in
@@ -505,9 +502,8 @@ const SCORE_VERSION = "audio-grid-v3";
 // Songs whose charts were rebuilt score under their own key, so a best from an old chart is never shown or compared as
 // the new chart's. Every other song keeps its key, and no stored score is changed or removed.
 const SCORE_VERSIONS = { wrongturn: "riff-chart-v1", secondstep: "audio-grid-v4" };
-const usesAuthoredLanes = (song) => BRINGS_NOTES.has(song) || window.KM_TIMINGS?.[song]?.laneDistribution === "as-pressed";
-const modeForSong = (song, mode, diff = settings.diff) =>
-  usesAuthoredLanes(song) && !BRINGS_NOTES.has(song) && !KM_CORE.authoredJamNotes(window.KM_TIMINGS[song], diff) ? "six" : mode;
+const usesAuthoredLanes = (song) => !OLD_NOTES.has(song);
+const modeForSong = (song, mode) => mode; // every song has notes for four and for six lanes
 // Easy was rebuilt in four songs when their beats were mended; the old best stays stored and is shown beside it.
 const EASY_AGAIN = { cosmiclatte: 1, overfit: 1, borrowed: 1, queueprice: 1 };
 const scoreKeyFor = (song, mode, diff) => {
@@ -557,7 +553,7 @@ async function startRun() {
     btn.textContent = "Play"; btn.disabled = false;
     stopRun(true);
     const timing = window.KM_TIMINGS[song.id], chart = realChart(song, saved.mode, saved.diff);
-    if (!chart) throw notLoaded(song);
+    if (!chart) throw forget(song, "notes");
     const bus = ctx.createGain(); bus.connect(master);
     const beats = timing.beats;
     const events = beats.map(t => ({t}));
