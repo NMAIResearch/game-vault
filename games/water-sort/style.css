@@ -26,3 +26,5 @@
 .quiet .word,.level-picker .word{font-size:inherit;vertical-align:baseline;margin:0}
 @media(max-width:360px){.preferences .quiet .word{display:inline}}
 .win-mark{flex:none}footer summary{padding:14px 0;margin:-14px 0}
+/* From 360 to 650 pixels wide, five tubes stand in one row, and eleven or twelve in two, so that the buttons below stay in the window of a phone. The part to press is never narrower than 44 pixels; the glass in it may be. A browser without :has() shows the rows as before. */
+@media(min-width:360px) and (max-width:650px){.board:not(.many):has(>.tube:nth-child(5)) .tube{--tube-width:52px;width:min(62px,calc((100% - 48px)/5))}.board.many:has(>.tube:nth-child(11)){column-gap:min(10px,calc((100% - 265px)/5))}.board.many:has(>.tube:nth-child(11)) .tube{--tube-width:43px;width:clamp(44px,calc((100% - 50px)/6),49px)}}
