@@ -1232,7 +1232,7 @@ void main() { float i = floor(uStep); vec4 s = mix(one(i), one(mod(i + 1.0, 8.0)
     function steps(S, list, strip, time, parts) {
       if (S.d.head) S.head[2] = 1 + (S.d.head[2] - 1) * feel.play; // the strip behind the score is calmer, but only while there is a score
       const d = S.d, k = KINDS[d.place], s = feel.song, g = feel.power, late = Math.max(0, Math.min(1, (s - 0.45) / 0.5)), glow = d.tint[0].map((x, i) => g * (x + (d.tint[1][i] - x) * late));
-      const own = { ...S.view, uTime: time, uWake: feel.wake, uPower: g, uSong: s, uSeed: d.seed, uLow: d.low, uGlow: glow, uNear: d.near, uKind: d.vary[2], uShift: feel.shift, uShare: 1 / land.n, uPx: d.grain * S.k, uLampA: d.lamps[0], uLampB: d.lamps[1], uLampC: d.lamps[2] };
+      const own = { ...S.view, uTime: time, uWake: feel.wake, uPower: g, uSong: feel.sun ?? s, uSeed: d.seed, uLow: d.low, uGlow: glow, uNear: d.near, uKind: d.vary[2], uShift: feel.shift, uShare: 1 / land.n, uPx: d.grain * S.k, uLampA: d.lamps[0], uLampB: d.lamps[1], uLampC: d.lamps[2] };
       for (let i = 0; i < parts; i++) list.push(strip(i, parts, () => { const pr = P["air " + d.place]; gl.disable(gl.BLEND); gl.useProgram(pr.p); set(pr, { ...own, tQ: near(0, land.t[0]), tB: near(1, land.t[1]), tL: near(2, land.t[2]), tRay: near(4, pattern(2)) }); full(); }));
       if (feel.soon) { const who = feel.soon.find((i) => !passers[SIGHTS[d.place][i].who]); if (who === undefined) feel.soon = null; else list.push(() => passer(SIGHTS[d.place][who].who)); }
       if (feel.sight) { const v = feel.sight; list.push(strip(0, 1, () => pass(S, own, v))); }

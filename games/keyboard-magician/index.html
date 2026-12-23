@@ -96,6 +96,11 @@
     .pick .seg button { background: rgba(10, 14, 34, 0.55); } .pick .seg button[aria-pressed="true"] { background: rgba(96, 150, 200, 0.42); }
   }
   @media (max-height: 500px) { .home > * { padding-left: 14px; padding-right: 14px; } .mast { padding-top: 8px; } .mast .tag { display: none; } .pick .label { margin: 6px 0 4px; } .home .start { padding-top: 8px; padding-bottom: 8px; } .now h2 { font-size: 26px; } }
+  /* On a short screen on its side the page scrolls when it does not fit, larger text included, so that nothing is cut off. */
+  @media (min-width: 560px) and (max-height: 500px) { .home { grid-template-rows: auto 1fr auto auto; overflow: hidden auto; } .now { min-height: min-content; } }
+  @media (min-width: 560px) and (max-height: 360px) { .pick .label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); } .pick .seg { margin-top: 8px; } .now { padding-bottom: 6px; } }
+  @media (max-width: 700px) and (max-height: 500px) { .home .start .btn.primary { min-height: 48px; padding: 10px 22px; font-size: 16px; } .home .start { flex-wrap: wrap; } .chosen { flex: 1 1 190px; } .chosen .best { font-size: 13px; } }
+  @media (max-width: 360px) { .home .start { flex-wrap: wrap; } .chosen { flex: 1 1 130px; } }
   .how { margin-top: 14px; color: var(--muted); font-size: 13.5px; }
   .jam-hold { float: right; width: 300px; max-width: 100%; height: auto; margin: 0 0 6px; }
   kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; margin: 0 1px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); font: 600 12px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; color: var(--ink); }
@@ -103,6 +108,7 @@
   .foot a { color: var(--accent); }
 
   .best { color: #ffe7a8; font-size: 14px; }
+  .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .stars { font-size: 28px; letter-spacing: 4px; color: #ffe7a8; margin: 6px 0 4px; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0 4px; text-align: left; }
   .stat { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
@@ -127,6 +133,8 @@
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="beatTriggers" class="beat-triggers" role="group" aria-label="Beat triggers" hidden></div>
 <button type="button" id="hudPause" class="hud-pause" aria-label="Pause" hidden>II</button>
+
+<p id="saidLine" class="unseen" aria-live="polite"></p>
 
 <div id="menu" class="overlay home">
   <header class="mast">
@@ -230,7 +238,7 @@
 <div id="results" class="overlay" hidden>
   <div class="panel small" role="dialog" aria-labelledby="resTitle">
     <h2 id="resTitle"></h2>
-    <div class="stars" id="resStars" aria-label=""></div>
+    <div class="stars" id="resStars" role="img" aria-label=""></div>
     <div class="best" id="resBest"></div>
     <p class="note" id="resPlace"></p>
     <div class="stats" id="resStats"></div>
@@ -367,10 +375,15 @@ const OLD_NOTES = new Set([]);
 function makeChart(song, built, mode, diff) {
   return KM_CORE.chart(song, built, mode, diff, window.KM_TIMINGS[song.id]);
 }
-// The notes for a run, or nothing if the song's record is missing or not whole.
-function realChart(song, mode, diff) {
-  const m = window.KM_TIMINGS && window.KM_TIMINGS[song.id]; if (!m || !Number.isFinite(m.duration) || !allTimes(m.beats)) return null;
-  try { const c = makeChart(song, null, mode, diff), L = mode === "jam" ? 4 : 6; return allNotes(c) && c.every((n) => n.lanes.every((l) => Number.isInteger(l) && l >= 0 && l < L)) ? c : null; } catch (e) { return null; }
+// Notes count as whole only with a length, beats in order inside it, and the mark by which they are laid on the recording (alignSkip).
+const wholeNotes = (m) => Boolean(m && m.laneDistribution === "as-pressed" && Number.isFinite(m.duration) && m.duration > 0 && allTimes(m.beats) && m.beats.every((t, i) => t >= 0 && t <= m.duration && (!i || t > m.beats[i - 1])) && m.ref && Number.isFinite(m.ref.at) && typeof m.ref.env === "string" && /^[\w+/]+=*$/.test(m.ref.env));
+// Every way of playing and every level has a list of its own. The notes for a run come from exactly that one, and only if they all lie inside the song and on lanes that are there.
+const LISTS = { jam: { easy: "jamEasyNotes", normal: "jamNotes", hard: "jamHardNotes" }, six: { easy: "easyNotes", normal: "notes", hard: "hardNotes" } };
+const lastNote = (m) => Math.max(...Object.values(LISTS).flatMap((x) => Object.values(x)).map((k) => (allNotes(m[k]) ? m[k][m[k].length - 1].t : 0)));
+function realChart(song, mode, diff, m) {
+  const list = m && LISTS[mode] ? m[LISTS[mode][diff]] : null, L = mode === "jam" ? 4 : 6; if (!wholeNotes(m) || !allNotes(list)) return null;
+  if (!list.every((n) => n.t >= 0 && n.t <= m.duration && (n.end == null || (n.end >= n.t && n.end <= m.duration)) && n.lanes.every((l) => Number.isInteger(l) && l >= 0 && l < L))) return null;
+  return KM_CORE.chart(song, null, mode, diff, m);
 }
 
 /* ---------- audio ---------- */
@@ -400,17 +413,19 @@ function audioInit() {
 // Recorded songs live in their own script, loaded only when that song is played. Only the song that was asked for last is
 // kept unpacked, because that takes about 80 MB; the six played last are kept as small as they came. An older one is fetched
 // again, usually from the browser's own store.
-const TRACKS = {}, PACKED = {}, TRIES = {}, COMING = {}, GOOD = {}; window.KM_TIMINGS = window.KM_TIMINGS || {}; window.KM_TRACKS = window.KM_TRACKS || {};
+const TRACKS = {}, PACKED = {}, TRIES = {}, COMING = {}, GOOD = {}, ODD = {}; window.KM_TIMINGS = window.KM_TIMINGS || {}; window.KM_TRACKS = window.KM_TRACKS || {};
 let wanted = "";
 const plain = (text) => Object.assign(new Error(text), { plain: true }), notLoaded = () => plain("This song did not load. Press Play to try again.");
-// Notes count as whole only with a length, beats, and the mark by which they are laid on the recording (alignSkip).
-const wholeNotes = (m) => Boolean(m && Number.isFinite(m.duration) && allTimes(m.beats) && m.ref && Number.isFinite(m.ref.at) && typeof m.ref.env === "string" && /^[\w+/]+=*$/.test(m.ref.env));
-const hasSound = (song) => Boolean(PACKED[song.id]), hasNotes = (song) => wholeNotes(window.KM_TIMINGS[song.id]);
+const hasSound = (song) => Boolean(PACKED[song.id]), hasNotes = (song) => Boolean(GOOD[song.id]);
 function keep(song, bytes) { delete PACKED[song.id]; PACKED[song.id] = bytes; const kept = Object.keys(PACKED); if (kept.length > 6) delete PACKED[kept[0]]; }
-// The sound comes as text and is stowed as bytes at once, whatever becomes of the notes. What comes too late replaces nothing.
-function stow(song, late) {
-  const text = window.KM_TRACKS[song.track.key]; delete window.KM_TRACKS[song.track.key]; if (!text || (late && PACKED[song.id])) return;
-  try { const bin = atob(text), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); keep(song, bytes); } catch (e) {}
+// A file lays its sound and its notes down in two open places, KM_TRACKS and KM_TIMINGS, in the moment before its request ends. They
+// are taken from there at once: into the store if the request still counts, and nowhere if it was given up. The game itself reads
+// only what is in the store: the sound as bytes (PACKED) and the notes (GOOD).
+function collect(song, counts) {
+  const text = window.KM_TRACKS[song.track.key], notes = window.KM_TIMINGS[song.id]; delete window.KM_TRACKS[song.track.key];
+  if (counts && text) try { const bin = atob(text), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); keep(song, bytes); } catch (e) {}
+  if (counts && wholeNotes(notes)) GOOD[song.id] = notes;
+  if (GOOD[song.id]) window.KM_TIMINGS[song.id] = GOOD[song.id]; else delete window.KM_TIMINGS[song.id];
 }
 // What did not come whole, the sound or the notes, is forgotten, so that the next try fetches it again under a new address. A song
 // without a notes file of its own has both in one file. The error is said to the player as it stands.
@@ -426,11 +441,8 @@ function fetchScript(song, file) {
   if (COMING[file]) return COMING[file].came;
   const mine = COMING[file] = { song, left: false }, n = TRIES[file], tag = document.createElement("script");
   mine.came = new Promise((resolve) => {
-    tag.onload = tag.onerror = () => {
-      tag.remove(); stow(song, mine.left);
-      if (mine.left) { if (GOOD[song.id]) window.KM_TIMINGS[song.id] = GOOD[song.id]; return; }
-      delete COMING[file]; if (hasNotes(song)) GOOD[song.id] = window.KM_TIMINGS[song.id]; resolve();
-    };
+    const over = (came) => { tag.remove(); collect(song, came && !mine.left); if (mine.left) return; delete COMING[file]; resolve(came); };
+    tag.onload = () => over(true); tag.onerror = () => over(false);
     tag.src = n ? file + (file.includes("?") ? "&" : "?") + "again=" + n : file; document.head.appendChild(tag);
   });
   return mine.came;
@@ -450,13 +462,18 @@ function loadTrack(song) {
 async function getTrack(song, still) {
   // Sound and notes are fetched side by side, however long that takes; what is here already is not fetched again. If one of them
   // cannot be had, that is said at once.
-  const get = (what, file, whole) => whole() ? null : fetchScript(song, file).then(() => { if (!whole()) throw forget(song, what); });
+  const get = (what, file, whole) => whole() ? null : fetchScript(song, file).then((came) => { if (!came || !whole()) throw forget(song, what); });
   await Promise.all(NOTES[song.id] ? [get("sound", song.track.file, () => hasSound(song)), get("notes", notesFile(song), () => hasNotes(song))] : [get("sound", song.track.file, () => hasSound(song) && hasNotes(song))]);
-  const bytes = PACKED[song.id], notes = window.KM_TIMINGS[song.id]; let buf; if (!bytes || !wholeNotes(notes)) throw notLoaded();
+  const bytes = PACKED[song.id], notes = GOOD[song.id]; let buf; if (!bytes || !notes) throw notLoaded();
   keep(song, bytes);
   try { buf = await ctx.decodeAudioData(bytes.slice().buffer); } catch (e) { throw still() ? forget(song, "sound") : notLoaded(); }
-  // If the notes do not lie on this recording, one of the two is wrong, and nobody knows which: both are fetched again.
-  try { buf.kmSkip = alignSkip(buf, notes.ref); } catch (e) { if (still()) { forget(song, "sound"); if (NOTES[song.id]) forget(song, "notes"); } throw e; }
+  // If the notes do not lie on this recording, or go on after its end, one of the two is wrong, and nobody knows which: both are fetched again.
+  let fits = false; try { buf.kmSkip = alignSkip(buf, notes.ref); fits = buf.duration - buf.kmSkip >= lastNote(notes); } catch (e) {}
+  if (!fits) {
+    ODD[song.id] = (ODD[song.id] || 0) + 1; if (still()) { forget(song, "sound"); if (NOTES[song.id]) forget(song, "notes"); }
+    throw ODD[song.id] < 2 ? notLoaded() : plain("The sound and the notes of this song do not fit together. Try again later, or in another browser.");
+  }
+  delete ODD[song.id]; buf.kmNotes = notes; // these notes, and no others, are played on this recording
   return buf;
 }
 // MP3 decoders differ in how much encoder delay they keep. Compare the decoded audio's loudness envelope (4 ms RMS in
@@ -499,12 +516,24 @@ if (!LOOKS.includes(settings.look)) settings.look = defaults.look;
 // Every song has a place of its own (places.js), shown unless the player picks one of the three backgrounds above. kept:
 // how many times somebody has come by, and for each song how far its place has ever been woken and what was seen there.
 const kept = Object.assign({ visit: 0, songs: {} }, read(STORE + ":places")); if (!Number.isFinite(kept.visit)) kept.visit = 0; if (!kept.songs || typeof kept.songs !== "object") kept.songs = {};
-kept.visit++; write(STORE + ":places", kept);
+// Another tab may have written since: what is stored is read again right before writing, and the better of both stays. The number of
+// the visit says how a place looks today, so here it changes only with a new visit. Gives the highest number that is known.
+function joinPlaces() {
+  const now = read(STORE + ":places"), visit = Math.max(kept.visit, Number.isFinite(now.visit) ? now.visit : 0); if (!now.songs || typeof now.songs !== "object") return visit;
+  for (const [id, k] of Object.entries(now.songs)) { if (!k || typeof k !== "object") continue; const m = (kept.songs[id] ||= { lit: 0 }); m.lit = Math.max(m.lit || 0, Number.isFinite(k.lit) ? k.lit : 0); if (Array.isArray(k.seen)) m.seen = [...new Set([...(m.seen || []), ...k.seen])]; }
+  return visit;
+}
+function storePlaces() { const visit = joinPlaces(); write(STORE + ":places", { ...kept, visit }); }
+function newVisit() { kept.visit = joinPlaces() + 1; storePlaces(); }
+newVisit();
 let placesGone = false, placesAsked = false; const ownPlace = () => settings.place && !placesGone, placesHere = () => typeof Places !== "undefined";
 settings.offset = Number.isFinite(settings.offset) ? Math.max(-300, Math.min(300, settings.offset)) : 0;
 function read(key) { try { return JSON.parse(localStorage.getItem(key) || "null") || {}; } catch (e) { return {}; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
 const best = read(STORE + ":best");
+function joinBest() { for (const [key, b] of Object.entries(read(STORE + ":best"))) if (b && Number.isFinite(b.score) && !(best[key] && best[key].score >= b.score)) best[key] = b; }
+// What another tab has stored is shown in the menu here as well.
+addEventListener("storage", (e) => { if (e.key !== STORE + ":best" && e.key !== STORE + ":places") return; joinBest(); joinPlaces(); if (!run && !start && !$("#menu").hidden) renderMenu(); });
 const SCORE_VERSION = "audio-grid-v3";
 // Songs whose charts were rebuilt score under their own key, so a best from an old chart is never shown or compared as
 // the new chart's. Every other song keeps its key, and no stored score is changed or removed.
@@ -512,7 +541,7 @@ const SCORE_VERSION = "audio-grid-v3";
 const SCORE_VERSIONS = { wrongturn: "riff-chart-v1", secondstep: "audio-grid-v4" };
 const usesAuthoredLanes = (song) => !OLD_NOTES.has(song);
 const modeForSong = (song, mode) => mode; // every song has notes for four and for six lanes
-// Easy was rebuilt in four songs when their beats were mended; the old best stays stored and is shown beside it.
+// Easy was rebuilt in four songs when their beats were mended; the old best stays stored and is shown until there is a new one.
 const EASY_AGAIN = { cosmiclatte: 1, overfit: 1, borrowed: 1, queueprice: 1 };
 const scoreKeyFor = (song, mode, diff) => {
   const version = diff === "easy" && EASY_AGAIN[song] ? "as-pressed-v2" : usesAuthoredLanes(song) ? "as-pressed-v1" : SCORE_VERSIONS[song] || SCORE_VERSION;
@@ -545,44 +574,46 @@ const LABELS = { jam: ["1", "2", "3", "4"], six: ["S", "D", "F", "J", "K", "L"] 
 const GRACE = 0.08; // a fret may land this long after the strum and still count
 const COLS = ["#1fff86", "#ff2d95", "#ffcf0f", "#1f9bff", "#a54dff", "#12f5e4"];
 const LEAD_IN = 2.2;
-const SLOW = 20000; // after so many milliseconds of loading the player is offered a way out
-let run = null, schedTimer = null, lastT = null, starting = false, wayOut = null;
-
-// Waits for the song. When that takes long, the Play button stops the waiting.
-function loadPatiently(song, btn) {
-  return new Promise((resolve, reject) => {
-    const bell = setTimeout(() => {
-      btn.textContent = "Stop loading"; btn.disabled = false; $("#bestLine").textContent = "This is taking long. You can keep waiting, or stop and try again.";
-      wayOut = () => { stopWaiting(song); reject(plain("Loading stopped. Press Play to try again.")); };
-    }, SLOW);
-    loadTrack(song).then(resolve, reject).finally(() => { clearTimeout(bell); });
-  }).finally(() => { wayOut = null; });
+const SLOW = 20000; // after so many milliseconds of waiting the player is offered a way out
+let run = null, schedTimer = null, lastT = null;
+// One start, from the press to the first note, with its own song, way of playing and level. It ends when the player chooses something
+// else, goes back to the songs, opens the calibration or stops it. What still arrives then goes into the store and starts nothing.
+let start = null;
+function playButton(text, off = false) { $("#playBtn").textContent = text; $("#playBtn").disabled = off; }
+function endStart(text = "") {
+  const s = start; if (!s) return; start = null; clearTimeout(s.bell); s.end(plain(text)); playButton("Play"); if (text) $("#bestLine").textContent = text;
 }
-async function startRun() {
-  if (starting) { if (wayOut) wayOut(); return; }
-  starting = true;
-  const saved = { ...settings, mode: modeForSong(settings.song, settings.mode) };
+// again: a run to be played once more, with its own song, way and level; otherwise what the menu shows is played.
+async function startRun(again) {
+  if (start) { if (start.slow) { stopWaiting(start.song); endStart("Loading stopped. Press Play to try again."); } return; }
+  const song = again ? again.song : SONGS.find((s) => s.id === settings.song) || SONGS[0], mode = again ? again.mode : modeForSong(settings.song, settings.mode), diff = again ? again.diff : settings.diff;
+  const mine = start = { song, mode, diff, slow: false }, over = new Promise((_, no) => { mine.end = no; }); over.catch(() => {});
+  // Every wait ends with the start; after it the start must still be the wanted one.
+  const wait = async (p) => { const x = await Promise.race([p, over]); if (start !== mine) throw plain(""); return x; };
+  const menu = () => { if (again) renderMenu(); showOnly("#menu"); };
   try {
+    stopCalibration(); if (again) stopRun(true);
     audioInit();
-    if (ctx.state !== "running") await ctx.resume();
-    const btn = $("#playBtn");
-    const song = SONGS.find((s) => s.id === saved.song) || SONGS[0];
-    if (!(TRACKS[song.id] || {}).done) { btn.textContent = "Loading the song…"; btn.disabled = true; }
-    const recording = await loadPatiently(song, btn);
-    btn.textContent = "Play"; btn.disabled = false;
+    if (!(TRACKS[song.id] || {}).done) { playButton("Loading the song…", true); if (again) menu(); }
+    mine.bell = setTimeout(() => { mine.slow = true; menu(); playButton("Stop loading"); $("#bestLine").textContent = "This is taking long. Wait, or stop and try again."; $(".start").scrollIntoView({ block: "nearest" }); }, SLOW);
+    if (ctx.state !== "running") await wait(ctx.resume());
+    const recording = await wait(loadTrack(song));
+    if (!document.hidden && ctx.state !== "running") await wait(ctx.resume());
+    // Nobody is there to hear it, or the sound is halted: the player finds the Play button.
+    if (document.hidden || ctx.state !== "running") throw plain("The song is ready. Press Play to begin.");
     stopRun(true);
-    const timing = window.KM_TIMINGS[song.id], chart = realChart(song, saved.mode, saved.diff);
+    const timing = recording.kmNotes, chart = realChart(song, mode, diff, timing);
     if (!chart) throw forget(song, "notes");
     const bus = ctx.createGain(); bus.connect(master);
     const beats = timing.beats;
     const events = beats.map(t => ({t}));
-    const guideBus = ctx.createGain(); guideBus.gain.value = saved.vol / 100; guideBus.connect(ctx.destination);
+    const guideBus = ctx.createGain(); guideBus.gain.value = settings.vol / 100; guideBus.connect(ctx.destination);
     events.sort((a, b) => a.t - b.t);
     run = {
-      beats, guideBus, song, mode: saved.mode, diff: saved.diff, scoreKey: scoreKeyFor(song.id, saved.mode, saved.diff), chart, bus, events, ei: 0, length: timing.duration,
+      beats, guideBus, song, mode, diff, scoreKey: scoreKeyFor(song.id, mode, diff), chart, bus, events, ei: 0, length: timing.duration,
       startAt: ctx.currentTime + Math.max(LEAD_IN, leadTime() + 0.3), next: 0, held: new Array(6).fill(false), holds: [],
       score: 0, streak: 0, maxStreak: 0, breaks: 0, counts: { Perfect: 0, Great: 0, Good: 0, Okay: 0, Miss: 0 }, weight: 0, judged: 0,
-      audioOffset: saved.offset,
+      audioOffset: settings.offset,
       paused: false, ended: false, judge: null, strumFlash: 0, grace: null, timingErrors: [], droppedHolds: 0, laneFeedback: new Array(6).fill(null)
     };
     if (recording) {
@@ -596,13 +627,14 @@ async function startRun() {
     KM_CORE.resetClock(ctx, performance.now());
     pointers.clear(); keyboardHeld.clear(); fx.length = 0; lastT = null; layout();
     schedTimer = setInterval(schedule, 25); schedule();
-    showOnly(null);
+    showOnly(null); $("#saidLine").textContent = "";
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   } catch (err) {
-    stopRun(true); showOnly("#menu");
+    if (start !== mine) return; // ended by the player, who has been told
+    stopRun(true); menu();
     $("#bestLine").textContent = err.plain ? err.message : "Could not start: " + err.message;
   } finally {
-    starting = false; $("#playBtn").textContent = "Play"; $("#playBtn").disabled = false;
+    if (start === mine) { start = null; clearTimeout(mine.bell); playButton("Play"); }
   }
 }
 function schedule() {
@@ -636,6 +668,8 @@ function stopRun(immediate) {
   const bus = run.bus;
   if (immediate || ctx.state !== "running") bus.disconnect();
   else { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); setTimeout(() => bus.disconnect(), 500); }
+  // Nothing holds on to it: its recording alone takes about 80 MB.
+  run.recording = null; if (beatsOf === run) { beatsOf = null; swells = []; } if (song === run) song = null; if (ledRun === run) ledRun = null;
   run = null;
   if (ctx.state === "suspended") ctx.resume();
 }
@@ -754,17 +788,18 @@ function settleHolds(T) {
 }
 // The lights a player has lit stay lit: the best of all visits is kept for the menu.
 function keepPlace(r) {
+  joinPlaces();
   r.lit = Math.min(1, litBy(r) + 0.22 * Math.min(1, r.maxStreak / 40)); const k = kept.songs[r.song.id] || { lit: 0 };
-  k.lit = Math.max(k.lit || 0, Math.round(r.lit * 1000) / 1000); kept.songs[r.song.id] = k; rememberGuests(r); write(STORE + ":places", kept);
+  k.lit = Math.max(k.lit || 0, Math.round(r.lit * 1000) / 1000); kept.songs[r.song.id] = k; rememberGuests(r); storePlaces();
 }
 // Gives those who were seen here for the first time.
 function rememberGuests(r) {
-  if (!r.met || !r.met.length || r.told) return []; r.told = true; const k = (kept.songs[r.song.id] ||= { lit: 0 }), seen = (k.seen ||= []), fresh = r.met.filter((g) => !seen.includes(g.who)); seen.push(...fresh.map((g) => g.who)); r.fresh = fresh; write(STORE + ":places", kept); return fresh;
+  if (!r.met || !r.met.length || r.told) return []; r.told = true; joinPlaces(); const k = (kept.songs[r.song.id] ||= { lit: 0 }), seen = (k.seen ||= []), fresh = r.met.filter((g) => !seen.includes(g.who)); seen.push(...fresh.map((g) => g.who)); r.fresh = fresh; storePlaces(); return fresh;
 }
 function finish() {
   run.ended = true; clearInterval(schedTimer); keepPlace(run);
   const r = run, acc = accuracy(), stars = acc >= 0.95 ? 5 : acc >= 0.88 ? 4 : acc >= 0.78 ? 3 : acc >= 0.65 ? 2 : acc >= 0.5 ? 1 : 0;
-  const key = r.scoreKey, prev = best[key];
+  joinBest(); const key = r.scoreKey, prev = best[key];
   const isBest = !prev || r.score > prev.score;
   if (isBest) { best[key] = { score: Math.round(r.score), acc: Math.round(acc * 1000) / 10, stars }; write(STORE + ":best", best); }
   $("#resTitle").textContent = r.song.title;
@@ -788,7 +823,7 @@ function finish() {
   const first = r.fresh || [], here = kept.songs[r.song.id], many = (here.seen || []).length, big = (x) => x[0].toUpperCase() + x.slice(1);
   $("#resPlace").textContent = placesHere() ? `This place is ${Math.round(100 * r.lit)}% awake${here.lit > r.lit + 0.005 ? ` (best ${Math.round(100 * here.lit)}%)` : ""}.${first.length ? ` ${big(first.map((g) => g.name).join(" and "))} passed by for the first time: ${many} of 3 seen here.` : ""}` : "";
   showOnly("#results");
-  $("#againBtn").focus();
+  $("#againBtn").focus(); $("#saidLine").textContent = `${r.song.title} has ended. Score ${Math.round(r.score).toLocaleString("en-GB")}, accuracy ${(acc * 100).toFixed(1)} per cent, ${stars} of 5 stars, ${r.counts.Miss} missed. ${$("#resBest").textContent}.`; // for screen readers
 }
 async function togglePause() {
   if (!run || run.ended || run.pauseBusy) return;
@@ -829,7 +864,7 @@ addEventListener("keydown", (e) => {
     else if (run && run.ended) { e.preventDefault(); toMenu(); }
     return;
   }
-  if (run && run.ended && e.code === "KeyR") { e.preventDefault(); startRun(); return; }
+  if (run && run.ended && e.code === "KeyR") { e.preventDefault(); startRun(run); return; }
   if (!run || run.paused || run.ended) return;
   const T = songTime(e.timeStamp);
   if (run.mode === "jam") {
@@ -910,7 +945,10 @@ function syncBeatPads() {
       const b = document.createElement("button");
       b.type = "button"; b.className = "beat-pad"; b.dataset.lane = String(l);
       b.setAttribute("aria-label", `Beat lane ${l + 1}`);
-      b.addEventListener("pointerdown", e => pressLane(e, l, b));
+      // A finger or a mouse plays when it comes down; the click that follows is the same touch. A click without one (a screen reader, the space bar) is a short tap.
+      let touched = 0; b.addEventListener("pointerdown", e => { touched = Infinity; pressLane(e, l, b); });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(type, () => { touched = performance.now() + 700; });
+      b.addEventListener("click", e => { if (performance.now() < touched) return; const id = `click ${l}`; pressLane({ pointerId: id, pointerType: "", timeStamp: e.timeStamp, preventDefault() {} }, l, b); setTimeout(() => release({ pointerId: id, timeStamp: performance.now() }), 90); });
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(type, release);
       return b;
     }));
@@ -1112,7 +1150,7 @@ const shape = (look, half) => { const F = { farY: geo.yT, farHalf: half * geo.fa
 const RAILS_PLACE = ["#e4e9ff", "#c0ccff"];
 // The places are fetched when the first one is wanted. If that fails, the background chosen before is shown.
 function fetchPlaces() {
-  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?46787908";
+  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?a43dc125";
   tag.onload = () => { if (placesHere()) { laid = ""; renderNow(); } else tag.onerror(); }; tag.onerror = () => { placesGone = true; laid = ""; showLook(); }; document.head.appendChild(tag);
 }
 // How the place feels just now. It wakes with every note played, a little more while a streak lasts; after a miss the
@@ -1142,7 +1180,7 @@ function feelPlace(now) {
   let wake, power, song; if (run && !run.ended) { const T = lastT ?? 0; wake = litBy(run) + 0.22 * Math.min(1, run.streak / 40); power = T < 0 ? 0.05 : Places.strength(placeOf, T + 1); song = Math.max(0, Math.min(1, T / run.length)); if (T < 0) wake = 0.04; }
   else { const k = kept.songs[placeOf]; wake = 0.16 + 0.84 * ((run ? run.lit : k && k.lit) || 0); power = 0.34; song = run ? 1 : 0.25; }
   f.sight = run && !run.ended && passersCome() ? passing(run, lastT ?? -9, f) : null;
-  f.wake = towards(f.wake, wake, WAKE_UP * dt, (run && !run.ended && (lastT ?? -1) >= 0 ? WAKE_DOWN : 0.5) * dt); f.power = towards(f.power, power, POWER * dt, POWER * dt); f.song = towards(f.song, song, 0.2 * dt, 0.5 * dt);
+  f.wake = towards(f.wake, wake, WAKE_UP * dt, (run && !run.ended && (lastT ?? -1) >= 0 ? WAKE_DOWN : 0.5) * dt); f.power = towards(f.power, power, POWER * dt, POWER * dt); f.song = towards(f.song, song, 0.2 * dt, 0.5 * dt); if (moving() || f.sun === undefined) f.sun = f.song; // the sun over the mirrors: without movement it stays where it is, and only its light goes on
   // In the menu the picture stands beside the shelf, or above it. When a song begins it glides to its place while the count runs.
   const to = run ? 0 : 1; aside = aside < 0 || !moving() || fine().still ? to : towards(aside, to, 0.42 * dt, 0.42 * dt); const q = aside * aside * (3 - 2 * aside), two = beside.matches; f.play = 1 - q;
   f.shift[0] = two ? (q * 0.23 * W) / H : 0; f.shift[1] = two ? 0 : q * ((scene && scene.lift) || 0);
@@ -1440,6 +1478,7 @@ function stopCalibration() {
 }
 function closeCalibration() { stopCalibration(); showOnly("#menu"); renderMenu(); $("#calibrateBtn").focus(); }
 async function startCalibration() {
+  endStart();
   stopCalibration();
   const serial = calibrationSerial;
   $("#calApply").disabled = true;
@@ -1506,7 +1545,7 @@ $("#usePlayTiming").addEventListener("click", () => {
 /* ---------- menus ---------- */
 
 function showOnly(sel) { for (const id of ["#menu", "#pause", "#results", "#calibration"]) $(id).hidden = id !== sel; $("#hudPause").hidden = sel !== null || !run; syncBeatPads(); if (sel !== null) beatTriggers.hidden = true; }
-function toMenu() { stopRun(false); kept.visit++; write(STORE + ":places", kept); renderMenu(); showOnly("#menu"); showChosen(); $("#playBtn").focus({ preventScroll: true }); }
+function toMenu() { endStart(); stopRun(false); newVisit(); renderMenu(); showOnly("#menu"); showChosen(); $("#playBtn").focus({ preventScroll: true }); }
 function save() { write(STORE + ":settings", settings); }
 // On wide screens the shelf is moved only if the chosen song's card is not wholly in view: then the card comes as near to the
 // middle as it can without cutting a heading at the upper or lower edge. On narrow ones the menu begins at the top.
@@ -1548,7 +1587,7 @@ function renderMenu() {
     const t = document.createElement("b"); t.textContent = s.title; const pic = document.createElement("i"), said = document.createElement("span"), k = kept.songs[s.id], at = [[COVERS, 6, 3, "pic"], [MORE, 5, 2, "pic more"], [BACK, 5, 3, "pic back"]].find((x) => x[0].includes(s.id)), n = at ? at[0].indexOf(s.id) : 0; pic.className = at ? at[3] : "pic none"; pic.setAttribute("aria-hidden", "true");
     const [, across, down] = at || [0, 6, 3]; pic.style.cssText = `--at:${(100 / (across - 1)) * (n % across)}% ${(100 / (down - 1)) * Math.floor(n / across)}%;--lit:${Math.round(100 * ((k && k.lit) || 0)) / 100}`; said.textContent = k && k.lit ? `${Math.round(100 * k.lit)}% awake${k.seen && k.seen.length ? ` · ${k.seen.length} seen` : ""}` : "Still asleep";
     b.append(pic, t, said);
-    b.addEventListener("click", () => { settings.song = s.id; save(); renderMenu(); });
+    b.addEventListener("click", () => { settings.song = s.id; choose(); });
     return b;
   };
   // One heading and grid per menu group, in GROUPS order; a song in no group follows them.
@@ -1612,11 +1651,13 @@ function renderMenu() {
             <text x="279" y="66" font-size="11">Backspace</text>
           </g>
         </g>
-      </svg>Play Jam like a guitar. Pick up the keyboard and hold it upright in both hands. The keys face you, with the number row along the top edge. The fingers of your left hand curl over the top edge onto the fret keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Strum <kbd>Backspace</kbd> with your right thumb from the side as each note reaches its ring (<kbd>Enter</kbd> works too). When a chord spans two or more lanes, hold all its frets before you strum. Let go of the others: with extra frets down a strum does not count. A fret that lands just after the strum still counts. Keep the fret down through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.`
+      </svg>Play Jam like a guitar. Pick up the keyboard and hold it upright in both hands. The keys face you, with the number row along the top edge. The fingers of your left hand curl over the top edge onto the fret keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>. Strum <kbd>Backspace</kbd> with your right thumb from the side as each note reaches its ring (<kbd>Enter</kbd> works too). When a chord spans two or more lanes, hold all its frets before you strum. Let go of the others: a strum with the wrong frets down does not count. One lower fret may stay down, as on a guitar, and the fret just before or after is forgiven for a moment. A fret that lands just after the strum still counts. Keep the fret down through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.`
     : "Tap <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> as each note reaches its ring, and keep holding through long notes. <kbd>Esc</kbd> pauses. Timing: positive values move notes later; negative values move them earlier. Use this if audio still feels out of time.";
 }
-for (const b of $("#modes").children) b.addEventListener("click", () => { settings.mode = b.dataset.mode; save(); renderMenu(); });
-for (const b of $("#diffs").children) b.addEventListener("click", () => { settings.diff = b.dataset.diff; save(); renderMenu(); });
+// Another song, way of playing or level ends a start that still waits for its song.
+function choose() { save(); if (start && (start.song.id !== settings.song || start.mode !== modeForSong(settings.song, settings.mode) || start.diff !== settings.diff)) endStart(); renderMenu(); }
+for (const b of $("#modes").children) b.addEventListener("click", () => { settings.mode = b.dataset.mode; choose(); });
+for (const b of $("#diffs").children) b.addEventListener("click", () => { settings.diff = b.dataset.diff; choose(); });
 const lookButtons = document.querySelectorAll("[data-look]"), moveBoxes = document.querySelectorAll("[data-move]");
 function showLook() {
   renderNow(); for (const b of lookButtons) { b.setAttribute("aria-pressed", String(b.dataset.look === (ownPlace() ? "place" : settings.look))); if (placesGone && b.dataset.look === "place") { b.disabled = true; b.textContent = "The song's own place (not available)"; } }
@@ -1635,12 +1676,12 @@ $("#optSpeed").addEventListener("input", (e) => { settings.speed = Number(e.targ
 $("#optVol").addEventListener("input", (e) => { settings.vol = Number(e.target.value); if (master) master.gain.value = settings.vol / 100; save(); $("#volOut").textContent = settings.vol + "%"; });
 $("#optBass").addEventListener("input", (e) => { settings.bass = Number(e.target.value); if (shelf) shelf.gain.value = settings.bass; save(); $("#bassOut").textContent = "+" + settings.bass + " dB"; });
 $("#optOffset").addEventListener("input", (e) => { settings.offset = Number(e.target.value); save(); $("#offsetOut").textContent = (settings.offset > 0 ? "+" : "") + settings.offset + " ms"; });
-$("#playBtn").addEventListener("click", startRun);
+$("#playBtn").addEventListener("click", () => startRun());
 $("#hudPause").addEventListener("click", togglePause);
 $("#resumeBtn").addEventListener("click", togglePause);
-$("#restartBtn").addEventListener("click", () => { if (ctx.state === "suspended") ctx.resume(); startRun(); });
+$("#restartBtn").addEventListener("click", () => startRun(run));
 $("#quitBtn").addEventListener("click", toMenu);
-$("#againBtn").addEventListener("click", startRun);
+$("#againBtn").addEventListener("click", () => startRun(run));
 $("#tracksBtn").addEventListener("click", toMenu);
 
 addEventListener("resize", resize);

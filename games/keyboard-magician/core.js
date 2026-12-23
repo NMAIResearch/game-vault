@@ -54,23 +54,14 @@
   }
   // Decimal endpoints can subtract to just below the authored 0.6 second boundary.
   const AUTHORED_HOLD_TOLERANCE = 1e-9;
-  function authoredJamNotes(measured, diff) {
-    const notes = diff === 'hard'
-      ? measured?.jamHardNotes
-      : diff === 'easy'
-        ? (Array.isArray(measured?.jamEasyNotes) && measured.jamEasyNotes.length ? measured.jamEasyNotes : measured?.jamNotes)
-        : measured?.jamNotes;
-    return Array.isArray(notes) && notes.length ? notes : null;
-  }
+  // Every way of playing and every level has a list of its own; none stands in for another.
+  const LISTS = {jam: {easy: 'jamEasyNotes', normal: 'jamNotes', hard: 'jamHardNotes'}, six: {easy: 'easyNotes', normal: 'notes', hard: 'hardNotes'}};
+  function authoredNotes(measured, mode, diff) { const notes = measured?.[LISTS[mode]?.[diff]]; return Array.isArray(notes) && notes.length ? notes : null; }
+  const authoredJamNotes = (measured, diff) => authoredNotes(measured, 'jam', diff);
   function chart(song, built, mode, diff, measured) {
-    // Play authored times and lanes directly. Easy and Hard use their authored lists when present.
+    // Play authored times and lanes directly. Without a list there is no chart.
     if (measured?.laneDistribution === 'as-pressed') {
-      const jam = mode === 'jam' ? authoredJamNotes(measured, diff) : null;
-      const src = jam ?? (diff === 'hard' && Array.isArray(measured.hardNotes)
-        ? measured.hardNotes
-        : diff === 'easy' && Array.isArray(measured.easyNotes)
-          ? measured.easyNotes
-          : measured.notes);
+      const jam = mode === 'jam', src = authoredNotes(measured, mode, diff) || [];
       return src.flatMap(n => {
         const hold = Number.isFinite(n.end) && n.end - n.t >= 0.6 - AUTHORED_HOLD_TOLERANCE;
         const end = hold ? n.end : n.t;
