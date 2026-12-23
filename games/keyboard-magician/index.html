@@ -397,54 +397,72 @@ function audioInit() {
   master.connect(shelf); shelf.connect(comp); if (!PHONE) { shelf.connect(verb); verb.connect(wet); wet.connect(comp); } comp.connect(ctx.destination);
 
 }
-// Recorded songs live in their own script, loaded only when that song is played. Only the song that was started last is
-// kept unpacked, because that takes about 80 MB; a few others are kept as small as they came.
-const TRACKS = {}, PACKED = {}, TRIES = {};
-const hasSound = (song) => Boolean(PACKED[song.id] || (window.KM_TRACKS || {})[song.track.key]);
-const hasNotes = (song) => Boolean((window.KM_TIMINGS || {})[song.id]);
-// What did not come whole, the sound or the notes, is forgotten, so that the next try fetches it again under a new address. The error
-// is said to the player as it stands.
+// Recorded songs live in their own script, loaded only when that song is played. Only the song that was asked for last is
+// kept unpacked, because that takes about 80 MB; the six played last are kept as small as they came. An older one is fetched
+// again, usually from the browser's own store.
+const TRACKS = {}, PACKED = {}, TRIES = {}, COMING = {}, GOOD = {}; window.KM_TIMINGS = window.KM_TIMINGS || {}; window.KM_TRACKS = window.KM_TRACKS || {};
+let wanted = "";
+const plain = (text) => Object.assign(new Error(text), { plain: true }), notLoaded = () => plain("This song did not load. Press Play to try again.");
+// Notes count as whole only with a length, beats, and the mark by which they are laid on the recording (alignSkip).
+const wholeNotes = (m) => Boolean(m && Number.isFinite(m.duration) && allTimes(m.beats) && m.ref && Number.isFinite(m.ref.at) && typeof m.ref.env === "string" && /^[\w+/]+=*$/.test(m.ref.env));
+const hasSound = (song) => Boolean(PACKED[song.id]), hasNotes = (song) => wholeNotes(window.KM_TIMINGS[song.id]);
+function keep(song, bytes) { delete PACKED[song.id]; PACKED[song.id] = bytes; const kept = Object.keys(PACKED); if (kept.length > 6) delete PACKED[kept[0]]; }
+// The sound comes as text and is stowed as bytes at once, whatever becomes of the notes. What comes too late replaces nothing.
+function stow(song, late) {
+  const text = window.KM_TRACKS[song.track.key]; delete window.KM_TRACKS[song.track.key]; if (!text || (late && PACKED[song.id])) return;
+  try { const bin = atob(text), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); keep(song, bytes); } catch (e) {}
+}
+// What did not come whole, the sound or the notes, is forgotten, so that the next try fetches it again under a new address. A song
+// without a notes file of its own has both in one file. The error is said to the player as it stands.
 function forget(song, what) {
-  const apart = NOTES[song.id], file = what === "notes" && apart ? notesFile(song) : song.track.file, err = new Error("This song did not load. Press Play to try again.");
-  err.plain = true; TRIES[file] = (TRIES[file] || 0) + 1; delete TRACKS[song.id];
-  if (!apart || what === "sound") { delete PACKED[song.id]; if (window.KM_TRACKS) delete window.KM_TRACKS[song.track.key]; }
-  if ((!apart || what === "notes") && window.KM_TIMINGS) delete window.KM_TIMINGS[song.id];
-  return err;
+  const apart = NOTES[song.id], file = what === "notes" && apart ? notesFile(song) : song.track.file; TRIES[file] = (TRIES[file] || 0) + 1;
+  if (!apart || what === "sound") delete PACKED[song.id];
+  if (!apart || what === "notes") { delete window.KM_TIMINGS[song.id]; delete GOOD[song.id]; }
+  if (TRACKS[song.id] && TRACKS[song.id].done) delete TRACKS[song.id];
+  return notLoaded();
 }
-function fetchScript(file) {
-  return new Promise((resolve) => {
-    const tag = document.createElement("script"), n = TRIES[file]; tag.src = n ? file + (file.includes("?") ? "&" : "?") + "again=" + n : file;
-    tag.onload = tag.onerror = () => { tag.remove(); resolve(); }; document.head.appendChild(tag);
+// One request for a file at a time; who asks again while it is still on its way waits for the same one.
+function fetchScript(song, file) {
+  if (COMING[file]) return COMING[file].came;
+  const mine = COMING[file] = { song, left: false }, n = TRIES[file], tag = document.createElement("script");
+  mine.came = new Promise((resolve) => {
+    tag.onload = tag.onerror = () => {
+      tag.remove(); stow(song, mine.left);
+      if (mine.left) { if (GOOD[song.id]) window.KM_TIMINGS[song.id] = GOOD[song.id]; return; }
+      delete COMING[file]; if (hasNotes(song)) GOOD[song.id] = window.KM_TIMINGS[song.id]; resolve();
+    };
+    tag.src = n ? file + (file.includes("?") ? "&" : "?") + "again=" + n : file; document.head.appendChild(tag);
   });
+  return mine.came;
 }
+// The player does not want to wait any longer: the next try asks anew.
+function stopWaiting(song) {
+  for (const file in COMING) if (COMING[file].song === song) { COMING[file].left = true; delete COMING[file]; TRIES[file] = (TRIES[file] || 0) + 1; }
+  delete TRACKS[song.id];
+}
+// A song has one entry here from the first press until its recording is let go. Only a finished one is let go for another song.
 function loadTrack(song) {
-  for (const id in TRACKS) if (id !== song.id) delete TRACKS[id];
-  if (TRACKS[song.id]) return TRACKS[song.id];
-  TRACKS[song.id] = (async () => {
-    // Sound and notes are fetched side by side, however long that takes; what is here already is not fetched again.
-    const want = []; if (!hasSound(song)) want.push(song.track.file); if (NOTES[song.id] && !hasNotes(song)) want.push(notesFile(song));
-    await Promise.all(want.map(fetchScript));
-    let gone = null; if (!hasSound(song)) gone = forget(song, "sound"); if (!hasNotes(song)) gone = forget(song, "notes"); if (gone) throw gone;
-    let bytes = PACKED[song.id], buf;
-    try {
-      if (!bytes) {
-        const bin = atob(window.KM_TRACKS[song.track.key]); bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        delete window.KM_TRACKS[song.track.key];
-      }
-      // The six songs played last are kept; an older one is fetched again, usually from the browser's own store.
-      delete PACKED[song.id]; PACKED[song.id] = bytes; const kept = Object.keys(PACKED); if (kept.length > 6) delete PACKED[kept[0]];
-      buf = await ctx.decodeAudioData(bytes.slice().buffer);
-    } catch (e) { throw forget(song, "sound"); }
-    buf.kmSkip = alignSkip(buf, window.KM_TIMINGS[song.id].ref); return buf;
-  })();
-  return TRACKS[song.id].catch(err => { delete TRACKS[song.id]; throw err; });
+  wanted = song.id; for (const id in TRACKS) if (id !== song.id && TRACKS[id].done) delete TRACKS[id];
+  if (TRACKS[song.id]) return TRACKS[song.id].coming;
+  const mine = TRACKS[song.id] = { done: false }, still = () => TRACKS[song.id] === mine;
+  return mine.coming = getTrack(song, still).then((buf) => { mine.done = true; if (wanted !== song.id && still()) delete TRACKS[song.id]; return buf; }, (err) => { if (still()) delete TRACKS[song.id]; throw err; });
+}
+async function getTrack(song, still) {
+  // Sound and notes are fetched side by side, however long that takes; what is here already is not fetched again. If one of them
+  // cannot be had, that is said at once.
+  const get = (what, file, whole) => whole() ? null : fetchScript(song, file).then(() => { if (!whole()) throw forget(song, what); });
+  await Promise.all(NOTES[song.id] ? [get("sound", song.track.file, () => hasSound(song)), get("notes", notesFile(song), () => hasNotes(song))] : [get("sound", song.track.file, () => hasSound(song) && hasNotes(song))]);
+  const bytes = PACKED[song.id], notes = window.KM_TIMINGS[song.id]; let buf; if (!bytes || !wholeNotes(notes)) throw notLoaded();
+  keep(song, bytes);
+  try { buf = await ctx.decodeAudioData(bytes.slice().buffer); } catch (e) { throw still() ? forget(song, "sound") : notLoaded(); }
+  // If the notes do not lie on this recording, one of the two is wrong, and nobody knows which: both are fetched again.
+  try { buf.kmSkip = alignSkip(buf, notes.ref); } catch (e) { if (still()) { forget(song, "sound"); if (NOTES[song.id]) forget(song, "notes"); } throw e; }
+  return buf;
 }
 // MP3 decoders differ in how much encoder delay they keep. Compare the decoded audio's loudness envelope (4 ms RMS in
 // 1 ms steps) with the reference decoded by tools/analyse.py and return the lag, within 100 ms, with the
 // highest correlation: the seconds of decoded audio to skip so the song lines up with its chart.
 function alignSkip(buf, ref) {
-  if (!ref) return 0;
   const q = Uint8Array.from(atob(ref.env), (c) => c.charCodeAt(0)), n = q.length, M = 100;
   const d = buf.getChannelData(0), sr = buf.sampleRate, w = Math.round(0.004 * sr), env = new Float64Array(n + 2 * M);
   for (let k = 0; k < env.length; k++) {
@@ -490,6 +508,7 @@ const best = read(STORE + ":best");
 const SCORE_VERSION = "audio-grid-v3";
 // Songs whose charts were rebuilt score under their own key, so a best from an old chart is never shown or compared as
 // the new chart's. Every other song keeps its key, and no stored score is changed or removed.
+// The 13 songs that came back in December 2026 count under "as-pressed-v1" (usesAuthoredLanes), a key that no chart of theirs had before.
 const SCORE_VERSIONS = { wrongturn: "riff-chart-v1", secondstep: "audio-grid-v4" };
 const usesAuthoredLanes = (song) => !OLD_NOTES.has(song);
 const modeForSong = (song, mode) => mode; // every song has notes for four and for six lanes
@@ -526,10 +545,21 @@ const LABELS = { jam: ["1", "2", "3", "4"], six: ["S", "D", "F", "J", "K", "L"] 
 const GRACE = 0.08; // a fret may land this long after the strum and still count
 const COLS = ["#1fff86", "#ff2d95", "#ffcf0f", "#1f9bff", "#a54dff", "#12f5e4"];
 const LEAD_IN = 2.2;
-let run = null, schedTimer = null, lastT = null, starting = false;
+const SLOW = 20000; // after so many milliseconds of loading the player is offered a way out
+let run = null, schedTimer = null, lastT = null, starting = false, wayOut = null;
 
+// Waits for the song. When that takes long, the Play button stops the waiting.
+function loadPatiently(song, btn) {
+  return new Promise((resolve, reject) => {
+    const bell = setTimeout(() => {
+      btn.textContent = "Stop loading"; btn.disabled = false; $("#bestLine").textContent = "This is taking long. You can keep waiting, or stop and try again.";
+      wayOut = () => { stopWaiting(song); reject(plain("Loading stopped. Press Play to try again.")); };
+    }, SLOW);
+    loadTrack(song).then(resolve, reject).finally(() => { clearTimeout(bell); });
+  }).finally(() => { wayOut = null; });
+}
 async function startRun() {
-  if (starting) return;
+  if (starting) { if (wayOut) wayOut(); return; }
   starting = true;
   const saved = { ...settings, mode: modeForSong(settings.song, settings.mode) };
   try {
@@ -537,8 +567,8 @@ async function startRun() {
     if (ctx.state !== "running") await ctx.resume();
     const btn = $("#playBtn");
     const song = SONGS.find((s) => s.id === saved.song) || SONGS[0];
-    if (!TRACKS[song.id]) { btn.textContent = "Loading the song…"; btn.disabled = true; }
-    const recording = await loadTrack(song);
+    if (!(TRACKS[song.id] || {}).done) { btn.textContent = "Loading the song…"; btn.disabled = true; }
+    const recording = await loadPatiently(song, btn);
     btn.textContent = "Play"; btn.disabled = false;
     stopRun(true);
     const timing = window.KM_TIMINGS[song.id], chart = realChart(song, saved.mode, saved.diff);
@@ -1082,7 +1112,7 @@ const shape = (look, half) => { const F = { farY: geo.yT, farHalf: half * geo.fa
 const RAILS_PLACE = ["#e4e9ff", "#c0ccff"];
 // The places are fetched when the first one is wanted. If that fails, the background chosen before is shown.
 function fetchPlaces() {
-  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?2d26a4af";
+  if (placesAsked) return; placesAsked = true; const tag = document.createElement("script"); tag.src = "places.js?46787908";
   tag.onload = () => { if (placesHere()) { laid = ""; renderNow(); } else tag.onerror(); }; tag.onerror = () => { placesGone = true; laid = ""; showLook(); }; document.head.appendChild(tag);
 }
 // How the place feels just now. It wakes with every note played, a little more while a streak lasts; after a miss the
