@@ -841,6 +841,12 @@ function laneAt(x) {
   return bd <= geo.laneW * 0.75 ? best : -1;
 }
 function pendingOn(lane, T) { return pending(lane, T); }
+// One finger plays a whole pair. The second finger of that pair comes a moment later and must not take the next note in its lane:
+// it belongs to the pair as long as the pair is nearer in time than that note.
+function secondFinger(lane, T, n) {
+  const pair = run.pair; if (!pair || !pair.open.includes(lane)) return false;
+  pair.open = pair.open.filter((l) => l !== lane); return !!n && Math.abs(T - pair.t) <= Math.abs(T - n.t);
+}
 function heldByPointer(l) { for (const ls of pointers.values()) if (ls.includes(l)) return true; return false; }
 const stage = $("#stage");
 const beatTriggers = $("#beatTriggers");
@@ -852,11 +858,12 @@ function pressLane(e, l, surface) {
   if (l < 0 || l >= geo.L || pointers.has(e.pointerId)) return;
   e.preventDefault();
   try { surface.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
-  const T = songTime(e.timeStamp), n = pendingOn(l, T), lanes = n ? n.lanes.slice() : [l];
+  const T = songTime(e.timeStamp), next = pendingOn(l, T), n = secondFinger(l, T, next) ? null : next, lanes = n ? n.lanes.slice() : [l];
   pointers.set(e.pointerId, lanes);
   for (const k of lanes) run.held[k] = true;
   if (run.mode === "jam") run.strumFlash = 1;
   if (n) hit(n, T);
+  if (n && n.lanes.length > 1) run.pair = { t: n.t, open: n.lanes.filter((k) => k !== l) };
   syncHeldPads();
 }
 stage.addEventListener("pointerdown", (e) => {
