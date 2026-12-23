@@ -75,6 +75,7 @@ kbd{font:11px var(--mono);color:var(--mute)}
 .logo{font:700 clamp(58px,9vw,128px)/.86 var(--display);margin:0;letter-spacing:.005em}
 .logo-sub{font:700 clamp(22px,2.4vw,32px)/1 var(--display);color:var(--aqua);letter-spacing:.04em;margin-top:10px}
 .logo-rule{display:flex;gap:6px;margin:8px 0 14px}.logo-rule i{height:3px;width:min(300px,40vw);background:var(--aqua)}.logo-rule b{height:3px;width:52px;background:var(--ember)}
+.vault-back{display:inline-block;margin-bottom:8px;padding:12px 12px 12px 0;color:#c9d6dc;font-size:14px;text-underline-offset:3px}.vault-back:focus-visible{outline:2px solid var(--aqua)}
 .tagline{color:#c9d6dc;font-size:clamp(15px,1.4vw,19px);margin:0 0 4vh}
 .menu{display:grid;gap:2px;max-width:540px}
 .menu button{display:grid;grid-template-columns:34px 1fr auto;align-items:center;text-align:left;background:transparent;border:0;padding:6px 10px;border-radius:6px}
@@ -784,7 +785,7 @@ function endSheet(){const place=L(11),hp=L(3),heat=L(0);
     '<button class="btn" data-act="same">Same seed</button><button class="btn primary" data-act="new">New league ▶</button></div></div>';}
 function titleSheet(){const w=weekly(),live=started&&!L(5);
   const item=(act,mi,label,key,sub='',cls='')=>'<button class="'+cls+'" data-menu="'+act+'"><span class="mi">'+mi+'</span><span class="ml">'+label+'</span><kbd>'+key+'</kbd>'+(sub?'<small>'+sub+'</small>':'')+'</button>';
-  return '<div class="title-wrap"><div><h1 class="logo">CREW LEAGUE</h1><div class="logo-sub">AUTO BATTLER</div><div class="logo-rule"><i></i><b></b></div>'+
+  return '<div class="title-wrap"><div><a class="vault-back" href="../../">← Game Vault</a><h1 class="logo">CREW LEAGUE</h1><div class="logo-sub">AUTO BATTLER</div><div class="logo-rule"><i></i><b></b></div>'+
     '<p class="tagline">Six fighters. Twenty rounds. One league.</p><nav class="menu">'+
     (live?item('resume','▶','RESUME LEAGUE','Esc','Round '+(L(0)+1)+' of '+HEATS+' · '+L(3)+' hull','resume'):'')+
     item('start',live?'+':'▶','START LEAGUE','Enter')+item('weekly','⟳','WEEKLY LEAGUE','W','Week of '+w.label+' · seed '+w.seed+' · a new league every Monday')+
@@ -883,7 +884,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b
 sheet.addEventListener('pointerover',ev=>{if(ev.pointerType!=='mouse')return;const c=ev.target.closest('[data-f]');if(!c)return;const t=+c.dataset.f;if(t===look)return;
   look=t;const d=el('detail');if(d)d.outerHTML=detail(t,screen==='guide'?'guide':'six');sheet.querySelectorAll('.fcard.look').forEach(n=>n.classList.remove('look'));c.classList.add('look');});
 el('guide-done').onclick=()=>el('guide').close();el('guide').addEventListener('click',ev=>{if(ev.target===el('guide'))el('guide').close();});
-document.addEventListener('keydown',ev=>{if(el('guide').open)return;const k=ev.key.toLowerCase(),onButton=document.activeElement&&document.activeElement.tagName==='BUTTON';
+document.addEventListener('keydown',ev=>{if(el('guide').open)return;const k=ev.key.toLowerCase(),onButton=document.activeElement&&['BUTTON','A'].includes(document.activeElement.tagName);
   if(screen==='title'){const m=k==='enter'&&!onButton?(started&&!L(5)?'resume':'start'):k==='w'?'weekly':k==='j'?'guide':k==='h'?'help':k==='m'?'sound':k==='escape'&&started?'resume':'';
     if(m){ev.preventDefault();menu(m);}return;}
   if(k==='escape'){ev.preventDefault();if(screen)act('close');else if(replay!==null)stopReplay();else go('title');return;}

@@ -32,6 +32,8 @@ h1 { margin: 0; font-size: clamp(30px, 9vw, 54px); line-height: 1.05; letter-spa
 h2 { margin: 0; font-size: 24px; letter-spacing: .1em; }
 .by { font-size: 12px; font-weight: 500; opacity: .8; }
 .card .warn { font-size: 14px; letter-spacing: .02em; max-width: 21em; color: #ffd98a; }
+.home { position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(6px, env(safe-area-inset-top)); padding: 12px 12px 12px 0; color: #fff; font-size: 14px; text-decoration: none; text-shadow: 0 0 3px #000, 0 1px 6px #000; }
+.home:focus-visible { outline: 3px solid var(--gate); }
 .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .levels button { min-width: 100px; }
 .help { font-size: 12px; font-weight: 500; opacity: .85; max-width: 34em; }
@@ -93,6 +95,7 @@ h2 { margin: 0; font-size: 24px; letter-spacing: .1em; }
 <div id="note"></div>
 <div id="speed" hidden></div>
 <section id="title" class="card">
+  <a class="home" id="home" href="../">← Leadline</a>
   <div class="half">
     <p class="brand">LEADLINE LITE</p>
     <h1 id="song"></h1>
@@ -1079,6 +1082,7 @@ function drawTitle() {
 }
 $('play').addEventListener('click', () => { lab = false; startRun(); });
 $('lab').addEventListener('click', () => { lab = true; startRun(); });
+$('home').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.stopPropagation(); });   // Enter on the link follows it and starts no run
 $('earlier').addEventListener('click', () => shiftBy(-.01));
 $('later').addEventListener('click', () => shiftBy(.01));
 $('pause').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); hold('button'); });
