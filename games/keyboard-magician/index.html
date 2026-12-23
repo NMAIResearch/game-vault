@@ -542,15 +542,20 @@ function joinPlaces() {
 // lock, and two cases of the very same moment stay open. Two tabs of this version can pass each other: the one that was written over
 // puts it right (below), but only if it is still open when it hears of it. And an older page can store something between the reading and
 // the writing here: that is lost unless the older page stores once more.
-function storeBest(names = NAMES.best) { joinBest(); for (const name of names) if (!write(name, best)) answers = false; }
-function storePlaces(names = NAMES.places) { const visit = joinPlaces(); for (const name of names) if (!write(name, { ...kept, visit })) answers = false; }
+function storeBest(names = NAMES.best) { joinBest(); for (const name of names) if (!write(name, best)) quietTill = performance.now() + QUIET; }
+function storePlaces(names = NAMES.places) { const visit = joinPlaces(); for (const name of names) if (!write(name, { ...kept, visit })) quietTill = performance.now() + QUIET; }
 function newVisit() { kept.visit = joinPlaces() + 1; storePlaces(); }
 // Which of the stored records lack something that is known here?
 const bestLacks = () => NAMES.best.filter((name) => { const now = read(name); return Object.entries(best).some(([key, b]) => !goodBest(now[key]) || now[key].score < b.score); });
 const placesLack = () => NAMES.places.filter((name) => { const now = placesIn(read(name)); return Object.entries(kept.songs).some(([id, k]) => litOf(now[id]) < k.lit || (k.seen || []).some((who) => !seenOf(now[id]).includes(who))); });
-// Other tabs are answered as long as the store takes what is written. If it is full, two tabs could go on answering each other for ever:
-// after the first copy that did not hold, this page puts nothing right any more. What is played here is still stored as far as it fits.
-let answers = true;
+// Other tabs are answered as long as the store takes what is written. If it is full, two tabs could go on answering each other without
+// a pause: after a copy that did not hold, this page answers nobody for ten seconds. If it was told something in that time, it answers
+// once when they are over. What is played here is still stored as far as it fits.
+const QUIET = 10000; let quietTill = 0, later = 0;
+function answer() {
+  const left = quietTill - performance.now(); if (left > 0) { later ||= setTimeout(() => { later = 0; answer(); }, Math.ceil(left)); return; }
+  storeBest(bestLacks()); storePlaces(placesLack());
+}
 newVisit(); joinBest(); storeBest(bestLacks());
 let placesGone = false, placesAsked = false; const ownPlace = () => settings.place && !placesGone, placesHere = () => typeof Places !== "undefined";
 settings.offset = Number.isFinite(settings.offset) ? Math.max(-300, Math.min(300, settings.offset)) : 0;
@@ -562,7 +567,7 @@ function write(key, value) { const text = JSON.stringify(value); try { if (local
 // written once more, and only where it lacks something. What was removed by hand is not put back by that alone.
 addEventListener("storage", (e) => {
   if (!NAMES.best.includes(e.key) && !NAMES.places.includes(e.key)) return; joinBest(); joinPlaces();
-  if (e.newValue !== null && answers) { storeBest(bestLacks()); storePlaces(placesLack()); }
+  if (e.newValue !== null) answer();
   if (!run && !start && !$("#menu").hidden) renderMenu();
 });
 const SCORE_VERSION = "audio-grid-v3";
@@ -982,7 +987,7 @@ function syncBeatPads() {
       // A finger or a mouse plays when it comes down, and the one click that follows it is the same touch. Every other click (the space
       // bar, which has no detail; a screen reader) is a short tap of its own. Each finger that has gone up owes one click for 0.7 seconds.
       const down = new Set(); let owed = []; b.addEventListener("pointerdown", e => { down.add(e.pointerId); pressLane(e, l, b); }); b.addEventListener("pointercancel", e => { down.delete(e.pointerId); });
-      for (const type of ["pointerup", "lostpointercapture"]) b.addEventListener(type, e => { if (down.delete(e.pointerId)) owed.push(performance.now() + 700); });
+      for (const type of ["pointerup", "lostpointercapture"]) b.addEventListener(type, e => { if (down.delete(e.pointerId)) { const now = performance.now(); owed = [...owed.filter((t) => t > now), now + 700]; } });
       b.addEventListener("click", e => { owed = owed.filter((t) => t > performance.now()); if ((e.detail || e.pointerType) && owed.length) { owed.shift(); return; } const id = `click ${++clicks}`; pressLane({ pointerId: id, pointerType: "", timeStamp: e.timeStamp, preventDefault() {} }, l, b); setTimeout(() => release({ pointerId: id, timeStamp: performance.now() }), 90); });
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(type, release);
       return b;
