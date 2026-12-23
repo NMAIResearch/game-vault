@@ -68,7 +68,7 @@
   #seenLine { color: #ffe7a8; } #seenLine:empty { display: none; }
   .pick, .shelf { background: rgba(8, 11, 28, 0.90); }
   .pick { border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding-top: 2px; }
-  .shelf { padding-top: 6px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); min-height: 60vh; }
+  .shelf { padding-top: 6px; padding-bottom: max(96px + env(safe-area-inset-bottom, 0px), var(--bar, 0px) + 14px); min-height: 60vh; }
   #tally { margin: 0 0 10px; color: #ffe7a8; } #tally:empty { display: none; }
   .shelf h2.label { font-weight: 400; margin-top: 16px; } .hint { text-transform: none; letter-spacing: 0; }
   .home .start { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; margin: 0; padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(10, 14, 34, 0.97); border-top: 1px solid var(--line); flex-wrap: nowrap; }
@@ -362,7 +362,7 @@ for (let i = GROUPS.length - 1; i >= 0; i--) {
 /* ---------- charts ---------- */
 
 const allTimes = (a) => Array.isArray(a) && a.length > 0 && a.every(Number.isFinite);
-const allNotes = (a) => Array.isArray(a) && a.length > 0 && a.every((n) => n && Number.isFinite(n.t) && Array.isArray(n.lanes) && n.lanes.length > 0);
+const allNotes = (a) => Array.isArray(a) && a.length > 0 && a.every((n, i) => n && Number.isFinite(n.t) && (n.end == null || Number.isFinite(n.end)) && (!i || n.t >= a[i - 1].t) && Array.isArray(n.lanes) && n.lanes.length > 0);
 
 // A song's notes come when it is chosen: most songs have them in a small file of their own, notes/<song>.js, and the songs that are
 // missing in this list bring them in one file with their recording. Until then the menu knows only that a song has notes for four and
@@ -379,7 +379,9 @@ function makeChart(song, built, mode, diff) {
 const wholeNotes = (m) => Boolean(m && m.laneDistribution === "as-pressed" && Number.isFinite(m.duration) && m.duration > 0 && allTimes(m.beats) && m.beats.every((t, i) => t >= 0 && t <= m.duration && (!i || t > m.beats[i - 1])) && m.ref && Number.isFinite(m.ref.at) && typeof m.ref.env === "string" && /^[\w+/]+=*$/.test(m.ref.env));
 // Every way of playing and every level has a list of its own. The notes for a run come from exactly that one, and only if they all lie inside the song and on lanes that are there.
 const LISTS = { jam: { easy: "jamEasyNotes", normal: "jamNotes", hard: "jamHardNotes" }, six: { easy: "easyNotes", normal: "notes", hard: "hardNotes" } };
-const lastNote = (m) => Math.max(...Object.values(LISTS).flatMap((x) => Object.values(x)).map((k) => (allNotes(m[k]) ? m[k][m[k].length - 1].t : 0)));
+// The moment at which the last note of all lists is over, a held one with its end.
+const lastEnd = (m) => Object.values(LISTS).flatMap((x) => Object.values(x)).filter((k) => allNotes(m[k])).reduce((z, k) => m[k].reduce((y, n) => Math.max(y, n.end ?? n.t), z), 0);
+const SHORT = 0.1; // a decoder may cut so many seconds off the end of a recording
 function realChart(song, mode, diff, m) {
   const list = m && LISTS[mode] ? m[LISTS[mode][diff]] : null, L = mode === "jam" ? 4 : 6; if (!wholeNotes(m) || !allNotes(list)) return null;
   if (!list.every((n) => n.t >= 0 && n.t <= m.duration && (n.end == null || (n.end >= n.t && n.end <= m.duration)) && n.lanes.every((l) => Number.isInteger(l) && l >= 0 && l < L))) return null;
@@ -412,7 +414,7 @@ function audioInit() {
 }
 // Recorded songs live in their own script, loaded only when that song is played. Only the song that was asked for last is
 // kept unpacked, because that takes about 80 MB; the six played last are kept as small as they came. An older one is fetched
-// again, usually from the browser's own store.
+// again, usually from the browser's own store. While several are on their way, more than one can be unpacked for a moment.
 const TRACKS = {}, PACKED = {}, TRIES = {}, COMING = {}, GOOD = {}, ODD = {}; window.KM_TIMINGS = window.KM_TIMINGS || {}; window.KM_TRACKS = window.KM_TRACKS || {};
 let wanted = "";
 const plain = (text) => Object.assign(new Error(text), { plain: true }), notLoaded = () => plain("This song did not load. Press Play to try again.");
@@ -467,10 +469,12 @@ async function getTrack(song, still) {
   const bytes = PACKED[song.id], notes = GOOD[song.id]; let buf; if (!bytes || !notes) throw notLoaded();
   keep(song, bytes);
   try { buf = await ctx.decodeAudioData(bytes.slice().buffer); } catch (e) { throw still() ? forget(song, "sound") : notLoaded(); }
-  // If the notes do not lie on this recording, or go on after its end, one of the two is wrong, and nobody knows which: both are fetched again.
-  let fits = false; try { buf.kmSkip = alignSkip(buf, notes.ref); fits = buf.duration - buf.kmSkip >= lastNote(notes); } catch (e) {}
+  // Two things are looked at: the loudness at the mark lies where the notes expect it, and the recording lasts until the last note is
+  // over, a held one with its end, but for SHORT. If not, one of the two is wrong, and nobody knows which: both are fetched again.
+  let fits = false; try { buf.kmSkip = alignSkip(buf, notes.ref); fits = buf.duration - buf.kmSkip >= lastEnd(notes) - SHORT; } catch (e) {}
+  if (!still()) throw notLoaded(); // given up meanwhile: it says nothing about the present try
   if (!fits) {
-    ODD[song.id] = (ODD[song.id] || 0) + 1; if (still()) { forget(song, "sound"); if (NOTES[song.id]) forget(song, "notes"); }
+    ODD[song.id] = (ODD[song.id] || 0) + 1; forget(song, "sound"); if (NOTES[song.id]) forget(song, "notes");
     throw ODD[song.id] < 2 ? notLoaded() : plain("The sound and the notes of this song do not fit together. Try again later, or in another browser.");
   }
   delete ODD[song.id]; buf.kmNotes = notes; // these notes, and no others, are played on this recording
@@ -515,25 +519,45 @@ const LOOKS = ["hills", "bigbang", "twin"];
 if (!LOOKS.includes(settings.look)) settings.look = defaults.look;
 // Every song has a place of its own (places.js), shown unless the player picks one of the three backgrounds above. kept:
 // how many times somebody has come by, and for each song how far its place has ever been woken and what was seen there.
-const kept = Object.assign({ visit: 0, songs: {} }, read(STORE + ":places")); if (!Number.isFinite(kept.visit)) kept.visit = 0; if (!kept.songs || typeof kept.songs !== "object") kept.songs = {};
-// Another tab may have written since: what is stored is read again right before writing, and the better of both stays. The number of
-// the visit says how a place looks today, so here it changes only with a new visit. Gives the highest number that is known.
+const kept = { visit: 0, songs: {} }, best = {};
+// Both records, the best results and the places, are stored twice. The first name is the one that every older version of the game
+// knows: a page that was opened before an update writes its old copy there, over whatever has been played since. The second name is
+// known only from this version on, so nothing is lost there. Both are written, both are read, and the better of both counts. What
+// is no result or no place is passed over.
+const NAMES = { best: [STORE + ":best", STORE + ":best-2"], places: [STORE + ":places", STORE + ":places-2"] };
+const goodBest = (b) => isRecord(b) && Number.isFinite(b.score), placesIn = (now) => (isRecord(now.songs) ? now.songs : {});
+const litOf = (k) => (isRecord(k) && Number.isFinite(k.lit) ? k.lit : 0), seenOf = (k) => (isRecord(k) && Array.isArray(k.seen) ? k.seen.filter((who) => typeof who === "string") : []);
+function joinBest() { for (const name of NAMES.best) for (const [key, b] of Object.entries(read(name))) if (goodBest(b) && !(best[key] && best[key].score >= b.score)) best[key] = b; }
+// The number of the visit says how a place looks today, so here it changes only with a new visit. Gives the highest number that is known.
 function joinPlaces() {
-  const now = read(STORE + ":places"), visit = Math.max(kept.visit, Number.isFinite(now.visit) ? now.visit : 0); if (!now.songs || typeof now.songs !== "object") return visit;
-  for (const [id, k] of Object.entries(now.songs)) { if (!k || typeof k !== "object") continue; const m = (kept.songs[id] ||= { lit: 0 }); m.lit = Math.max(m.lit || 0, Number.isFinite(k.lit) ? k.lit : 0); if (Array.isArray(k.seen)) m.seen = [...new Set([...(m.seen || []), ...k.seen])]; }
+  let visit = kept.visit;
+  for (const name of NAMES.places) {
+    const now = read(name); if (Number.isFinite(now.visit)) visit = Math.max(visit, now.visit);
+    for (const [id, k] of Object.entries(placesIn(now))) if (isRecord(k)) { const m = (kept.songs[id] ||= { lit: 0 }); m.lit = Math.max(m.lit, litOf(k)); m.seen = [...new Set([...(m.seen || []), ...seenOf(k)])]; }
+  }
   return visit;
 }
-function storePlaces() { const visit = joinPlaces(); write(STORE + ":places", { ...kept, visit }); }
+// Another tab may have written since: what is stored is read again right before writing, without a pause in between. There is no
+// lock: two tabs that write in the very same moment can pass each other; the one that was written over puts it right (below) if it is still open.
+function storeBest() { joinBest(); for (const name of NAMES.best) write(name, best); }
+function storePlaces() { const visit = joinPlaces(); for (const name of NAMES.places) write(name, { ...kept, visit }); }
 function newVisit() { kept.visit = joinPlaces() + 1; storePlaces(); }
-newVisit();
+// Is something known here that one of the stored records lacks?
+const bestLacks = () => NAMES.best.some((name) => { const now = read(name); return Object.entries(best).some(([key, b]) => !goodBest(now[key]) || now[key].score < b.score); });
+const placesLack = () => NAMES.places.some((name) => { const now = placesIn(read(name)); return Object.entries(kept.songs).some(([id, k]) => litOf(now[id]) < k.lit || (k.seen || []).some((who) => !seenOf(now[id]).includes(who))); });
+newVisit(); joinBest(); if (bestLacks()) storeBest();
 let placesGone = false, placesAsked = false; const ownPlace = () => settings.place && !placesGone, placesHere = () => typeof Places !== "undefined";
 settings.offset = Number.isFinite(settings.offset) ? Math.max(-300, Math.min(300, settings.offset)) : 0;
-function read(key) { try { return JSON.parse(localStorage.getItem(key) || "null") || {}; } catch (e) { return {}; } }
+function isRecord(x) { return Boolean(x) && typeof x === "object" && !Array.isArray(x); }
+function read(key) { try { const x = JSON.parse(localStorage.getItem(key) || "null"); return isRecord(x) ? x : {}; } catch (e) { return {}; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
-const best = read(STORE + ":best");
-function joinBest() { for (const [key, b] of Object.entries(read(STORE + ":best"))) if (b && Number.isFinite(b.score) && !(best[key] && best[key].score >= b.score)) best[key] = b; }
-// What another tab has stored is shown in the menu here as well.
-addEventListener("storage", (e) => { if (e.key !== STORE + ":best" && e.key !== STORE + ":places") return; joinBest(); joinPlaces(); if (!run && !start && !$("#menu").hidden) renderMenu(); });
+// What another tab has stored is shown in the menu here as well. If it wrote over something that is known here, the joined record is
+// written once more; only then, so that two tabs do not answer each other for ever. What was removed by hand is not put back at once.
+addEventListener("storage", (e) => {
+  if (!NAMES.best.includes(e.key) && !NAMES.places.includes(e.key)) return; joinBest(); joinPlaces();
+  if (e.newValue !== null) { if (bestLacks()) storeBest(); if (placesLack()) storePlaces(); }
+  if (!run && !start && !$("#menu").hidden) renderMenu();
+});
 const SCORE_VERSION = "audio-grid-v3";
 // Songs whose charts were rebuilt score under their own key, so a best from an old chart is never shown or compared as
 // the new chart's. Every other song keeps its key, and no stored score is changed or removed.
@@ -581,7 +605,7 @@ let run = null, schedTimer = null, lastT = null;
 let start = null;
 function playButton(text, off = false) { $("#playBtn").textContent = text; $("#playBtn").disabled = off; }
 function endStart(text = "") {
-  const s = start; if (!s) return; start = null; clearTimeout(s.bell); s.end(plain(text)); playButton("Play"); if (text) $("#bestLine").textContent = text;
+  const s = start; if (!s) return; start = null; clearTimeout(s.soon); clearTimeout(s.bell); s.end(plain(text)); playButton("Play"); if (text) $("#bestLine").textContent = text;
 }
 // again: a run to be played once more, with its own song, way and level; otherwise what the menu shows is played.
 async function startRun(again) {
@@ -594,7 +618,8 @@ async function startRun(again) {
   try {
     stopCalibration(); if (again) stopRun(true);
     audioInit();
-    if (!(TRACKS[song.id] || {}).done) { playButton("Loading the song…", true); if (again) menu(); }
+    const here = (TRACKS[song.id] || {}).done, waits = () => { playButton(here ? "Starting the sound…" : "Loading the song…", true); if (again) menu(); };
+    if (here) mine.soon = setTimeout(waits, 300); else waits(); // usually the sound is back at once, and nothing flashes up
     mine.bell = setTimeout(() => { mine.slow = true; menu(); playButton("Stop loading"); $("#bestLine").textContent = "This is taking long. Wait, or stop and try again."; $(".start").scrollIntoView({ block: "nearest" }); }, SLOW);
     if (ctx.state !== "running") await wait(ctx.resume());
     const recording = await wait(loadTrack(song));
@@ -634,7 +659,7 @@ async function startRun(again) {
     stopRun(true); menu();
     $("#bestLine").textContent = err.plain ? err.message : "Could not start: " + err.message;
   } finally {
-    if (start === mine) { start = null; clearTimeout(mine.bell); playButton("Play"); }
+    if (start === mine) { start = null; clearTimeout(mine.soon); clearTimeout(mine.bell); playButton("Play"); }
   }
 }
 function schedule() {
@@ -801,7 +826,7 @@ function finish() {
   const r = run, acc = accuracy(), stars = acc >= 0.95 ? 5 : acc >= 0.88 ? 4 : acc >= 0.78 ? 3 : acc >= 0.65 ? 2 : acc >= 0.5 ? 1 : 0;
   joinBest(); const key = r.scoreKey, prev = best[key];
   const isBest = !prev || r.score > prev.score;
-  if (isBest) { best[key] = { score: Math.round(r.score), acc: Math.round(acc * 1000) / 10, stars }; write(STORE + ":best", best); }
+  if (isBest) { best[key] = { score: Math.round(r.score), acc: Math.round(acc * 1000) / 10, stars }; storeBest(); }
   $("#resTitle").textContent = r.song.title;
   $("#resStars").textContent = "★".repeat(stars) + "☆".repeat(5 - stars);
   $("#resStars").setAttribute("aria-label", `${stars} of 5 stars`);
@@ -827,16 +852,17 @@ function finish() {
 }
 async function togglePause() {
   if (!run || run.ended || run.pauseBusy) return;
-  const active = run;
+  const active = run; let again = false;
   active.pauseBusy = true;
   try {
     if (active.paused) {
       await ctx.resume();
       if (run !== active) return;
       KM_CORE.resetClock(ctx, performance.now());
-      active.paused = false; active.regripUntil = songTime() + 0.25;
-      showOnly(null); lastT = null;
-      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      active.paused = false; active.regripUntil = songTime() + 0.25; lastT = null;
+      // Another interruption came while the sound was on its way back: the pause screen stays, and the song is halted again below.
+      again = document.hidden || ctx.state !== "running";
+      if (!again) { showOnly(null); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
     } else {
       active.pauseTime = songTime(); active.paused = true;
       await ctx.suspend();
@@ -847,7 +873,7 @@ async function togglePause() {
     }
   } catch (err) {
     if (run === active) { stopRun(true); showOnly("#menu"); $("#bestLine").textContent = "Audio pause failed: " + err.message; }
-  } finally { active.pauseBusy = false; }
+  } finally { active.pauseBusy = false; if (again && run === active) togglePause(); }
 }
 
 /* ---------- input ---------- */
@@ -884,6 +910,7 @@ addEventListener("keyup", (e) => {
 addEventListener("blur", () => { if (calibration) closeCalibration(); if (run && !run.paused && !run.ended) togglePause(); });
 const keyboardHeld = new Set();
 const pointers = new Map(); // pointer id -> the lanes that finger holds
+let clicks = 0; // each tap without a finger has a number of its own there
 function laneAt(x) {
   if (!geo) return -1;
   let best = -1, bd = Infinity;
@@ -945,10 +972,11 @@ function syncBeatPads() {
       const b = document.createElement("button");
       b.type = "button"; b.className = "beat-pad"; b.dataset.lane = String(l);
       b.setAttribute("aria-label", `Beat lane ${l + 1}`);
-      // A finger or a mouse plays when it comes down; the click that follows is the same touch. A click without one (a screen reader, the space bar) is a short tap.
-      let touched = 0; b.addEventListener("pointerdown", e => { touched = Infinity; pressLane(e, l, b); });
-      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(type, () => { touched = performance.now() + 700; });
-      b.addEventListener("click", e => { if (performance.now() < touched) return; const id = `click ${l}`; pressLane({ pointerId: id, pointerType: "", timeStamp: e.timeStamp, preventDefault() {} }, l, b); setTimeout(() => release({ pointerId: id, timeStamp: performance.now() }), 90); });
+      // A finger or a mouse plays when it comes down, and the one click that follows it is the same touch. Every other click (the space
+      // bar, which has no detail; a screen reader) is a short tap of its own.
+      let touched = 0; b.addEventListener("pointerdown", e => { touched = Infinity; pressLane(e, l, b); }); b.addEventListener("pointercancel", () => { touched = 0; });
+      for (const type of ["pointerup", "lostpointercapture"]) b.addEventListener(type, () => { if (touched === Infinity) touched = performance.now() + 700; });
+      b.addEventListener("click", e => { if ((e.detail || e.pointerType) && performance.now() < touched) { touched = 0; return; } const id = `click ${++clicks}`; pressLane({ pointerId: id, pointerType: "", timeStamp: e.timeStamp, preventDefault() {} }, l, b); setTimeout(() => release({ pointerId: id, timeStamp: performance.now() }), 90); });
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(type, release);
       return b;
     }));
@@ -1493,7 +1521,7 @@ async function startCalibration() {
     calibration = {bus, start: ctx.currentTime + .7, period: .65, count: 24, next: 0, taps: new Map(), seen: new Set(), done: false, scheduled: new Set()};
     calibration.timer = setInterval(calibrationTick, 25); calibrationTick();
     $("#calTap").focus();
-  } catch (err) { stopCalibration(); showOnly("#menu"); $("#bestLine").textContent = "Calibration could not start: " + err.message; }
+  } catch (err) { if (serial !== calibrationSerial) return; stopCalibration(); showOnly("#menu"); $("#bestLine").textContent = "Calibration could not start: " + err.message; }
 }
 function calibrationTick() {
   const c = calibration; if (!c || c.done) return;
@@ -1622,7 +1650,7 @@ function renderMenu() {
   $("#optOffset").value = settings.offset; $("#offsetOut").textContent = (settings.offset > 0 ? "+" : "") + settings.offset + " ms";
   const b = best[bestKey()];
   const legacy = legacyBestFor(settings.song, mode, settings.diff);
-  const bestText = b ? `Best here: ${b.score.toLocaleString("en-GB")}, ${b.acc}% accuracy` : "";
+  const bestText = b ? `Best here: ${b.score.toLocaleString("en-GB")}${Number.isFinite(b.acc) ? `, ${b.acc}% accuracy` : ""}` : "";
   const legacyText = legacy ? `${legacy.label}: ${legacy.entry.score.toLocaleString("en-GB")} (saved)` : "";
   $("#bestLine").textContent = b && mode === "jam" && legacy && legacy.label === "Previous four-lane tap rules" ? `${bestText} | ${legacyText}` : (bestText || legacyText);
   $("#how").innerHTML = document.body.classList.contains("touch")
@@ -1685,6 +1713,8 @@ $("#againBtn").addEventListener("click", () => startRun(run));
 $("#tracksBtn").addEventListener("click", toMenu);
 
 addEventListener("resize", resize);
+// On a narrow screen the bar with the Play button takes a second row at times: the end of the page keeps clear of it.
+if (typeof ResizeObserver === "function") new ResizeObserver(() => $("#menu").style.setProperty("--bar", $(".start").offsetHeight + "px")).observe($(".start"));
 resize(); renderMenu(); showChosen(); requestAnimationFrame(frame);
 if (TEST) window.__ms = { SONGS, makeChart, songTime, run: () => run, start: async (id, mode, diff) => { Object.assign(settings, { song: id, mode, diff }); await startRun(); }, settings, best, scoreKeyFor, renderMenu, hit, miss, tap, strum, graceCheck, update, settleHolds, togglePause, stopRun, alignSkip, layout, laneAt, geometry: () => geo, space: () => ({ on: !!space, soft: !!space && space.soft, level: at[kind()], look: ownPlace() ? "place" : settings.look, scene: scene && scene.id, mean, state: space && space.state, frame: space && space.frame, work: space && space.work, beat: onBeat(performance.now()), fast: pen.fast, price: price[kind()], tick, ease, least, sharp, dpr, shown, drawn: drawnT, rest, soften, softer, sheet: pen.sheet, count: space && space.state && space.state.count, packed: Object.keys(PACKED).length, unpacked: Object.keys(TRACKS).length }), setLook, kept, feel: () => (placesHere() ? Places.feel : null), setRun: r => { run = r; }, setContext: c => { ctx = c; }, loadTrack, keyboardHeld, pointers, schedule, drawNotes, point: P, frame, startCalibration, calibrationTap, calibrationTick, closeCalibration, calibration: () => calibration };
 })();
