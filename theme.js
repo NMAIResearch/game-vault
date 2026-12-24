@@ -36,3 +36,12 @@
     system.addEventListener('change', () => { if (!preference) apply(); });
   });
 })();
+
+// A Christmas hat and slow snow on the vault's own pages until 1 January 2027, from the main site's winter.js.
+// The games keep their look: their headers link back to the vault, not to the main site.
+if (new Date() < new Date(2027, 0, 1)) document.addEventListener('DOMContentLoaded', () => {
+  if (!document.querySelector('.site-header .brand[href^="https://nmairesearch.com/"]')) return;
+  const winter = document.createElement('script');
+  winter.src = '/winter.js';
+  document.head.append(winter);
+});
