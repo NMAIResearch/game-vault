@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#1b1430">
 <title>Hungry Horizon</title>
-<!-- Everything that belongs to this version sits in v2/, so a page and scripts kept by a browser from different days can never mix. -->
-<link rel="stylesheet" href="v2/style.css">
+<!-- Everything that belongs to this version sits in v3/, so a page and scripts kept by a browser from different days can never mix. -->
+<link rel="stylesheet" href="v3/style.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -15,6 +15,7 @@
   <div class="hud-l pill">
     <div id="clock">0:00.0</div>
     <div id="best-small"></div>
+    <div id="song-name" aria-hidden="true" hidden></div>
   </div>
   <div class="hud-c pill">
     <div class="tier-row">
@@ -80,22 +81,37 @@
     <div id="best-line"></div>
     </div><div class="menu-options">
     <div class="looks">
-      <div class="sub">Looks <small>(earned by playing)</small></div>
-      <div id="looks-row"></div>
-      <div id="look-how"></div>
+      <div class="sub">Looks <small id="look-count"></small></div>
+      <div id="looks-row" role="group" aria-label="Choose a look for the hole"></div>
+      <div id="look-how" role="status"></div>
       <div id="curio-count"></div>
     </div>
     <div class="toggles">
       <button class="tog" data-set="music"></button>
+      <button class="next-song" type="button">Next song</button>
       <button class="tog" data-set="sfx"></button>
       <button class="tog" data-set="calm"></button>
       <button class="tog" data-set="detail"></button>
     </div>
+    <p class="song-line" role="status"></p>
     <p class="controls">Calm view dims the picture and stills its marks, if flicker troubles you.</p>
     <p class="controls">Steer with the lower thumb pad or by dragging on touch screens, or with the mouse, arrow keys, or WASD. P or Esc pauses.</p>
-    <p class="credit">Music: Pocket Gravity</p>
-    <p class="credit">Also playing: Long Read</p>
-    <p class="credit">Also playing: Reed Boat at Low Water, made with Flow Music (Lyria 4)</p>
+    <details class="credits"><summary>Music: 14 songs</summary>
+      <p class="credit">Pocket Gravity</p>
+      <p class="credit">Reed Boat at Low Water, made with Flow Music (Lyria 4)</p>
+      <p class="credit">Quiet Margins, made with Suno</p>
+      <p class="credit">Gravity Off, made with YuE2-3B</p>
+      <p class="credit">Rewild the Machine, made with Suno</p>
+      <p class="credit">Pollen Afterparty, made with Suno</p>
+      <p class="credit">Hollow Tide, made with Suno</p>
+      <p class="credit">Long Read, made with Suno</p>
+      <p class="credit">Gravity Has No Favourites, made with Suno</p>
+      <p class="credit">Nothing Travels Straight, made with Suno standard v6 Pro</p>
+      <p class="credit">Marimba Side Quest, made with Suno</p>
+      <p class="credit">Cable Car at Dusk, made with Suno</p>
+      <p class="credit">Caravan Without a Map, made with Suno standard v6 Pro</p>
+      <p class="credit">Cosmic Latte, made with Suno</p>
+    </details>
     </div>
   </div>
 </div>
@@ -107,9 +123,11 @@
     <div class="row"><button id="restart">Restart</button><button id="to-menu">Menu</button><button id="pause-start-over" type="button">Erase progress</button></div>
     <div class="toggles">
       <button class="tog" data-set="music"></button>
+      <button class="next-song" type="button">Next song</button>
       <button class="tog" data-set="sfx"></button>
       <button class="tog" data-set="calm"></button>
     </div>
+    <p class="song-line" role="status"></p>
   </div>
 </div>
 
@@ -140,6 +158,6 @@
 
 <p id="trouble" role="alert" hidden></p>
 <div id="selftest" hidden></div>
-<script type="module" src="v2/main.js"></script>
+<script type="module" src="v3/main.js"></script>
 </body>
 </html>
