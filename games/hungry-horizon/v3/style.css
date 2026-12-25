@@ -114,6 +114,7 @@ body.calm #banner { animation: fade 2.4s ease-out forwards; }
 /* ---------- screens ---------- */
 .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: radial-gradient(ellipse at center, rgba(27, 20, 48, 0.15), rgba(27, 20, 48, 0.55)); overflow-y: auto; }
+#pause { z-index: 3; } /* above the panels, the radar and the thumb pad: every button of the pause can be reached */
 .card { background: rgba(24, 17, 44, 0.86); border-radius: 22px; padding: 22px 24px; width: min(460px, 100%); text-align: center;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35); margin: auto; }
 h1 { margin: 0; font-size: clamp(42px, 11vw, 64px); font-weight: 900; letter-spacing: 1px; line-height: 1; }
@@ -175,6 +176,8 @@ h2 { margin: 0 0 12px; font-size: 30px; font-weight: 900; }
   .hud-r { right: 62px; min-width: 0; padding: 6px 9px; }
   #left { font-size: 15px; }
   #banner { top: 34%; width: 92vw; }
+  /* In play a message stands above the panel and the thumb pad, never behind them, and leaves the sides to the arrows. */
+  #hud:not([hidden]) ~ #toast { bottom: calc(env(safe-area-inset-bottom) + 200px); white-space: normal; width: max-content; max-width: calc(100vw - 72px); text-align: center; }
   #radar-box { width: 108px; top: calc(max(10px, env(safe-area-inset-top)) + 52px); }
   #radar { width: 96px; height: 96px; }
 }
@@ -190,9 +193,12 @@ h2 { margin: 0 0 12px; font-size: 30px; font-weight: 900; }
   .big { padding: 10px; font-size: 20px; }
   #touch-pad { bottom: max(10px, env(safe-area-inset-bottom)); width: 100px; height: 100px; }
   #touch-pad .touch-ring { width: 82px; height: 82px; }
+  #hud:not([hidden]) ~ #toast { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 108px); white-space: normal; width: max-content; max-width: calc(100vw - 220px); text-align: center; }
+  #menu h1 { margin-bottom: 9px; } /* no line stands under the title here, and its g and y need the room */
 }
 @media (max-width: 720px) and (orientation: portrait) {
   body.rush #touch-pad { bottom: max(110px, calc(env(safe-area-inset-bottom) + 110px)); }
+  body.rush #hud:not([hidden]) ~ #toast { bottom: calc(env(safe-area-inset-bottom) + 234px); }
 }
 
 /* Map selection uses native buttons for pointer, touch and keyboard activation. */
