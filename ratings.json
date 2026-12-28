@@ -46,5 +46,11 @@
     "heart": 0,
     "eyes": 0,
     "comments": 0
+  },
+  "pinball": {
+    "up": 0,
+    "heart": 0,
+    "eyes": 0,
+    "comments": 0
   }
 }
