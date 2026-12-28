@@ -8,12 +8,14 @@ const Sound = (() => {
   const LEVEL = { flip: 0.567, flop: 0.511, bat: 1.62, knock: 2.36, clack: 0.974, sun: 0.401, sling: 0.713, yes: 0.345, agree: 0.358, red: 0.974, redAll: 0.315, lane: 0.471, api: 0.353, skill: 0.379, spin: 0.868, pass: 0.315, loop: 0.349, roll: 0.301, well: 0.358, verified: 0.392, merge: 0.366, warp: 0.547, out: 0.45, birth: 0.523, lost: 0.345, drain: 0.304, launch: 0.415, rank: 0.455, multi: 0.505, extra: 0.37, nudge: 0.397, tilt: 0.878, bonus: 0.488, over: 0.358, charge: 0.0529 };
   // light: a phone. The echo then comes from two short delays instead of a whole room, which would keep the sound thread busy.
   function create(level = LEVEL, { light = false } = {}) {
-    let ctx = null, out = null, room = null, volume = 0.49, climb = 0, climbAt = 0, hum = null, roll = null, hiss = null, bus = null, echo = null; const last = {};
+    let ctx = null, out = null, room = null, volume = 0.49, climb = 0, climbAt = 0, hum = null, roll = null, hiss = null, bus = null, echo = null, on = false, spent = null; const last = {}; // on: a game is on; spent: the hum that was let go last, while it fades
     // Without sound the game goes on. A phone reports "interrupted" after a call: then, too, the sound has to be woken.
     const quietly = (p) => { if (p && p.catch) p.catch(() => {}); };
-    function start() { try { build(); wake(); } catch { ctx = out = null; } }
+    function start() { on = true; try { build(); wake(); } catch { ctx = out = null; } }
     // After an interruption that the page did not notice, the next key or finger wakes the sound.
     const wake = () => { if (ctx && ctx.state !== "running") quietly(ctx.resume()); };
+    // To nothing: softly, or at once while the sound stands still (a phone call), because a fade would wait and be heard after the call.
+    const fade = (gain, slow) => { if (ctx.state === "running") gain.setTargetAtTime(0, ctx.currentTime, slow); else gain.setValueAtTime(0, ctx.currentTime); };
     function build() {
       const A = window.AudioContext || window.webkitAudioContext; if (ctx || !A) return; ctx = new A(); out = ctx.createGain(); out.gain.value = volume; const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -9; limit.knee.value = 8; limit.ratio.value = 12; limit.attack.value = 0.002; limit.release.value = 0.14; out.connect(limit); limit.connect(ctx.destination);
       if (light) {
@@ -82,17 +84,19 @@ const Sound = (() => {
     function one(e) { const p = play[e.kind]; if (!p || (p[3] && !rare(e.kind, p[3]))) return; channel(e.kind, p[0] ? p[0](e) : 300, p[1]); p[2](e); }
     function humming(on) {
       if (on && !hum) { hum = { o: ctx.createOscillator(), g: ctx.createGain() }; hum.o.type = "triangle"; hum.o.frequency.value = 110; hum.g.gain.value = 0; hum.g.gain.setTargetAtTime(level.charge ?? 1, ctx.currentTime, 0.04); hum.o.connect(hum.g); hum.g.connect(out); hum.o.start(); }
-      else if (!on && hum) { hum.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); hum.o.stop(ctx.currentTime + 0.3); hum = null; }
+      else if (!on && hum) { fade(hum.g.gain, 0.03); hum.o.stop(ctx.currentTime + 0.3); spent = hum.g.gain; hum = null; }
     }
     return {
-      start, wake, get ready() { return !!ctx && ctx.state === "running"; }, set volume(v) { volume = v * v; if (out) out.gain.setTargetAtTime(volume, ctx.currentTime, 0.02); }, sleep() { if (ctx && ctx.state === "running") quietly(ctx.suspend()); },
+      start, wake, get ready() { return !!ctx && ctx.state === "running"; }, set volume(v) { volume = v * v; if (out) out.gain.setTargetAtTime(volume, ctx.currentTime, 0.02); },
+      // For a page that is hidden: a fade would stand still with the sound and be heard after the return, so it ends here.
+      sleep() { if (!ctx || ctx.state !== "running") return; const now = ctx.currentTime; for (const g of [roll.g.gain, spent]) if (g) { g.cancelScheduledValues(now); g.setValueAtTime(0, now); } quietly(ctx.suspend()); },
       // Plays what has happened since the last call, each event once, and keeps the sounds that last in step with the game.
       update(G) {
         if (!ctx || ctx.state !== "running" || volume < 0.0001) return; const seen = {}; for (const e of G.fx) { if (e.heard) continue; e.heard = true; seen[e.kind] = (seen[e.kind] || 0) + 1; if (seen[e.kind] <= 3) one(e); }
         humming(!!G.charging); if (hum) hum.o.frequency.setTargetAtTime(110 * Math.pow(2, 1.6 * G.charge), ctx.currentTime, 0.02);
-        let v = 0; for (const b of G.world.balls) if (b.state === "play") v = Math.max(v, Math.hypot(b.vx, b.vy)); roll.g.gain.setTargetAtTime(Math.min(0.16, v / 10000), ctx.currentTime, 0.05); roll.f.frequency.setTargetAtTime(120 + v * 0.22, ctx.currentTime, 0.05);
+        let v = 0; if (on) for (const b of G.world.balls) if (b.state === "play") v = Math.max(v, Math.hypot(b.vx, b.vy)); roll.g.gain.setTargetAtTime(Math.min(0.16, v / 10000), ctx.currentTime, 0.05); roll.f.frequency.setTargetAtTime(120 + v * 0.22, ctx.currentTime, 0.05); // while the game stands still, nothing rolls
       },
-      still() { if (!ctx) return; roll.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); humming(false); },
+      still() { on = false; if (!ctx) return; fade(roll.g.gain, 0.03); humming(false); },
     };
   }
   return { create, LEVEL };

@@ -112,7 +112,7 @@
   function resume() { if (mode !== "pause") return; sound.start(); mode = "play"; easing = G.phase === "play" ? 0.1 : 1; playedTo = performance.now(); open(""); if (document.activeElement) document.activeElement.blur(); }
   function toMenu() { bank(); handsOff(); mode = "menu"; G.leave(); sound.still(); view.clear(); $("#words").textContent = ""; for (const id of ["left", "right", "slim", "hold", "hints"]) $("#" + id).hidden = true; best(); open("menu"); $("#play").focus({ preventScroll: true }); }
   function ended() {
-    const T = G.tally, stat = (v, t) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`; mode = "over"; reread(); const only = G.practice; again = level > top && !trial && performance.now() - lowered > 120000; handsOff(); $("#overTitle").textContent = only ? "Practice is over" : G.log.filter((m) => m.big).pop()?.text || Words.over[0]; $("#total").textContent = num(G.score);
+    const T = G.tally, stat = (v, t) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`; mode = "over"; sound.still(); reread(); const only = G.practice; again = level > top && !trial && performance.now() - lowered > 120000; handsOff(); $("#overTitle").textContent = only ? "Practice is over" : G.log.filter((m) => m.big).pop()?.text || Words.over[0]; $("#total").textContent = num(G.score);
     $("#overBest").textContent = only ? "This one does not count." : G.score > old ? Words.best : settings.best ? `Best: ${num(settings.best)}` : ""; $("#overRank").textContent = `Rank ${G.rank + 1} of ${Words.ranks.length}: ${Words.ranks[G.rank]}`; const notes = [T.unproved > T.banked ? Words.untested : "", G.rank === Words.ranks.length - 1 ? Words.footnote : ""].filter(Boolean); for (const e of all("#another")) e.hidden = !only; lastFive(); $("#foot").hidden = !notes.length; $("#foot").textContent = notes.join("\n");
     $("#stats").innerHTML = stat(num(T.banked), "praise verified") + stat(num(T.unproved), "praise lost untested") + stat(num(T.suns), "compliments") + stat(num(T.reds), "red letters down") + stat(num(T.worms), "wormhole trips") + stat(num(T.spins), "thoughts thought"); open("over"); $("#hold").hidden = true; $("#once").focus({ preventScroll: true });
   }
@@ -172,7 +172,7 @@
     const C = D && D.cam; if (!C) return;
     for (const w of V.words) if (w.out && w.el && w.el.className === "word") w.el.className = "word out"; else if (!w.el) {
       const [x, y, s] = C.at(w.x, w.y, w.z), el = document.createElement("div"), t = document.createElement("span"), size = Math.max(w.big ? 19 : 12.5, w.size * s * (wide ? 1 : 1.12)); w.el = el; el.className = "word"; t.textContent = w.text; el.append(t);
-      t.style.cssText = `color:${w.c};font-size:${size.toFixed(1)}px;animation-duration:${w.s}s`; const half = w.text.length * size * 0.29; el.style.transform = `translate(${Math.max(half + 6, Math.min(W - half - 6, x)).toFixed(1)}px,${y.toFixed(1)}px)`; t.addEventListener("animationend", () => el.remove()); $("#words").append(el);
+      t.style.cssText = `color:${w.c};font-size:${size.toFixed(1)}px;animation-duration:${w.s}s`; $("#words").append(el); const half = Math.max(w.text.length * size * 0.29, t.offsetWidth / 2); el.style.transform = `translate(${Math.max(half + 6, Math.min(W - half - 6, x)).toFixed(1)}px,${y.toFixed(1)}px)`; t.addEventListener("animationend", () => el.remove()); // half of its width, as it is drawn: a word of wide letters needs more room than its number of letters says
     }
   }
 
@@ -249,10 +249,10 @@
     const g = gaps.splice(0).sort((a, b) => a - b), all = g.reduce((a, b) => a + b), goal = ease === 3 ? 2 * beat : beat, n = g.filter((x) => x > 1.45 * goal).length, late = n / g.length, slow = even(g) && middle(g) > 1.3 * goal ? middle(g) : 0;
     since[0] += g.length; since[1] += all; since[2] += n; tired += 0.15 * (Math.min(late, 0.1) - tired); // one long hitch does not count for more than some late pictures
     if (late > 0.08 || tired > 0.045) {
-      bad++; calm = now; if (now - returned < 12000) { patience = Math.min(600000, 2 * patience); returned = -1e9; } if ((now < hush && all / g.length < 1.25 * hushed) || (ease === 3 && !slow)) return;
-      if (LEVELS[level].quick && ease < 2) ease++; if (slow || bad > 1) plan = { slow, late }; // one short hitch is no reason for a coarser picture
+      bad++; calm = now; const relapse = now - returned < 12000; if (relapse) { patience = Math.min(600000, 2 * patience); returned = -1e9; } if ((now < hush && all / g.length < 1.25 * hushed) || (ease === 3 && !slow)) return;
+      const gave = LEVELS[level].quick && ease < 2; if (gave) ease++; if (!(plan && plan.each) && (slow || bad > 1)) plan = { slow, late, each: relapse && slow && gave ? all / g.length : 0 }; // one short hitch is no reason for a coarser picture; but where the whole space was tried again and was too much again, the plan stays, with the time that its pictures took (each)
     } else {
-      bad = 0; if (!trial || since[0] >= 360) { if (trial && since[2] > 0.045 * since[0]) plan = { slow: 0, late }; else { since = [0, 0, 0]; trial = plan = null; } } // a coarser level is judged by all its pictures; a plan for a bad moment that has passed is void
+      bad = 0; if (!(plan && plan.each) && (!trial || since[0] >= 360)) { if (trial && since[2] > 0.045 * since[0]) plan = { slow: 0, late }; else { since = [0, 0, 0]; trial = plan = null; } } // a coarser level is judged by all its pictures; a plan for a bad moment that has passed is void
       if (late > 0.02) calm = now; else if (ease && !plan && now - calm > patience) { ease--; calm = returned = now; }
     }
   }
@@ -260,14 +260,14 @@
     if (asking) { if (!resting()) { asking = 0; if (plan) plan.heard = false; } return; } if (!(plan || again) || !resting()) return;
     const most = 0.8 * beat, whole = () => { const had = D.ease(0, 0), ms = cost(most, 60); D.ease(ease, had); return ms; }, take = (l) => { level = l; since = [0, 0, 0]; place(); };
     if (plan) {
-      const { slow, heard, late } = plan; if (slow && !heard) { plan.heard = true; own = 1e9; asking = 4; return; }
+      const { slow, heard, late, each: kept } = plan; if (slow && !heard) { plan.heard = true; own = 1e9; asking = 4; return; }
       const screen = slow && own > 0.8 * slow; let ms = screen ? 0 : whole(); plan = null; again = false; gaps.length = 0; // what was measured now counts, not a second chance after the game
       if (slow || ms > most || since[0] >= 360) {
-        const each = since[0] ? since[1] / since[0] : Infinity; bad = tired = 0; since = [0, 0, 0]; // no pictures, no judgement
+        const each = kept || (since[0] ? since[1] / since[0] : Infinity); bad = tired = 0; since = [0, 0, 0]; // no pictures, no judgement
         if (screen) { ease = 0; rhythm(slow); }
         else if (ms > most && level < LAST) { while (ms > most && level < LAST) { take(level + 1); ms = whole(); } lowered = now; trial = null; ease = ms > most ? 2 : 0; }
         else if (ms <= most && ms > 0.2 * beat && level < Math.min(LAST, (trial ? trial.level : level) + 2)) { trial ||= { level, seen: [] }; trial.seen.push(each); failed[level] = ms; take(level + 1); lowered = now; ease = 0; }
-        else {
+        else if (!kept) { // where the space giving way is enough and nothing coarser is to be had, it stays that way
           if (trial) { const seen = [...trial.seen, each], best = Math.min(...seen); take(Math.max(trial.level, Math.min(level, trial.level + seen.findIndex((x) => x <= best + 0.075 * beat)))); } trial = null; ease = 0;
           if (slow) rhythm(slow); else if (ms > most || late > 0.4) ease = 3; else { hush = now + silence; hushed = each; silence = Math.min(1800000, 2 * silence); }
         }

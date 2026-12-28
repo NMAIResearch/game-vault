@@ -152,7 +152,8 @@
     "platform": "browser",
     "phone": true,
     "made_by": "NMAI Research",
-    "built_with": "Claude (Opus 5.5)"
+    "built_with": "Claude (Opus 5.5)",
+    "discuss_url": "https://github.com/NMAIResearch/game-vault/discussions/24"
   },
   {
     "id": "leadline",
