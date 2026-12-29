@@ -198,7 +198,7 @@ async function boot() {
     const label = (k, name, words) => { const text = `${name}: ${settings[k] && settings[k] !== 'auto' && words[settings[k]] || `Auto (${auto[k]})`}`; for (const b of document.querySelectorAll(k === 'detail' ? '.tog[data-set="detail"]' : `.gfx[data-gfx="${k}"]`)) { if (b.textContent !== text) b.textContent = text; b.hidden = k === 'sharp' && !phone; } };
     label('sharp', 'Sharpness', SHARPS); label('shadows', 'Shadows', SHADOWS); label('detail', 'Detail', DETAILS);
     const device = phone ? 'phone' : 'computer', why = !allAuto() ? `Your choices stay as they are. What stands on Auto follows what this ${device} can hold.`
-      : pace && !pace.sure ? `Auto is finding out what this ${device} can hold.`
+      : pace && !pace.sure && phase === 'menu' ? `Auto is finding out what this ${device} can hold.`
       : rung < 2 ? `Auto shows the full picture, because this ${device} keeps up.`
       : !phone ? 'Auto shows a lighter picture, so that the game runs evenly.'
       : rung === 2 ? 'Auto leaves out small shadows, so that the game runs evenly.'
@@ -687,7 +687,7 @@ async function boot() {
     document.body.classList.toggle('rush', !!world.round);
     for (const id of ['menu', 'pause', 'done']) $(id).hidden = id !== screen;
     $('hud').hidden = !(phase === 'playing' || phase === 'paused');
-    syncTouchUi();
+    syncTouchUi(); tellGraphics();
   }
 
   function startRun() {
