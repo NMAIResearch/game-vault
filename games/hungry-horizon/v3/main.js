@@ -195,9 +195,12 @@ async function boot() {
   function tellGraphics() {
     const [detail, points] = RUNGS[rung], share = points / Math.min(2, window.devicePixelRatio || 1);
     const auto = { sharp: share > 0.95 ? 'high' : share > 0.7 ? 'medium' : 'low', shadows: detail ? 'on' : 'off', detail: rung < 2 ? 'full' : rung < 4 ? 'medium' : 'light' };
-    const label = (k, name, words) => { const text = `${name}: ${settings[k] && settings[k] !== 'auto' && words[settings[k]] || `Auto (${auto[k]})`}`; for (const b of document.querySelectorAll(k === 'detail' ? '.tog[data-set="detail"]' : `.gfx[data-gfx="${k}"]`)) { if (b.textContent !== text) b.textContent = text; b.hidden = k === 'sharp' && !phone; } };
+    const by = settings.detail === 'auto' ? 'Auto' : 'By Detail'; // with Detail on Full or Light nothing follows the device, and no button says so
+    const label = (k, name, words) => { const text = `${name}: ${settings[k] && settings[k] !== 'auto' && words[settings[k]] || `${by} (${auto[k]})`}`; for (const b of document.querySelectorAll(k === 'detail' ? '.tog[data-set="detail"]' : `.gfx[data-gfx="${k}"]`)) { if (b.textContent !== text) b.textContent = text; b.hidden = k === 'sharp' && !phone; } };
     label('sharp', 'Sharpness', SHARPS); label('shadows', 'Shadows', SHADOWS); label('detail', 'Detail', DETAILS);
-    const device = phone ? 'phone' : 'computer', why = !allAuto() ? `Your choices stay as they are. What stands on Auto follows what this ${device} can hold.`
+    const device = phone ? 'phone' : 'computer', why = settings.detail === 'full' ? (phone ? 'Detail: Full holds the rest at its best. Nothing follows this phone now, so the game may stutter.' : 'Detail: Full holds the rest near its best.')
+      : settings.detail === 'light' ? (phone ? 'Detail: Light holds the rest at its simplest. Nothing follows this phone now.' : 'Detail: Light holds the rest near its simplest.')
+      : !allAuto() ? `Your choices stay as they are. What stands on Auto follows what this ${device} can hold.`
       : pace && !pace.sure && phase === 'menu' ? `Auto is finding out what this ${device} can hold.`
       : rung < 2 ? `Auto shows the full picture, because this ${device} keeps up.`
       : !phone ? 'Auto shows a lighter picture, so that the game runs evenly.'
@@ -388,10 +391,11 @@ async function boot() {
     }
     tellGraphics(); syncSong();
   }
-  // The three settings of the picture: Auto, and two more. What Auto had found is kept while the player tries something else.
+  // The three settings of the picture: Auto, and two more. What Auto had found is kept while the player tries something else, and each
+  // new choice starts from there, not from where the last one had to go.
   function nextChoice(k, words) {
     const all = ['auto', ...Object.keys(words)]; settings[k] = all[(all.indexOf(settings[k]) + 1) % all.length]; highest = 0; saveSettings();
-    if (pace && allAuto()) pace.again?.(store.get('sharpstep', null));
+    pace?.again?.(store.get('sharpstep', null));
     setRung(settings.detail !== 'auto' ? 0 : pace ? pace.step : k === 'detail' ? (touchMode ? 1 : 0) : rung); syncToggles(); audio.unlock(); audio.click();
   }
   for (const b of document.querySelectorAll('.gfx')) b.addEventListener('click', () => nextChoice(b.dataset.gfx, b.dataset.gfx === 'sharp' ? SHARPS : SHADOWS));
@@ -684,7 +688,7 @@ async function boot() {
   window.addEventListener('beforeunload', () => { if (phase === 'playing' || phase === 'paused') saveRunState(); });
 
   function show(screen) {
-    document.body.classList.toggle('rush', !!world.round);
+    document.body.classList.toggle('rush', !!world.round); document.body.classList.toggle('paused', phase === 'paused');
     for (const id of ['menu', 'pause', 'done']) $(id).hidden = id !== screen;
     $('hud').hidden = !(phase === 'playing' || phase === 'paused');
     syncTouchUi(); tellGraphics();

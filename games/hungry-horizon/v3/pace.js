@@ -10,8 +10,8 @@ const SCREENS = [30, 60, 72, 75, 90, 120, 144, 165, 240]; // pictures a second
 export class Pace {
   // read and write keep one number on the device. slow: a device that says it is a small one.
   constructor({ read, write, slow = false }) {
-    this.write = write; const kept = read(); this.known = Number.isInteger(kept) && kept >= 0 && kept <= LAST;
-    this.step = this.known ? kept : slow ? 5 : FIRST; this.gaps = []; this.times = []; this.rounds = this.seen = 0; this.sure = false; this.was = true; this.hz = 60; this.every = 1; this.drawn = 0; this.top = 0; this.fell = []; if (this.known) this.held = kept; this.rest();
+    this.write = write; this.first = slow ? 5 : FIRST; const kept = read(); this.known = Number.isInteger(kept) && kept >= 0 && kept <= LAST;
+    this.step = this.known ? kept : this.first; this.gaps = []; this.times = []; this.rounds = this.seen = 0; this.sure = false; this.was = true; this.hz = 60; this.every = 1; this.drawn = 0; this.top = 0; this.fell = []; this.held = this.known ? kept : Infinity; this.rest(); // held: the step the device keeps; none yet counts as lower than all
   }
   rest() { this.late = this.very = this.calm = 0; this.wait = 3; }
   // Called for every picture the screen offers; says whether to draw this one. On a fast screen that this phone cannot fill, as many
@@ -50,8 +50,8 @@ export class Pace {
   // After lost graphics everything is made anew, and the first frames say nothing again.
   anew() { this.times = []; this.seen = 0; }
   keep(step) { this.step = this.held = step; this.write(step); }
-  // The player gives the choice back: it is looked at anew, from the step this device last held.
-  again(step) { this.known = Number.isInteger(step) && step >= 0 && step <= LAST; this.step = this.known ? step : FIRST; this.held = undefined; this.sure = false; this.rounds = this.top = 0; this.fell = []; this.anew(); this.rest(); }
+  // The player has changed a setting: the step is looked for anew, from the one this device keeps. What was too much before may not be now.
+  again(step) { this.known = Number.isInteger(step) && step >= 0 && step <= LAST; this.step = this.known ? step : this.first; this.held = this.known ? step : Infinity; this.sure = false; this.rounds = this.top = 0; this.fell = []; this.anew(); this.rest(); }
 
   // In play, every half second: frames per second. Returns a step to go to, or null.
   watch(fps) {

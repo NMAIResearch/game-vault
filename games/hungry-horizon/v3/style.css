@@ -115,6 +115,7 @@ body.calm #banner { animation: fade 2.4s ease-out forwards; }
 .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: radial-gradient(ellipse at center, rgba(27, 20, 48, 0.15), rgba(27, 20, 48, 0.55)); overflow-y: auto; }
 #pause { z-index: 3; } /* above the panels, the radar and the thumb pad: every button of the pause can be reached */
+body.paused #toast, body.paused #banner { visibility: hidden; } /* a message does not shine through the pause */
 .card { background: rgba(24, 17, 44, 0.86); border-radius: 22px; padding: 22px 24px; width: min(460px, 100%); text-align: center;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35); margin: auto; }
 h1 { margin: 0; font-size: clamp(42px, 11vw, 64px); font-weight: 900; letter-spacing: 1px; line-height: 1; }
@@ -284,3 +285,15 @@ body.calm #view { filter: brightness(0.45) saturate(1.1); }
 body.phone .pill { backdrop-filter: none; background: rgba(22, 16, 40, 0.70); }
 body.phone.calm #view { filter: none; }
 body.phone.calm #dim { display: block; }
+
+/* The pause on a phone: all of it in view, without scrolling. Upright its buttons are a little closer; sideways the graphics stand beside the rest. */
+@media (max-width: 440px) {
+  #pause .card { padding: 16px 12px; } #pause h2 { font-size: 26px; margin-bottom: 8px; }
+  #pause .toggles button { font-size: 13px; padding: 9px 10px; min-height: 44px; } #pause .graphics .sub { margin-top: 10px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #pause { padding: 8px; } #pause .card { width: min(800px, 100%); padding: 10px 16px; display: grid; grid-template-columns: 1.15fr 1fr; column-gap: 18px; align-items: center; }
+  #pause .card > * { grid-column: 1; } #pause .card > .graphics { grid-column: 2; grid-row: 1 / span 5; }
+  #pause h2 { font-size: 22px; margin: 0 0 4px; } #pause .big { margin: 2px 0 8px; } #pause .row { gap: 8px; margin-bottom: 2px; }
+  #pause .row button, #pause .toggles button { font-size: 13px; padding: 8px 10px; min-height: 44px; } #pause .toggles { margin-top: 6px; } #pause .song-line { margin-top: 4px; } #pause .graphics .sub { margin: 0; }
+}
