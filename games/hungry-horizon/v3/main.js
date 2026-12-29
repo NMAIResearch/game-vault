@@ -1048,9 +1048,9 @@ async function boot() {
     if (lost || renderer.gone) { last = now; return; } // nothing can be drawn, and nothing timed; the browser's notice may come a frame late
     if (pace && !pace.due(now, phase === 'menu')) return;
     while (nextPicture.length) nextPicture.shift()();
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    const gap = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, gap); last = now;
     t += dt;
-    fCount++; fTime += dt;
+    fCount++; fTime += pace ? Math.min(0.5, gap) : dt; // a phone's step goes by real time: the game's own runs slower below twenty pictures a second
     if (fTime >= 0.5) {
       fps = fCount / fTime; fCount = 0; fTime = 0;
       if (pace) {

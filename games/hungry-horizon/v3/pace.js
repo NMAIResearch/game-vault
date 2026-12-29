@@ -35,13 +35,13 @@ export class Pace {
 
   // In the menu: how long one whole frame took. Returns a step to go to, or null. It goes to the step the first look asks for,
   // looks once more there, and may then come down, but not up again. While the world is still being painted (settled is false) a
-  // frame says only whether this phone is far too slow; the first few, in which programs are made, say nothing.
+  // frame says only whether this phone is far too slow, or hopelessly; the first few, in which programs are made, say nothing.
   gauge(ms, settled = true) {
     if (this.sure || this.seen++ < 3) return null;
     this.times.push(ms); if (settled !== this.was) { this.times = [ms]; this.was = settled; }
     if (this.times.length < 4) return null;
     const best = Math.min(...this.times.slice(1)), here = this.step; this.times = []; this.ms = best; this.msAt = here;
-    if (!settled) { if (best < this.room * 4 || here > 3 || this.known) return null; this.step += 2; return this.step; }
+    if (!settled) { if (best < this.room * 4 || here > 3 || this.known) return null; this.step = best > this.room * 12 ? 5 : this.step + 2; return this.step; }
     this.even(); let to = LAST; for (let i = 0; i <= LAST; i++) if (best * COST[i] / COST[here] <= this.room * (i === 0 ? 0.45 : 1)) { to = i; break; }
     if (this.known && to < here) to = here - 1; // it once had to come down to this step: no more than one up in a visit
     if (this.rounds++ && to < here) to = here;
