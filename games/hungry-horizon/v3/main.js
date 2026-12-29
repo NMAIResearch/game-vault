@@ -391,7 +391,7 @@ async function boot() {
   // The three settings of the picture: Auto, and two more. What Auto had found is kept while the player tries something else.
   function nextChoice(k, words) {
     const all = ['auto', ...Object.keys(words)]; settings[k] = all[(all.indexOf(settings[k]) + 1) % all.length]; highest = 0; saveSettings();
-    if (pace && allAuto()) pace.again(store.get('sharpstep', null));
+    if (pace && allAuto()) pace.again?.(store.get('sharpstep', null));
     setRung(settings.detail !== 'auto' ? 0 : pace ? pace.step : k === 'detail' ? (touchMode ? 1 : 0) : rung); syncToggles(); audio.unlock(); audio.click();
   }
   for (const b of document.querySelectorAll('.gfx')) b.addEventListener('click', () => nextChoice(b.dataset.gfx, b.dataset.gfx === 'sharp' ? SHARPS : SHADOWS));
@@ -633,7 +633,7 @@ async function boot() {
     keys.clear();
     endTouch();
     renderer.setWorld(world); onceShown = null; awaitLook();
-    pace?.again(null); renderer.setLook(look); setRung(pace ? pace.step : touchMode ? 1 : 0);
+    pace?.again?.(null); renderer.setLook(look); setRung(pace ? pace.step : touchMode ? 1 : 0);
     renderer.rv = world.hole.r;
     renderer.dist = renderer.viewDistance(world.hole.r);
     phase = 'menu';
