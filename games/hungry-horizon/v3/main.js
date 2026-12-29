@@ -54,7 +54,7 @@ async function boot() {
   if (legacyDowntownClear) store.set('cleared.downtown', true);
   // Calm view: slower turns and zooms, and a softer picture, so that scenery rushing past flickers less (style.css). It starts on
   // for players whose device asks for reduced motion.
-  const FRESH = { music: true, sfx: true, calm: Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches), detail: 'auto' };
+  const FRESH = { music: true, sfx: true, calm: Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches), detail: 'auto', sharp: 'auto', shadows: 'auto' };
   const settings = Object.assign({ ...FRESH }, store.get('settings', {}));
   // The version before stored Calm view as off without being asked, so a device's wish counts until it is switched here.
   if (FRESH.calm && !store.get('calmchosen', false)) settings.calm = true;
@@ -166,17 +166,48 @@ async function boot() {
   document.body.classList.toggle('calm', settings.calm);
 
   let t = 0, last = performance.now();
-  // The picture steps down to suit the device: resolution first, then shadow detail, then painted shadows.
+  // The picture steps down to suit the device. On a computer: resolution first, then shadow detail, then painted shadows. On a phone
+  // the sharpness goes last (pace.js).
   const RUNGS = phone ? STEPS : [[2, 2], [2, 1.5], [1, 1.25], [1, 1], [0, 1], [0, 0.8], [0, 0.65]];
   const slow = (navigator?.hardwareConcurrency || 8) <= 4 || (navigator?.deviceMemory || 8) <= 3;
-  // A phone finds its step in the menu, before play, and keeps it for the next visit (pace.js).
-  const pace = phone ? new Pace({ read: () => store.get('step', null), write: n => { if (settings.detail === 'auto') store.set('step', n); }, slow }) : null;
+  // A phone finds its step in the menu, before play, and keeps it for the next visit (pace.js), under a name of its own: the steps
+  // of the versions before meant other pictures.
+  const allAuto = () => ['detail', 'sharp', 'shadows'].every(k => (settings[k] || 'auto') === 'auto');
+  const pace = phone ? new Pace({ read: () => store.get('sharpstep', null), write: n => { if (allAuto()) store.set('sharpstep', n); }, slow }) : null;
   let rung = pace ? pace.step : touchMode ? (slow ? 3 : 1) : 0, highest = 0;
   function setRung(i) {
-    const [lo, hi] = { full: [0, 1], light: [4, 6] }[settings.detail] || [0, 6];
+    const [lo, hi] = { full: [0, 1], light: [phone ? 6 : 4, 6] }[settings.detail] || [0, 6];
     rung = Math.max(lo, Math.min(hi, i));
-    if (changes(map.id)) { renderer.setDetail(RUNGS[rung][0]); if (!forcedPR) renderer.setPixelRatio(RUNGS[rung][1]); }
+    if (changes(map.id)) {
+      const [detail, points, lean] = picture(); renderer.free = settings.shadows !== 'auto'; renderer.setPlain?.(lean, lean && settings.shadows !== 'on');
+      renderer.setDetail(detail); if (!forcedPR) renderer.setPixelRatio(points);
+    }
+    tellGraphics();
   }
+  // What is drawn: the step, and over it what the player has chosen.
+  function picture() {
+    let [detail, points, lean = 0] = RUNGS[rung];
+    if (settings.shadows === 'on') detail = Math.max(1, detail); else if (settings.shadows === 'off') detail = 0;
+    if (phone && settings.sharp === 'sharp') points = 3; else if (phone && settings.sharp === 'smooth') points = 1;
+    return [detail, points, lean];
+  }
+  // The buttons say what Auto has chosen, and a line below them says why.
+  function tellGraphics() {
+    const [detail, points] = RUNGS[rung], share = points / Math.min(2, window.devicePixelRatio || 1);
+    const auto = { sharp: share > 0.95 ? 'high' : share > 0.7 ? 'medium' : 'low', shadows: detail ? 'on' : 'off', detail: rung < 2 ? 'full' : rung < 4 ? 'medium' : 'light' };
+    const label = (k, name, words) => { const text = `${name}: ${settings[k] && settings[k] !== 'auto' && words[settings[k]] || `Auto (${auto[k]})`}`; for (const b of document.querySelectorAll(k === 'detail' ? '.tog[data-set="detail"]' : `.gfx[data-gfx="${k}"]`)) { if (b.textContent !== text) b.textContent = text; b.hidden = k === 'sharp' && !phone; } };
+    label('sharp', 'Sharpness', SHARPS); label('shadows', 'Shadows', SHADOWS); label('detail', 'Detail', DETAILS);
+    const device = phone ? 'phone' : 'computer', why = !allAuto() ? `Your choices stay as they are. What stands on Auto follows what this ${device} can hold.`
+      : pace && !pace.sure ? `Auto is finding out what this ${device} can hold.`
+      : rung < 2 ? `Auto shows the full picture, because this ${device} keeps up.`
+      : !phone ? 'Auto shows a lighter picture, so that the game runs evenly.'
+      : rung === 2 ? 'Auto leaves out small shadows, so that the game runs evenly.'
+      : rung === 3 ? 'Auto leaves out real shadows, so that the game runs evenly.'
+      : rung < 6 ? 'Auto leaves out real shadows and some sharpness, so that the game runs evenly.'
+      : 'Auto shows the lightest picture. If the game still stutters, choose Sharpness: Smooth.';
+    for (const el of document.querySelectorAll('.gfx-why')) if (el.textContent !== why) el.textContent = why;
+  }
+  const DETAILS = { full: 'Full', light: 'Light' }, SHARPS = { sharp: 'Sharp', smooth: 'Smooth' }, SHADOWS = { on: 'On', off: 'Off' }; // beside Auto
   setRung(rung);
   let fps = 60, fCount = 0, fTime = 0, perfWindow = [], prHold = 0;
 
@@ -348,19 +379,25 @@ async function boot() {
   // ---------------------------------------------------------------- settings and menu
   function saveSettings() { store.set('settings', settings); }
   const TOG_TEXT = { music: 'Music', sfx: 'Sounds', calm: 'Calm view', detail: 'Detail' };
-  const DETAILS = { auto: 'Auto', full: 'Full', light: 'Light' };
   function syncToggles() {
     for (const b of document.querySelectorAll('.tog')) {
       const k = b.dataset.set;
-      if (k === 'detail') { b.textContent = `${TOG_TEXT[k]}: ${DETAILS[settings[k]] || 'Auto'}`; continue; }
+      if (k === 'detail') continue; // tellGraphics
       b.textContent = `${TOG_TEXT[k]}: ${settings[k] ? 'On' : 'Off'}`;
       b.setAttribute('aria-pressed', String(!!settings[k]));
     }
-    syncSong();
+    tellGraphics(); syncSong();
   }
+  // The three settings of the picture: Auto, and two more. What Auto had found is kept while the player tries something else.
+  function nextChoice(k, words) {
+    const all = ['auto', ...Object.keys(words)]; settings[k] = all[(all.indexOf(settings[k]) + 1) % all.length]; highest = 0; saveSettings();
+    if (pace && allAuto()) pace.again(store.get('sharpstep', null));
+    setRung(settings.detail !== 'auto' ? 0 : pace ? pace.step : k === 'detail' ? (touchMode ? 1 : 0) : rung); syncToggles(); audio.unlock(); audio.click();
+  }
+  for (const b of document.querySelectorAll('.gfx')) b.addEventListener('click', () => nextChoice(b.dataset.gfx, b.dataset.gfx === 'sharp' ? SHARPS : SHADOWS));
   for (const b of document.querySelectorAll('.tog')) b.addEventListener('click', () => {
     const k = b.dataset.set;
-    if (k === 'detail') { const all = Object.keys(DETAILS); settings.detail = all[(all.indexOf(settings.detail) + 1) % all.length]; highest = 0; saveSettings(); syncToggles(); setRung(settings.detail !== 'auto' ? 0 : pace ? pace.step : touchMode ? 1 : 0); audio.unlock(); audio.click(); return; }
+    if (k === 'detail') { nextChoice(k, DETAILS); return; }
     settings[k] = !settings[k]; saveSettings(); syncToggles();
     if (k === 'music') audio.setMusic(settings.music);
     audio.unlock();
@@ -596,7 +633,7 @@ async function boot() {
     keys.clear();
     endTouch();
     renderer.setWorld(world); onceShown = null; awaitLook();
-    renderer.setLook(look); setRung(pace ? pace.step : touchMode ? 1 : 0);
+    pace?.again(null); renderer.setLook(look); setRung(pace ? pace.step : touchMode ? 1 : 0);
     renderer.rv = world.hole.r;
     renderer.dist = renderer.viewDistance(world.hole.r);
     phase = 'menu';
@@ -1041,7 +1078,7 @@ async function boot() {
     // In the menu a phone times a few whole frames, once the world has been painted, and goes to the step it can hold.
     const gauging = pace && !pace.sure && phase === 'menu' && !forcedPR && !renderer.idle && settings.detail === 'auto', began = gauging ? performance.now() : 0;
     renderer.hold = gauging; renderer.frame(dt, t, phase === 'menu' ? 'menu' : 'play');
-    if (gauging) { renderer.finish(); const to = pace.gauge(performance.now() - began, renderer.settled); if (to !== null) setRung(to); }
+    if (gauging) { renderer.finish(); const to = pace.gauge(performance.now() - began, renderer.settled); if (to !== null) setRung(to); else if (pace.sure) tellGraphics(); }
     else if (pace?.sure && phase === 'menu' && !renderer.idle) renderer.readyForLight();
     if (phase === 'playing' || phase === 'paused') updateHud();
     updateHint(dt);
@@ -1066,7 +1103,8 @@ async function boot() {
     get seed() { return seed; },
     get map() { return map.id; },
     get pixelRatio() { return renderer.pr; },
-    get detail() { return RUNGS[rung].slice(); },
+    get detail() { return RUNGS[rung].slice(0, 2); },
+    get picture() { return { step: rung, drawn: picture(), found: !pace || pace.sure }; },
     get town() { return changes(map.id) ? placeInfo(map.id, seed) : null; },
     get curios() { return curios.slice(); },
     get looks() { return owned.slice(); },

@@ -96,6 +96,8 @@ export class TownLook {
     this.group.add(this.ground, this.sea);
   }
   drop() { for (const m of [this.ground, this.sea]) if (m) { this.group.remove(m); m.geometry.dispose(); m.material.dispose(); } this.ground = this.sea = null; }
+  // Motes keep their size on the screen when more or fewer points are drawn.
+  dots() { const mo = this.sky?.motes; if (mo) this.moteU.uSize.value = mo.size * this.gl.getPixelRatio(); }
   leave() { this.drop(); this.group.visible = false; this.gl.shadowMap.enabled = false; this.gl.toneMapping = THREE.NoToneMapping; this.gl.toneMappingExposure = 1; }
 
   // The shadow box grows in steps and moves by whole texels, so shadow edges do not crawl as you move.

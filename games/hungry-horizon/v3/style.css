@@ -134,6 +134,9 @@ h2 { margin: 0 0 12px; font-size: 30px; font-weight: 900; }
 .toggles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
 .tog[aria-pressed="false"], .next-song:disabled { opacity: 0.6; }
 .next-song:disabled { cursor: default; }
+.graphics .sub { margin: 14px 0 0; } .graphics .toggles { margin-top: 6px; }
+.gfx, .graphics .tog { min-height: 44px; padding: 10px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); font-weight: 700; }
+.gfx-why { margin: 8px 0 0; font-size: 13px; line-height: 18px; color: #eee1f5; } .gfx-why:empty { display: none; }
 .song-line { margin: 8px 0 0; font-size: 13px; color: #ffd9b0; } .song-line:empty { display: none; }
 #best-line { font-weight: 700; margin-bottom: 8px; }
 .sub { font-weight: 800; margin: 10px 0 6px; }
@@ -225,7 +228,7 @@ button:focus-visible { outline: 3px solid #ffe08a; outline-offset: 3px; }
   #menu { padding: 10px; }.menu-card { padding: 16px 12px; }
   .map-choice { gap: 6px; padding: 6px; min-height: 72px; }
   .map-info strong { font-size: 12px; }.map-info small { font-size: 10px; }
-  .menu-card .tog, .menu-card .next-song { padding: 9px 10px; font-size: 12px; }
+  .menu-card .tog, .menu-card .next-song, .menu-card .gfx { padding: 9px 10px; font-size: 12px; }
   #toast { white-space: normal; width: max-content; max-width: 92vw; text-align: center; }
 }
 @media (max-height: 480px) and (orientation: landscape) {

@@ -45,8 +45,9 @@ export class Makes {
     while (this.jobs.length) { const [i, n] = this.jobs.shift(); if (!this.forms.has(i * 16 + n)) { this.form(i, n); return; } }
   }
   // idle: nothing is being timed, and nobody plays.
-  pick(dist, h, pr, half, idle) {
-    const css = h / (2 * Math.tan(half)), f = css * pr; let first = false, room = 2; // in one frame no more than two change, since each sends its shape to the graphics chip
+  // lean: shapes one make plainer than the screen could show. bigShade: only what is large on the screen casts a real shadow.
+  pick(dist, h, pr, half, idle, lean = 0, bigShade = 0) {
+    const css = h / (2 * Math.tan(half)), f = css * pr * (lean ? 1 / STEP : 1); let first = false, room = 2; // in one frame no more than two change, since each sends its shape to the graphics chip
     this.sets.forEach((s, i) => {
       if (!s.mesh.visible || (!s.mesh.count && s.n >= 0)) return;
       const tall = TYPES[i].h, px = f / Math.max(dist * 0.3, dist * 0.9 - tall * 0.9); let n = Math.max(0, Math.min(LAST, Math.floor(Math.log(TOP / px) / Math.log(STEP))));
@@ -54,7 +55,7 @@ export class Makes {
         if (s.n < 0) first = true; else while (n > 0 && !this.forms.has(i * 16 + n) && n !== s.n) n--; // while a make is being cut, the next finer one that is there
         if (n !== s.n && (s.n < 0 || (room > 0 && this.forms.has(i * 16 + n)))) { if (s.n >= 0) room--; s.n = n; s.wear(this.form(i, n)); s.mesh.material = this.look.matFor(s.form.userData.surface); }
       }
-      const g = s.mesh.geometry, u = g.userData; s.mesh.castShadow = tall * css / dist > 22; if (u.main) { s.show = u.cuts ? Math.min(u.main, upTo(u.cuts, 1.1 * dist / css)) : u.main; g.setDrawRange(0, s.show); }
+      const g = s.mesh.geometry, u = g.userData; s.mesh.castShadow = tall * css / dist > (bigShade ? 48 : 22); if (u.main) { s.show = u.cuts ? Math.min(u.main, upTo(u.cuts, 1.1 * dist / css)) : u.main; g.setDrawRange(0, s.show); }
     });
     if (idle && !first) this.ahead();
   }

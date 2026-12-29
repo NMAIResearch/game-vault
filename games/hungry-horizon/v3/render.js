@@ -230,8 +230,8 @@ export class Renderer {
     this.canvas = canvas; this.phone = phone;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.gl.setClearColor(0xbfe6ff);
-    this.maxPR = Math.min(window.devicePixelRatio || 1, 2);
-    this.pr = this.maxPR;
+    this.maxPR = Math.min(window.devicePixelRatio || 1, phone ? 3 : 2); // a phone goes above 2 only when its player asks for it
+    this.pr = Math.min(this.maxPR, 2); this.plain = this.bigShade = 0;
     this.gl.setPixelRatio(this.pr);
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xbfe6ff);
@@ -350,12 +350,15 @@ export class Renderer {
   // Detail 0 to 2. The lightest keeps the same shapes and colours and swaps real shadows for soft painted ones.
   setDetail(i) {
     this.detail = Math.max(0, Math.min(2, i)); if (!this.phone) this.townLook.setLevel(this.detail); else if (this.detail || !this.town || this.view?.menu !== false) { if (this.town && this.view?.menu === false && !this.real) this.real = 0.01; else this.real = this.detail ? 1 : 0; this.townLook.setLevel(this.detail); }
-    if (this.town) this.setPixelRatio(Math.min(this.pr, DETAIL[this.detail].pr));
+    if (this.town) this.setPixelRatio(Math.min(this.pr, this.prCap));
     this.painted();
   }
   /** True as soon as the graphics are away. The browser's own notice comes later, and a picture drawn in between would fail. */
   get gone() { return this.gl.getContext().isContextLost(); }
-  get prCap() { return this.town ? Math.min(this.maxPR, DETAIL[this.detail].pr) : this.maxPR; }
+  // On a computer a lighter detail also draws fewer points, unless the player has chosen the shadows. On a phone the two are separate steps.
+  get prCap() { return this.town && !this.phone && !this.free ? Math.min(this.maxPR, DETAIL[this.detail].pr) : this.maxPR; }
+  // Phones: plainer shapes, and real shadows from large things only.
+  setPlain(shapes, bigShade) { this.plain = shapes; this.bigShade = bigShade; }
   // Phones: when a step takes the real shadows away or brings them back in play, they fade within a second while the painted ones
   // take over, so that nothing jumps.
   fade(dt) {
@@ -621,7 +624,7 @@ export class Renderer {
   frame(dt, t, mode) {
     const w = this.world, h = w.hole; if (this.townLook.kept) this.townLook.kept.hold = this.hold;
     if (this.idle) return;
-    if (this.newSize) { this.newSize = false; this.gl.setPixelRatio(this.pr); this.gl.setSize(this.w, this.h, false); }
+    if (this.newSize) { this.newSize = false; this.gl.setPixelRatio(this.pr); this.gl.setSize(this.w, this.h, false); if (this.town) this.townLook.dots?.(); }
     timeU.value = t;
     // Visual radius eases quickly so growth is felt, not snapped.
     this.rv += (h.r - this.rv) * (1 - Math.exp(-dt * 7));
@@ -681,7 +684,7 @@ export class Renderer {
     if (this.town) {
       // From high up, small things in the new worlds keep their painted shadow, skip the real one, and drop parts thinner than a pixel.
       if (this.phone) { this.fade(dt); if (this.tick < 3) { this.shockMesh.visible = this.tick < 2; this.shockMesh.material.opacity = 0; } } // the ring of a new size is made ready unseen
-      if (this.makes) { this.makes.pick(this.dist, this.h, this.pr, THREE.MathUtils.degToRad(this.camera.fov) / 2, mode === 'menu' && !this.hold); this.gl.shadowMap.needsUpdate = this.tick++ % 2 === 0 || !this.townLook.sun.shadow.map; } // a shadow picture made anew is drawn at once
+      if (this.makes) { this.makes.pick(this.dist, this.h, this.pr, THREE.MathUtils.degToRad(this.camera.fov) / 2, mode === 'menu' && !this.hold, this.plain, this.bigShade); this.gl.shadowMap.needsUpdate = this.tick++ % 2 === 0 || !this.townLook.sun.shadow.map; } // a shadow picture made anew is drawn at once
       else if (this.style) { const px = this.h / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / this.dist; this.sets.forEach((s, i) => { s.mesh.castShadow = TYPES[i].h * px > 22; const g = s.mesh.geometry; if (g.userData.cuts && s.mesh.count) g.setDrawRange(0, upTo(g.userData.cuts, 1.1 / px)); }); }
       // three.js uploads moved things in the shadow pass. Counting a frame here makes it check again in the main pass, so
       // nothing is drawn from an old position when a shadow is switched off.

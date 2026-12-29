@@ -16,7 +16,8 @@ const FULL = 1.1;          // a new picture is this much coarser than the middle
 const VN = `float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); vec4 x = fract(vec2(i.x, i.x + 1.) * .1031).xyxy, y = fract(vec2(i.y, i.y + 1.) * .1031).xxyy, d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33), h = fract((x + y + 2. * d) * (x + d)); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }`;
 export const quickNoise = glsl => glsl.replace(/float vn\(vec2 p\)\{.*\}(?=\n)/, VN);
 
-// One soft look at the shadow picture instead of seventeen: the four nearest points, blended.
+// A soft look at the shadow picture instead of seventeen: nine points of it, blended over two of its pixels, so that no edge shows its steps.
+// Five of them decide for nearly all of the screen, where all is lit or all is dark; the other four are asked only along an edge.
 const SHADOW = `#ifdef USE_SHADOWMAP
 #if NUM_DIR_LIGHT_SHADOWS > 0
   uniform sampler2D directionalShadowMap[NUM_DIR_LIGHT_SHADOWS]; varying vec4 vDirectionalShadowCoord[NUM_DIR_LIGHT_SHADOWS];
@@ -26,9 +27,12 @@ const SHADOW = `#ifdef USE_SHADOWMAP
 float lit4(sampler2D m, vec2 uv, float z){ return step(z, unpackRGBAToDepth(texture2D(m, uv))); }
 float getShadow(sampler2D m, vec2 size, float strength, float bias, float radius, vec4 c){
   c.xyz /= c.w; c.z += bias; if (c.x < 0. || c.x > 1. || c.y < 0. || c.y > 1. || c.z > 1.) return 1.;
-  vec2 g = c.xy * size - .5, f = fract(g), t = 1. / size, a = (floor(g) + .5) * t;
-  float s = mix(mix(lit4(m, a, c.z), lit4(m, a + vec2(t.x, 0.), c.z), f.x), mix(lit4(m, a + vec2(0., t.y), c.z), lit4(m, a + t, c.z), f.x), f.y);
-  return mix(1., s, strength); }
+  vec2 g = c.xy * size, f = fract(g), t = 1. / size, a = (floor(g) + .5) * t;
+  float o = lit4(m, a, c.z), k0 = lit4(m, a - t, c.z), k1 = lit4(m, a + vec2(t.x, -t.y), c.z), k2 = lit4(m, a + vec2(-t.x, t.y), c.z), k3 = lit4(m, a + t, c.z), n = o + k0 + k1 + k2 + k3;
+  if (n < .5) return 1. - strength; if (n > 4.5) return 1.;
+  float e0 = lit4(m, a - vec2(0., t.y), c.z), e1 = lit4(m, a - vec2(t.x, 0.), c.z), e2 = lit4(m, a + vec2(t.x, 0.), c.z), e3 = lit4(m, a + vec2(0., t.y), c.z);
+  vec2 l = .5 * (1. - f), r = .5 * f;
+  return mix(1., l.y * (l.x * k0 + .5 * e0 + r.x * k1) + .5 * (l.x * e1 + .5 * o + r.x * e2) + r.y * (l.x * k2 + .5 * e3 + r.x * k3), strength); }
 #endif`;
 export const quickShadow = glsl => glsl.replace('#include <shadowmap_pars_fragment>', SHADOW);
 
@@ -64,6 +68,10 @@ function surveyor(mat, key) {
     fragmentShader: `layout(location = 0) out vec4 o0;\n${g}
       void main(){ float live = 0.; for (int k = 0; k < 9; k++) { vec2 p = (gl_FragCoord.xy + (vec2(float(k % 3), float(k / 3)) - 1.) / 3. - ${CELLS / 2}.) * ${CELL}.; vec4 a = vec4(0.); ${town ? '' : 'vec3 e = vec3(0.);'} for (int i = 0; i < 3; i++) { gT = float(i) * 5.; ${reset} gW = 0.; vec4 b = ground(p, .5); if (b.a > 1.5 || gW > 5.) live = 1.; if (i == 0) { a = b; ${town ? '' : 'e = gE;'} } vec3 d = abs(b.rgb - a.rgb); if (max(max(d.x, d.y), d.z) > .025) live = 1.; ${town ? '' : 'd = abs(gE - e); if (max(max(d.x, d.y), d.z) > .07) live = 1.;'} } } o0 = vec4(live, 1., 0., 1.); }` });
 }
+// Where two kinds of ground meet, or a line is drawn, the colour of one painted pixel is the mean of four places in it. Otherwise the
+// curves of a square or a shore show steps, and larger ones than the screen's own, since the picture is coarser than the screen.
+const looks = reset => `vec2 px = uTileM / ${TILE}. * .25; vec3 c1, c2, c3, c0 = a.rgb; ${reset} c1 = ground(vP + px * vec2(1., -.4), uFw).rgb; vec3 far_ = max(abs(c1 - c0), fwidth(c0));
+        if (max(max(far_.x, far_.y), far_.z) > .012) { ${reset} c2 = ground(vP + px * vec2(-1., .4), uFw).rgb; ${reset} c3 = ground(vP + px * vec2(.4, 1.), uFw).rgb; ${reset} smooth_ = .25 * (c1 + c2 + c3 + ground(vP - px * vec2(.4, 1.), uFw).rgb); }`;
 function painter(mat, key) {
   const { head, uniforms } = source(mat), town = key === 'town'; let g = steady(head); for (const [from, to] of OVER[key]?.out || []) { if (!g.includes(from)) return null; g = g.replace(from, to); }
   const reset = town ? '' : 'gN = vec3(0., 1., 0.); gE = vec3(0.);', glow = GLOWS.has(key);
@@ -71,12 +79,13 @@ function painter(mat, key) {
     uniforms: { ...uniforms, uTileM: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2() }, uFw: { value: 1 } },
     vertexShader: 'attribute vec4 aTile; attribute float aBare; uniform vec2 uTileM, uGrid; varying vec2 vP; varying float vBare; void main(){ vP = (aTile.zw + position.xy) * uTileM; vBare = aBare; gl_Position = vec4((aTile.xy + position.xy) / uGrid * 2. - 1., 0., 1.); }',
     fragmentShader: `layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; ${glow ? 'layout(location = 2) out vec4 o2;' : ''}
-      varying vec2 vP; varying float vBare; uniform float uFw;\n${g}
+      varying vec2 vP; varying float vBare; uniform float uFw; uniform vec2 uTileM;\n${g}
       void main(){
         if (vBare > .5) { o0 = vec4(.5, .5, .5, 1.); o1 = vec4(.5, .5, .5, 0.); ${glow ? 'o2 = vec4(0.);' : ''} return; }
         vec4 a = ground(vP, uFw); float live = max(step(1.5, a.a), step(5., gW)), w = gW > 5. ? 0. : gW; ${town ? 'vec3 n = vec3(0., 1., 0.);' : 'vec3 n = gN, e = gE;'}
+        vec3 smooth_ = a.rgb; ${looks(reset)}
         ${STILL.has(key) ? '' : `for (int i = 1; i < 3; i++) { gT = float(i) * 5.; ${reset} vec4 b = ground(vP, uFw); vec3 d = abs(b.rgb - a.rgb); live = max(live, max(step(1.5, b.a), step(.03, max(max(d.x, d.y), d.z)))); ${town ? '' : 'd = abs(gE - e); live = max(live, step(.08, max(max(d.x, d.y), d.z)));'} }`}
-        o0 = vec4(clamp(a.rgb, 0., 1.) * pow(.93 + .14 * vn(vP * .045), .454545), live);
+        o0 = vec4(clamp(smooth_, 0., 1.) * pow(.93 + .14 * vn(vP * .045), .454545), live);
         o1 = vec4(n.xz * .5 + .5, w, min(a.a, 1.3) / 1.3); ${glow ? 'o2 = vec4(sqrt(clamp(e * .5, 0., 1.)), 1.);' : ''}
       }` });
 }
