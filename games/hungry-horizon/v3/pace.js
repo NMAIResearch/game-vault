@@ -31,7 +31,7 @@ export class Pace {
   even() { this.every = this.hz > 100 && !(this.ms < 5.5) ? Math.max(2, Math.round(this.hz / 60)) : 1; }
   get rate() { return Math.min(this.hz / this.every, 120); }
   get need() { return Math.min(this.rate, 60); } // sixty a second are enough: a screen that offers 90 does not have to be filled at the price of a coarse picture
-  get room() { return 1000 / 60; } // milliseconds one frame may take, script and drawing one after the other
+  get room() { return 950 / 60; } // milliseconds one frame may take, script and drawing one after the other
 
   // In the menu: how long one whole frame took. Returns a step to go to, or null. It goes to the step the first look asks for,
   // looks once more there, and may then come down, but not up again. While the world is still being painted (settled is false) a
@@ -57,7 +57,8 @@ export class Pace {
   watch(fps) {
     if (this.wait > 0) { this.wait--; return null; }
     if (this.hz > 100 && this.every === 1 && fps > 55 && fps < this.hz * 0.85) { this.ms = Infinity; this.even(); this.rest(); return null; } // not all of a fast screen's pictures: sixty even ones do
-    const part = fps / this.need; this.late = part < 0.85 ? this.late + 1 : 0; this.very = part < 0.6 ? this.very + 1 : 0; this.calm = part < 0.85 ? 0 : part > 0.93 ? this.calm + 1 : this.calm;
+    const part = fps / this.need; this.late = part < 0.85 ? this.late + 1 : 0; this.very = part < 0.45 ? this.very + 1 : 0; this.calm = part < 0.85 ? 0 : part > 0.93 ? this.calm + 1 : this.calm;
+    // A frame that only just comes too late already halves the rate, so far off means less than that: only then two steps at once.
     // Two late half seconds are enough to give up shadows or shapes. Fewer points are drawn only after four, so that one hitch does not cost the sharpness.
     const next = Math.min(LAST, this.step + (this.very >= 2 ? 2 : 1));
     if (this.step < LAST && this.late >= (STEPS[next][1] < STEPS[this.step][1] ? 4 : 2)) {
