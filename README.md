@@ -2,10 +2,10 @@
 
 **Games made with AI. Pick one and play it in your browser: no installs, no accounts, no tracking.**
 
-It is a community home: made a game by describing what you want to an AI? Send it in, whether it took one prompt or months of work. A game you send in can be up to 20 MB. A bigger one, or one made with an engine such as Unreal, Unity or Godot, gets a card that links to its own page.
+It is a place to deposit a browser game you made with AI so that anyone can play it somewhere safe, whether it took one prompt or months of work. Deposited games are free in full and hosted right here, up to 20 MB.
 
 🎮 **Play:** every game on the shelf runs right in your browser.
-📤 **Share:** built something with Claude (or another model)? Submit it with a game submission issue on GitHub, or send a pull request.
+📤 **Deposit:** built a browser game with Claude (or another model)? Deposit it with a game submission issue on GitHub, or send a pull request.
 💬 **Rate and discuss:** most games have their own discussion thread for reactions, ratings, and feedback to the creator. No GitHub account? Each game's card and rating page links to the site's [feedback page](https://nmairesearch.com/feedback/).
 
 ## Not a coder? Me neither
@@ -49,33 +49,21 @@ The site and NMAI Research's own games are made with AI assistance: Claude Opus 
 
 ## 📤 Submit your game
 
-Three ways to be in the vault:
+The Game Vault is a place to deposit a browser game you made so that anyone can play it somewhere safe. A guest's game is deposited in the vault itself or it is not listed: no external cards, no paid demos and no downloadable programs from guests.
 
-### Open games (the default)
-Your game's source lives in this repo, free for anyone to play and learn from.
-
-1. Your game should be a **self-contained browser game**: ideally a single `index.html` (inline JS/CSS), or a small folder with no build step and no external network calls, at most **20 MB** with all its files.
+**How to deposit a game:**
+1. Pack it as a **self-contained browser game**: ideally a single `index.html` (inline JS/CSS), or a small folder with readable source and no build step, at most **20 MB** unpacked with all its files.
 2. **Open a [game submission issue](../../issues/new/choose)** with your game attached or linked, or send a pull request adding `games/<your-game-name>/index.html`.
-3. Include the game's name, a one-line description of its vibe, the name to credit, and which AI helped you build it. Your credit is shown at the foot of the game's card. The card also says where the game runs, and a game that plays well on a phone gets a phone mark, which visitors can filter by.
-4. The curator plays everything before it's merged. If it runs and it's yours, it's in.
+3. Include the game's name, a one-line description of its vibe, the name to credit, and which AI helped you build it. Your name stays on the card, and a game that plays well on a phone gets a phone mark, which visitors can filter by.
+4. The curator reviews submissions and plays each game before deciding to list it.
 
-### Engine games and bigger games (Unreal, Unity, Godot and others)
-Made your game with Unreal, Unity, Godot or another engine, or is it bigger than 20 MB with all its files? It is just as welcome. It cannot be hosted inside the vault, so it gets a **card that links to your own page** (itch.io, Steam or your own site), where people download it or play it.
+NMAI Research's own bigger games may still carry links to their free downloads beside their browser editions.
 
-1. **Open a [game submission issue](../../issues/new/choose)** with the link to the game's page, and say where it runs: Windows, Linux, macOS, or in the browser on your page.
-2. Give the same details as for an open game: name, vibe, credit, and which AI helped you build it.
-3. The card names where the game runs and says that it is hosted by its maker. The vault holds the card only: it does not hold or scan the download, so the curator tries the game from your page before it is listed.
-4. A paid engine game is welcome too, as long as your page has a free demo: it is listed this way, with the card linking to your page.
-
-### Creator listings (paid games)
-Built a browser game you want to charge for? Submit a **playable demo** for the vault (at most 20 MB) plus a link to the full version on [itch.io](https://itch.io) (or your own page). The vault is your discovery layer; payment happens entirely on your side, and NMAI Research never touches the money. The demo has to be a complete game on its own, the card carries one link to the full version, and the curator may decline a listing.
-
-**Submission rules (every listing):**
+**Deposit rules:**
+- ✅ Free in full, hosted in the vault itself and playable in the browser with readable source (at most 20 MB): no installs, no ads, no tracking, no purchases, no telemetry, no accounts and no calls to other servers.
 - ✅ All assets (art, music, code) are yours, AI-generated by you, or properly licensed; you confirm this on submission.
-- ✅ A game hosted in the vault plays in the browser and is self-contained: no installs, no accounts, no tracking, no external network calls.
-- ✅ A game linked from the vault lives on your own page, says where it runs, and has something to play without paying: the game itself or a free demo.
 - ❌ No malware, no crypto-miners, no data collection. Submissions are reviewed before they are listed.
-- ❌ No gambling and no crypto products: no real-money betting, no paid random draws (loot boxes, card packs or gacha bought with money or tokens), and no game whose full version runs on tradable tokens, NFTs or cryptocurrency payments. This covers the game a creator listing links to as well as the demo.
+- ❌ No gambling and no crypto products: no real-money betting, no paid random draws (loot boxes, card packs or gacha bought with money or tokens), and no game built around tradable tokens, NFTs or cryptocurrency payments.
 
 ---
 
@@ -91,4 +79,4 @@ Serve the folder with any static web server, for example `python3 -m http.server
 
 ## 📜 License
 
-Site code: [MIT](LICENSE). Open games: MIT unless the game's folder says otherwise. Creator-listing demos remain the property of their creators, listed here only with permission.
+Site code: [MIT](LICENSE). Deposited games: MIT unless the game's folder says otherwise; a game deposited under its maker's own terms remains the property of its maker, hosted here with permission.
