@@ -47,18 +47,6 @@
     "full_version_url": "https://eheimiss.itch.io/afterchime"
   },
   {
-    "id": "tuck-in",
-    "title": "Tuck In!",
-    "vibe": "a bed full of sleepy animals, a tray of mismatched blankets and one rule: cover each animal exactly once",
-    "vibe_hu": "egy ágy tele álmos állatokkal, egy tálca felemás takaró és egyetlen szabály: minden állatot pontosan egyszer takarjon be",
-    "tags": ["puzzle", "calm"],
-    "platform": "browser-elsewhere",
-    "phone": true,
-    "made_by": "Room For Two Studio",
-    "built_with": "OpenAI ImageGen, OpenAI Sound",
-    "external_url": "https://room-for-two-studio.vercel.app/tuck-in"
-  },
-  {
     "id": "fact-checkmate",
     "title": "Fact Checkmate",
     "languages": ["en", "hu"],
