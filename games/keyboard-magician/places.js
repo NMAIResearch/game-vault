@@ -1112,6 +1112,335 @@ void scene1(vec2 p) {
 }
 void paint(vec2 p) { scene1(p); if (has == 2.0) has = dot(L, vec3(1.0)) > 0.0 ? 1.0 : 0.0; glow(); }`, air: SEEN + `
 vec3 air(vec2 p) { float d = (uHor - p.y) / uZoom; return d < 0.0 ? lit(p) : sea(p, d, 0.80); }` },
+    /* ---------- a cantilevered iron span above a misty gorge ---------- */
+    gorge: { motes: { n: 32, drift: [0.005, 0.003, 0.020, 7], a: [1.0, 0.78, 0.44], b: [0.62, 0.90, 0.96], band: [0.10, 0.75], wake: 0.7, bright: 0.34 }, paint: NEWER + `
+void scene1(vec2 p) {
+  float z = uZoom, X = p.x / z, y = (p.y - uHor) / z, e = 0.5 * uRes.x / uRes.y / z, ax = abs(X); vec2 q = vec2(X, y);
+  if (y < 0.0) { kind = 0.0; Q = uLow * 0.14; return; }
+  // Twin cantilevered truss arms reaching out from both cliffs above the gorge.
+  float deck = 0.255, pier = min(0.540, e - 0.130), tip = 0.058, reach = max(0.08, pier - tip);
+  if (ax > tip) {
+    float u = clamp((ax - tip) / reach, 0.0, 1.0), topArm = deck + 0.014 + 0.150 * pow(u, 1.35), botArm = deck - 0.010 - 0.155 * pow(u, 1.45);
+    if (ax > pier) { float w = clamp((ax - pier) / 0.30, 0.0, 1.0); topArm = deck + 0.164 - 0.110 * w; botArm = deck - 0.165 + 0.095 * w; }
+    // Truss chords, verticals, diagonals, and deck lamps lighting from the piers toward the gap.
+    bool onDeck = abs(y - deck) < 0.0058, onTop = abs(y - topArm) < 0.0042, onBot = abs(y - botArm) < 0.0042;
+    float bay = 0.044, f = fract(ax / bay), id = floor(ax / bay);
+    bool strut = y < topArm && y > botArm && (abs(f - 0.5) > 0.455 || abs((y - botArm) / max(0.01, topArm - botArm) - (mod(id, 2.0) < 0.5 ? f : 1.0 - f)) < 0.055);
+    bool tower = abs(ax - pier) < 0.0155 && y > 0.0 && y < deck + 0.195 && (abs(ax - pier) > 0.0085 || abs(fract(y / 0.045) - 0.5) < 0.09);
+    float lx = (floor(ax / 0.052) + 0.5) * 0.052;
+    if (lx > tip + 0.015) {
+      float ld = length(vec2(ax - lx, y - deck - 0.024));
+      if (abs(ax - lx) < 0.0010 && y > deck && y < deck + 0.024) { thing(vec3(0.010), 0.02, 0.03); return; }
+      halo(uLampA * 0.95, ld, 0.0058, 0.04 + 0.62 * clamp((pier - lx) / reach, 0.0, 1.0));
+    }
+    if (ax > pier - 0.02 && abs(ax - pier) < 0.014) halo(uLampC * 0.9, length(vec2(ax - pier, y - deck - 0.205)), 0.0065, 0.08);
+    if (onDeck || onTop || onBot || strut || tower) {
+      float n = n2(vec2(X, y) * 140.0);
+      thing(vec3(0.022, 0.024, 0.030) * (0.7 + 0.5 * n), 0.06, onDeck ? 0.09 : 0.05);
+      wake(uLampA * 0.14 * exp(-abs(y - deck) / 0.035), 0.12 + 0.45 * (1.0 - u));
+      return;
+    }
+  }
+  // Steep rocky canyon walls on left and right.
+  float wall = max(0.0, ax - min(0.46, e * 0.56)) * 1.15 + 0.045 * folds(vec2(X * 3.8 + uSeed, 1.2));
+  if (ax > min(0.44, e * 0.52) && y < wall + 0.12) {
+    float lit1 = clamp(0.40 + 0.22 * relief(vec2(X * 6.5, y * 5.0 + uSeed), vec2(uMoon.x > 0.0 ? 0.9 : -0.9, 0.5), 0.04), 0.0, 1.0);
+    thing(mix(vec3(0.016, 0.014, 0.020), vec3(0.044, 0.034, 0.038), lit1), 0.12 + 0.30 * exp(-y / 0.12), 0.04 + 0.12 * lit1);
+    return;
+  }
+  // Far misty mountain ridge in the gap.
+  float farRidge = 0.095 + 0.065 * folds(vec2(X * 2.2 + 4.0 + uSeed, 2.0));
+  if (y < farRidge) { thing(vec3(0.014, 0.016, 0.026), 0.58 + 0.25 * (1.0 - y / max(0.02, farRidge)), 0.12); return; }
+  sky(p, uHor);
+}
+void paint(vec2 p) { scene1(p); glow(); }`, air: SEEN + `
+vec3 air(vec2 p) {
+  float d = (uHor - p.y) / uZoom, X = p.x / uZoom, y = -d;
+  vec3 c = d < 0.0 ? lit(p) : sea(p, d, 0.55);
+  float mist = exp(-sq((y - 0.06) / 0.075)), n = 0.6 * ray(vec2(X * 0.12 + uTime * 0.0010, y * 0.9)).r + 0.4 * ray(vec2(X * 0.25 - uTime * 0.0013, y * 1.6)).g;
+  return c + (uLow * 0.30 + uGlow * 0.10) * mist * smoothstep(0.38, 0.74, n);
+}` },
+
+    /* ---------- a dark ringed world drifting far from any sun ---------- */
+    rogue: { motes: { n: 54, drift: [0.003, -0.003, 0.014, 6], a: [0.60, 0.92, 1.0], b: [0.82, 0.66, 1.0], band: [0.18, 0.96], wake: 0.5, bright: 0.36 }, paint: NEWER + `
+void scene1(vec2 p) {
+  float z = uZoom, X = p.x / z, y = (p.y - uHor) / z, e = 0.5 * uRes.x / uRes.y / z; vec2 q = vec2(X, y);
+  if (y < 0.0) { kind = 0.0; Q = uLow * 0.12; return; }
+  // Icebergs with bioluminescent rift veins along the dark horizon.
+  for (int k = 0; k < 5; k++) {
+    float f = float(k), sg = k % 2 == 0 ? -1.0 : 1.0, bx = sg * (k < 2 ? min(0.62, e - 0.09) : 0.24 + 0.11 * f), bw = k < 2 ? 0.175 : 0.085, bh = (k < 2 ? 0.135 : 0.065) * (0.8 + 0.35 * rnd(f, 11.0));
+    float u = (X - bx) / bw; if (abs(u) > 1.2) continue;
+    float h = bh * max(0.0, 1.0 - abs(u) * (0.85 + 0.25 * n1(u * 4.0 + 3.0 * f, 9.0))) * (0.85 + 0.25 * folds(vec2(u * 3.0 + f, 1.0)));
+    if (y < h) {
+      float lit1 = clamp(0.40 + 0.35 * (u > 0.0 ? 0.8 : 0.3) + 0.20 * relief(vec2(X * 11.0, y * 11.0 + f), vec2(0.8, 0.6), 0.04), 0.0, 1.0);
+      thing(mix(vec3(0.012, 0.022, 0.040), vec3(0.052, 0.086, 0.125), lit1), k < 2 ? 0.12 : 0.40, 0.06 + 0.14 * lit1);
+      float crack = abs(n2(vec2(X * 18.0 + f, y * 24.0)) - 0.5);
+      if (crack < 0.028) wake(mix(uLampA, uLampB, fract(f * 0.37)) * 0.85 * exp(-sq(crack / 0.012)), 0.06 + 0.16 * f);
+      return;
+    }
+  }
+  // A vast ringed rogue world hanging low in the sky.
+  vec2 c = vec2(min(0.16, e * 0.22), 0.335); float R = 0.215; vec2 o = q - c, tr = turn(-0.34) * o;
+  float r = length(o), ringR = length(vec2(tr.x, tr.y * 3.85));
+  bool inFrontRing = tr.y < 0.0 && ringR > R * 1.24 && ringR < R * 2.18;
+  bool inBackRing = tr.y >= 0.0 && ringR > R * 1.24 && ringR < R * 2.18;
+  if (inFrontRing) {
+    float band = 0.5 + 0.5 * sin(ringR * 95.0) * sin(ringR * 37.0 + 1.0), fade = smoothstep(R * 1.24, R * 1.32, ringR) * smoothstep(R * 2.18, R * 2.02, ringR);
+    float shadow = smoothstep(-0.04, 0.06, o.x + 0.06);
+    sky(p, uHor); Q = mix(Q, mix(uLow * 1.6, vec3(0.08, 0.13, 0.19), band) * (0.45 + 0.55 * shadow), fade * 0.82);
+    B += uBig * 0.22 * band * fade; wake(mix(uLampA, uLampB, band) * 0.55 * band * fade, 0.08 + 0.72 * clamp((ringR - R * 1.24) / (R * 0.94), 0.0, 1.0));
+    return;
+  }
+  if (r < R) {
+    vec2 u = o / R; float z1 = sqrt(max(0.0, 1.0 - dot(u, u)));
+    float band = fbm(vec3(tr.x * 2.5, tr.y * 14.0 + 1.5 * fbm(vec3(tr * 5.0, uSeed), 3, 0.0), uSeed), 5, 0.0);
+    float rim = pow(max(0.0, 1.0 - z1), 2.6), side = smoothstep(-0.55, 0.65, u.x * 0.85 + u.y * 0.45);
+    vec3 surf = mix(vec3(0.008, 0.015, 0.032), vec3(0.035, 0.068, 0.115), band * side) + uLow * 0.55 * rim;
+    thing(surf, 0.05, 0.05 + 0.26 * rim);
+    // Faint glowing cryo-fissures waking along the planet's night limb.
+    float vein = smoothstep(0.62, 0.78, fbm(vec3(u * 8.0 + 3.0, 4.0), 4, 0.0)) * rim;
+    wake(mix(uLampA, uLampC, band) * (0.65 * vein + 0.35 * rim * side), 0.05 + 0.75 * clamp(0.5 - 0.5 * u.x, 0.0, 1.0));
+    return;
+  }
+  sky(p, uHor);
+  if (inBackRing) {
+    float band = 0.5 + 0.5 * sin(ringR * 95.0) * sin(ringR * 37.0 + 1.0), fade = smoothstep(R * 1.24, R * 1.32, ringR) * smoothstep(R * 2.18, R * 2.02, ringR);
+    Q = mix(Q, mix(uLow * 1.5, vec3(0.07, 0.11, 0.17), band), fade * 0.72);
+    B += uBig * 0.18 * band * fade; wake(mix(uLampB, uLampA, band) * 0.48 * band * fade, 0.15 + 0.70 * clamp((ringR - R * 1.24) / (R * 0.94), 0.0, 1.0));
+  }
+  // Soft atmospheric halo around the planet.
+  float h = exp(-max(0.0, r - R) * 14.0); B += uBig * 0.28 * h; wake(uLampA * 0.18 * h, 0.04);
+}
+void paint(vec2 p) { scene1(p); glow(); }`, air: SEEN + `
+vec3 air(vec2 p) {
+  float d = (uHor - p.y) / uZoom;
+  return d < 0.0 ? lit(p) : sea(p, d, 0.45);
+}` },
+
+    /* ---------- iron dockyard cranes above a dark estuary ---------- */
+    shipyard: { motes: null, paint: NEWER + `
+void scene1(vec2 p) {
+  float z = uZoom, X = p.x / z, y = (p.y - uHor) / z, e = 0.5 * uRes.x / uRes.y / z; vec2 q = vec2(X, y);
+  if (y < 0.0) { kind = 0.0; Q = uLow * 0.14; return; }
+  // Four skeletal shipyard gantry cranes rising on left and right banks.
+  for (int k = 0; k < 4; k++) {
+    float f = float(k), sg = k % 2 == 0 ? -1.0 : 1.0, cx = sg * (k < 2 ? min(0.56, e - 0.12) : min(0.32, e * 0.46)), sc = k < 2 ? 1.0 : 0.68, am = k < 2 ? 0.06 : 0.30;
+    vec2 o = (q - vec2(cx, 0.0)) / sc;
+    float H = 0.34, bw = 0.048, topY = H + 0.075;
+    // Two angled legs + cross-bracing + slanted jib boom reaching toward the estuary.
+    float legL = cap(o, vec2(-bw, 0.0), vec2(-0.016, H)) - 0.0055, legR = cap(o, vec2(bw, 0.0), vec2(0.016, H)) - 0.0055;
+    float beam = cap(o, vec2(-bw * 0.8, H * 0.48), vec2(bw * 0.8, H * 0.48)) - 0.0040;
+    float jib = cap(o, vec2(sg * 0.095, H - 0.025), vec2(-sg * 0.250, topY + 0.045)) - 0.0052;
+    float tie = cap(o, vec2(0.0, topY + 0.025), vec2(-sg * 0.240, topY + 0.043)) - 0.0022;
+    float cab = box(o - vec2(-sg * 0.018, H + 0.015), vec2(0.026, 0.020));
+    float hook = cap(o, vec2(-sg * 0.175, topY + 0.032), vec2(-sg * 0.175, 0.125)) - 0.0014;
+    // Floodlight at boom tip and red aviation beacon at mast top.
+    halo(uLampC * 1.15, length(o - vec2(0.0, topY + 0.035)) * sc, 0.0055 * sc, 0.05 + 0.18 * f);
+    halo(uLampB * 0.95, length(o - vec2(-sg * 0.248, topY + 0.045)) * sc, 0.0068 * sc, 0.14 + 0.18 * f);
+    if (min(min(legL, legR), min(min(beam, jib), min(min(tie, cab), hook))) < 0.0) {
+      thing(vec3(0.018, 0.019, 0.024) * (0.8 + 0.4 * n2(o * 90.0)), am, 0.05);
+      if (cab < -0.005 && o.y > H + 0.008) wake(uLampA * 0.90, 0.06 + 0.16 * f);
+      return;
+    }
+  }
+  // Low corrugated dock warehouses & stacked containers along the quay.
+  float W = 0.125, id = floor(X / W), x = X - (id + 0.5) * W, r1 = rnd(id, 41.0), r2 = rnd(id, 42.0);
+  float h = (0.048 + 0.044 * r1) * smoothstep(0.06, 0.35, abs(X));
+  if (y < h) {
+    float rib = 0.75 + 0.25 * step(0.5, fract(X * 190.0));
+    thing(mix(vec3(0.016, 0.018, 0.024), vec3(0.028, 0.018, 0.018), step(0.65, r2)) * rib, 0.24, 0.05);
+    vec2 w = vec2((fract(x / 0.020) - 0.5) * 0.020, y - h * 0.55);
+    if (abs(w.x) < 0.0055 && abs(w.y) < 0.0060 && r2 > 0.35) wake(lamp(fract(r1 * 7.0)) * 0.75, 0.08 + 0.78 * fract(r1 * 13.0));
+    return;
+  }
+  // Quay wall & sodium dock lamps.
+  if (y < 0.014) { thing(vec3(0.010, 0.011, 0.016), 0.15, 0.04); return; }
+  float ls = 0.110, lx = X - (floor(X / ls) + 0.5) * ls;
+  halo(uLampA * 0.85, length(vec2(lx, y - 0.036)), 0.0046, 0.04 + 0.75 * rnd(floor(X / ls), 51.0));
+  sky(p, uHor);
+}
+void paint(vec2 p) { scene1(p); glow(); }`, air: SEEN + `
+vec3 air(vec2 p) {
+  float d = (uHor - p.y) / uZoom;
+  return d < 0.0 ? lit(p) : sea(p, d, 0.92);
+}` },
+
+    /* ---------- a mountain cableway climbing into dusk ---------- */
+    cableway: { motes: null, paint: NEWER + `
+float peak(float X, int i) { float f = float(i); return (i == 0 ? 0.14 : i == 1 ? 0.25 : 0.36) * (0.45 + 0.65 * folds(vec2(X * (1.2 + 0.5 * f) + 2.3 * f + uSeed, 0.7))) + (i == 0 ? 0.02 : 0.04 * f); }
+void scene1(vec2 p) {
+  float z = uZoom, X = p.x / z, y = (p.y - uHor) / z, e = 0.5 * uRes.x / uRes.y / z, sun = uMoon.x > 0.0 ? 1.0 : -1.0; vec2 q = vec2(X, y);
+  // Two steep alpine cableway pylons + taut catenary cables sweeping from left peak up to right summit.
+  float xA = -min(0.60, e - 0.10), xB = min(0.58, e - 0.10), yA = peak(xA, 0) + 0.155, yB = peak(xB, 0) + 0.265;
+  float span = max(0.20, xB - xA), u = clamp((X - xA) / span, 0.0, 1.0);
+  float cabY = mix(yA, yB, u) - 0.055 * 4.0 * u * (1.0 - u);
+  if (X >= xA - 0.25 && X <= xB + 0.25) {
+    float c1 = abs(y - cabY), c2 = abs(y - (cabY - 0.011));
+    if (min(c1, c2) < 0.0014) { thing(vec3(0.008, 0.009, 0.014), 0.04, 0.03); return; }
+  }
+  for (int k = 0; k < 2; k++) {
+    float px = k == 0 ? xA : xB, py = k == 0 ? yA : yB, baseY = peak(px, 0) - 0.02;
+    vec2 o = vec2(X - px, y - baseY); float h = max(0.05, py - baseY), t = clamp(o.y / h, 0.0, 1.0), w = mix(0.028, 0.009, t);
+    bool leg = o.y > 0.0 && o.y < h && abs(abs(o.x) - w) < 0.0030;
+    bool brace = o.y > 0.0 && o.y < h && abs(o.x) < w && abs(fract(t * 7.0) - 0.5) < 0.08;
+    bool arm = abs(y - py) < 0.0036 && abs(o.x) < 0.034;
+    halo(uLampA * 0.95, length(vec2(o.x, y - py - 0.014)), 0.0060, 0.05 + 0.14 * float(k));
+    if (leg || brace || arm) { thing(vec3(0.020, 0.022, 0.030), 0.05, 0.06); return; }
+  }
+  // Three alpine mountain ridges with glowing valley village clusters on the lowest slope.
+  for (int i = 0; i < 3; i++) {
+    float h = peak(X, i), am = i == 0 ? 0.06 : i == 1 ? 0.30 : 0.56;
+    if (y < h) {
+      float f = float(i), lit1 = clamp(0.40 + 0.24 * relief(vec2(X * (5.0 + f), y * (5.0 + f) + uSeed + 3.0 * f), vec2(sun, 0.6), 0.04), 0.0, 1.0);
+      float snow = smoothstep(0.48, 0.72, lit1 + 0.5 * (y / max(0.05, h) - 0.4)) * (i == 0 ? 0.35 : 0.75);
+      thing(mix(vec3(0.014, 0.016, 0.026), vec3(0.085, 0.092, 0.120), snow) * (0.35 + 0.85 * lit1), am, 0.04 + 0.16 * snow);
+      if (i == 0 && y < h - 0.018 && y > -0.16) {
+        vec2 c = vec2(X / 0.026, y / 0.018), id = floor(c), o = (fract(c) - 0.5) * vec2(0.026, 0.018);
+        float r = rnd(id.x, id.y + 33.0);
+        if (r > 0.62) wake(lamp(fract(r * 17.0)) * 0.90 * exp(-dot(o, o) / 3.8e-6), 0.06 + 0.80 * fract(r * 41.0));
+      }
+      kind = i == 0 && y < 0.0 ? 0.0 : 0.5;
+      return;
+    }
+  }
+  sky(p, uHor);
+}
+void paint(vec2 p) { scene1(p); glow(); }`, air: `
+float peak0(float X) { return 0.14 * (0.45 + 0.65 * (1.0 - abs(2.0 * fract(X * 0.35 + 0.2) - 1.0))) + 0.02; }
+vec3 air(vec2 p) {
+  vec3 c = lit(p); float z = uZoom, X = p.x / z, y = (p.y - uHor) / z, e = 0.5 * uRes.x / uRes.y / z;
+  // A lit gondola gliding smoothly along the cableway back and forth.
+  float xA = -min(0.60, e - 0.10), xB = min(0.58, e - 0.10);
+  float u = 0.5 + 0.42 * sin(uTime * 0.075);
+  float gx = mix(xA, xB, u), gy = mix(0.28, 0.39, u) - 0.055 * 4.0 * u * (1.0 - u) - 0.028;
+  vec2 o = vec2(X - gx, y - gy);
+  if (abs(o.x) < 0.024 && abs(o.y) < 0.020) {
+    bool hanger = abs(o.x) < 0.0016 && o.y > 0.008;
+    bool body = abs(o.x) < 0.017 && abs(o.y + 0.004) < 0.011;
+    bool win = abs(o.x) < 0.013 && abs(o.y + 0.002) < 0.005;
+    if (hanger || body) c = win ? mix(uLampA, vec3(1.0, 0.92, 0.72), 0.5) * (0.45 + 0.55 * uWake) : vec3(0.025, 0.022, 0.032);
+  }
+  c += uLampA * (0.14 + 0.24 * uWake) * exp(-dot(o, o) / 0.00055);
+  float mist = exp(-sq((y - 0.02) / 0.08)), n = ray(vec2(X * 0.13 + uTime * 0.0010, y * 1.1)).r;
+  return c + (uLow * 0.24 + uGlow * 0.08) * mist * smoothstep(0.40, 0.76, n);
+}` },
+
+    /* ---------- a park bandstand strung with warm lights ---------- */
+    bandstand: { motes: { n: 50, drift: [0.004, 0.008, 0.026, 8], a: [1.0, 0.86, 0.44], b: [0.64, 1.0, 0.72], band: [0.05, 0.85], wake: 0.9, bright: 0.50 }, paint: NEWER + `
+void scene1(vec2 p) {
+  float z = uZoom, X = p.x / z, y = (p.y - uHor) / z, e = 0.5 * uRes.x / uRes.y / z, ax = abs(X); vec2 q = vec2(X, y);
+  if (y < 0.0) { kind = 0.0; Q = uLow * 0.14; return; }
+  // Festoon garlands radiating out from the bandstand eaves to park posts.
+  float px = min(0.68, e - 0.06);
+  garland(q, vec2(-px, 0.240), vec2(-0.195, 0.285), 0.038, 10.0, 0.0066, 0.04, 0.92); if (has == 2.0) return;
+  garland(q, vec2(0.195, 0.285), vec2(px, 0.240), 0.038, 10.0, 0.0066, 0.10, 0.92); if (has == 2.0) return;
+  if (abs(ax - px) < 0.0034 && y < 0.255) { thing(vec3(0.015, 0.017, 0.020), 0.03, 0.05); return; }
+  // Central octagonal park bandstand: stone plinth, slender iron columns, glowing scalloped dome.
+  float baseH = 0.068, colH = 0.285, roofH = 0.425;
+  if (ax < 0.240 && y < roofH + 0.045) {
+    bool finial = ax < 0.0030 && y >= roofH && y < roofH + 0.040;
+    float ru = clamp((y - colH) / max(0.01, roofH - colH), 0.0, 1.0);
+    bool roof = y >= colH && y < roofH && ax < 0.238 * pow(max(0.0, 1.0 - ru * 0.92), 0.65);
+    bool eave = abs(y - colH) < 0.010 && ax < 0.240;
+    bool plinth = y < baseH && ax < 0.215;
+    bool rail = y >= baseH && y < baseH + 0.042 && ax < 0.210 && (y > baseH + 0.036 || abs(fract(X / 0.026) - 0.5) > 0.42);
+    bool col = y >= baseH && y < colH && ax < 0.205 && (abs(ax - 0.192) < 0.0065 || abs(ax - 0.072) < 0.0065);
+    halo(uLampA * 1.15, length(vec2(X, y - colH + 0.028)), 0.022, 0.02);
+    halo(uLampC * 0.95, length(vec2(X, y - roofH - 0.042)), 0.0052, 0.12);
+    if (finial || roof || eave || plinth || rail || col) {
+      vec3 mat = roof ? mix(uLampB, vec3(0.04, 0.07, 0.06), 0.72) * (0.55 + 0.45 * cos(X * 26.0)) : plinth ? vec3(0.054, 0.050, 0.054) : vec3(0.074, 0.070, 0.068);
+      thing(mat * (0.75 + 0.25 * smoothstep(0.24, 0.0, ax)), 0.02, 0.10);
+      if (eave) {
+        float bx = (fract(X / 0.024) - 0.5) * 0.024;
+        if (length(vec2(bx, y - colH)) < 0.0046) wake(lamp(rnd(floor(X / 0.024), 7.0)) * 1.0, 0.03 + 0.45 * abs(X) / 0.24);
+      }
+      if (col || rail || plinth) wake(uLampA * 0.18 * exp(-ax / 0.22), 0.04);
+      return;
+    }
+    if (ax < 0.195 && y >= baseH && y < colH) {
+      // Warm interior glow under the bandstand canopy.
+      float glowIn = exp(-dot(vec2(X * 2.2, (y - 0.185) * 2.6), vec2(X * 2.2, (y - 0.185) * 2.6)));
+      sky(p, uHor); wake(mix(uLampA, vec3(1.0, 0.90, 0.66), 0.45) * (0.14 + 0.48 * glowIn), 0.03);
+      return;
+    }
+  }
+  // Silhouetted park trees framing left & right.
+  float tree = (0.12 + 0.16 * smoothstep(0.24, 0.65, ax)) * (0.65 + 0.55 * fbm(vec3(X * 5.0 + uSeed, 1.0, 2.0), 4, 0.0));
+  if (y < tree) { thing(vec3(0.008, 0.016, 0.014), 0.18, 0.05); return; }
+  sky(p, uHor);
+}
+void paint(vec2 p) { scene1(p); if (has == 2.0) has = dot(L, vec3(1.0)) > 0.0 ? 1.0 : 0.0; glow(); }`, air: SEEN + `
+vec3 air(vec2 p) {
+  float d = (uHor - p.y) / uZoom;
+  return d < 0.0 ? lit(p) : wet(p, d, 0.35, 0.55, 1.0);
+}` },
+
+    /* ---------- a quiet stone terrace at the edge of the stars ---------- */
+    cliff: { motes: { n: 44, drift: [0.002, 0.005, 0.018, 6], a: [1.0, 0.90, 0.68], b: [0.76, 0.88, 1.0], band: [0.10, 0.95], wake: 0.75, bright: 0.35 }, paint: NEWER + `
+void scene1(vec2 p) {
+  float z = uZoom, X = p.x / z, y = (p.y - uHor) / z, e = 0.5 * uRes.x / uRes.y / z; vec2 q = vec2(X, y);
+  // Low stone terrace balustrade across the near foreground with slender stone lanterns.
+  float railTop = 0.064, railBot = -0.020;
+  if (y < railTop + 0.075) {
+    float S = 0.340, id = floor(X / S + 0.5), lx = X - id * S;
+    // Stone pillar + warm glass lantern atop every bay.
+    if (abs(lx) < 0.017 && y > railBot && y < railTop + 0.018) { thing(vec3(0.054, 0.054, 0.062) * (0.8 + 10.0 * lx), 0.02, 0.09); return; }
+    vec2 lo = vec2(lx, y - (railTop + 0.036));
+    halo(mix(uLampA, vec3(1.0, 0.90, 0.70), 0.4) * 0.95, length(lo), 0.0072, 0.04 + 0.16 * min(4.0, abs(id)));
+    if (abs(lo.x) < 0.011 && abs(lo.y) < 0.016) {
+      bool cap1 = lo.y > 0.010 || lo.y < -0.012 || abs(lo.x) > 0.0085;
+      thing(cap1 ? vec3(0.024, 0.024, 0.030) : vec3(0.016, 0.014, 0.016), 0.0, 0.06);
+      if (!cap1) wake(mix(uLampA, vec3(1.0, 0.94, 0.80), 0.5) * 0.92, 0.04 + 0.16 * min(4.0, abs(id)));
+      return;
+    }
+    if (y < railTop && y > railBot) {
+      bool cope = y > railTop - 0.010, post = abs(fract(X / 0.034) - 0.5) < 0.17;
+      if (cope || post || y < 0.006) {
+        thing(vec3(0.046, 0.046, 0.056) * (cope ? 1.25 : 0.85), 0.03, 0.08);
+        wake(uLampA * 0.12 * exp(-abs(lx) / 0.12), 0.06);
+        return;
+      }
+    }
+  }
+  if (y < 0.0) { kind = 0.0; Q = uLow * 0.12; return; }
+  // A lone wind-leaning silver tree at the right edge of the terrace.
+  float tx = min(0.62, e - 0.11); vec2 t = (q - vec2(tx, 0.01)) / 0.25;
+  if (abs(t.x) < 1.1 && t.y > 0.0 && t.y < 1.65) {
+    float trunk = abs(t.x + 0.06 * t.y * t.y) - (0.042 - 0.016 * clamp(t.y, 0.0, 1.0));
+    float crown = length((t - vec2(-0.10, 1.02)) / vec2(0.82, 0.44)) + 0.36 * (n2(t * 5.0 + 3.0) - 0.5) + 0.18 * (n2(t * 15.0) - 0.5);
+    if (crown < 0.92 || (trunk < 0.0 && t.y < 1.05)) {
+      thing(crown < 0.92 ? vec3(0.016, 0.022, 0.032) * (0.6 + 0.8 * (1.0 - crown)) : vec3(0.018, 0.015, 0.018), 0.04, 0.08);
+      if (crown < 0.92) wake(uLampB * 0.14 * smoothstep(0.92, 0.3, crown), 0.12);
+      return;
+    }
+  }
+  // Distant low sea-island silhouette & dense starry Milky Way sky.
+  float isle = 0.016 * smoothstep(0.32, 0.0, abs(X + 0.24)) * (0.6 + 0.6 * n1(X * 14.0, 5.0));
+  if (y < isle) { thing(vec3(0.010, 0.013, 0.022), 0.65, 0.08); return; }
+  sky(p, uHor);
+  vec2 m = turn(0.45) * (p - vec2(-0.04, 0.68));
+  float band = exp(-sq(m.y / 0.13)), dust = fbm(vec3(m * vec2(3.2, 6.0), 6.0), 5, 0.0), up = smoothstep(0.08, 0.42, y);
+  Q += mix(vec3(0.024, 0.032, 0.068), vec3(0.064, 0.050, 0.072), dust) * band * (0.35 + 1.1 * dust) * 0.55 * up;
+}
+void paint(vec2 p) { scene1(p); glow(); }`, air: SEEN + `
+float pick(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec3 air(vec2 p) {
+  float d = (uHor - p.y) / uZoom;
+  vec3 c = d < 0.0 ? lit(p) : sea(p, d, 0.42);
+  float sky1 = smoothstep(0.70, 1.0, kind), e = 0.5 * uRes.x / uRes.y;
+  if (sky1 > 0.0 && d < 0.0) {
+    float T = uTime / 12.0, id = floor(T), u = fract(T) / 0.38;
+    if (u < 1.0 && pick(vec2(id, 17.0)) < 0.35 + 0.65 * uWake) {
+      vec2 a = vec2((pick(vec2(id, 3.0)) * 1.6 - 0.8) * e, 0.78 + 0.16 * pick(vec2(id, 7.0)));
+      vec2 go = normalize(vec2(-0.84, -0.36)) * 0.36;
+      vec2 h = a + go * (u * u * (3.0 - 2.0 * u)), dd = normalize(go), o = p - h;
+      float along = dot(o, -dd), back = max(along, 0.0), off = abs(dot(o, vec2(-dd.y, dd.x)));
+      float fade = smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.55, u);
+      c += mix(vec3(0.84, 0.90, 1.0), uLampA, 0.30) * (0.30 * step(0.0, along) * exp(-back / 0.055) * exp(-sq(off / (0.0014 + 0.004 * back))) + 0.50 * exp(-dot(o, o) / 9.0e-6)) * fade * sky1;
+    }
+  }
+  return c;
+}` },
   };
 
   /* ---------- who passes by ---------- */
@@ -1173,6 +1502,13 @@ vec3 air(vec2 p) { float d = (uHor - p.y) / uZoom; return d < 0.0 ? lit(p) : sea
     theatre: [{ who: "cat", name: "the theatre's cat", ground: true, at: [-0.035, -0.035], pace: 30, beat: 0.8 }, { who: "moth", name: "a moth in the limelight", at: [0.46, 0.62], pace: 34, beat: 0.9 }, { who: "bats", name: "bats from the gallery", at: [0.76, 0.88], pace: 22, beat: 0.8 }],
     cafe: [{ who: "cat", name: "a cat on its way home", ground: true, at: [-0.035, -0.035], pace: 30, beat: 0.8 }, { who: "owl", name: "an owl", at: [0.82, 0.90], pace: 18, beat: 0.85 }, { who: "moth", name: "a moon moth", at: [0.44, 0.60], pace: 34, beat: 0.9 }],
     pier: [{ who: "ferry", name: "the night ferry", ground: true, at: [-0.014, -0.014], pace: 50, beat: 0 }, { who: "heron", name: "a heron", at: [0.72, 0.84], pace: 26, beat: 0.62 }, { who: "geese", name: "wild geese over the sea", at: [0.78, 0.88], pace: 28, beat: 0.9 }],
+
+    gorge: [{ who: "eagle", name: "an eagle over the gorge", at: [0.74, 0.88], pace: 30, beat: 0.22 }, { who: "train", name: "a late freight train", ground: true, at: [0.258, 0.258], pace: 38, beat: 0.4 }, { who: "bats", name: "bats below the span", at: [0.54, 0.72], pace: 22, beat: 0.8 }],
+    rogue: [{ who: "whale", name: "a quiet ice-sea whale", ground: true, at: [-0.075, -0.075], pace: 56, beat: 0.12 }, { who: "ray", name: "a luminous manta", at: [0.68, 0.84], pace: 40, beat: 0.24 }, { who: "geese", name: "migrating birds under the rings", at: [0.76, 0.88], pace: 30, beat: 0.9 }],
+    shipyard: [{ who: "ferry", name: "the dockyard tug", ground: true, at: [-0.014, -0.014], pace: 48, beat: 0 }, { who: "heron", name: "an estuary heron", at: [0.72, 0.86], pace: 26, beat: 0.62 }, { who: "bats", name: "bats round the cranes", at: [0.66, 0.82], pace: 22, beat: 0.8 }],
+    cableway: [{ who: "eagle", name: "a mountain eagle", at: [0.76, 0.88], pace: 30, beat: 0.22 }, { who: "geese", name: "geese crossing the pass", at: [0.70, 0.84], pace: 28, beat: 0.9 }, { who: "airship", name: "the alpine mail ship", at: [0.80, 0.90], pace: 44, beat: 1.2 }],
+    bandstand: [{ who: "moth", name: "a lantern moth", at: [0.46, 0.64], pace: 34, beat: 0.9 }, { who: "owl", name: "a park owl", at: [0.76, 0.88], pace: 18, beat: 0.85 }, { who: "fox", name: "a fox across the lawn", ground: true, at: [-0.032, -0.032], pace: 28, beat: 1.05 }],
+    cliff: [{ who: "owl", name: "a sea owl", at: [0.74, 0.88], pace: 18, beat: 0.85 }, { who: "heron", name: "a night heron", at: [0.68, 0.82], pace: 26, beat: 0.62 }, { who: "moth", name: "a starlight moth", at: [0.42, 0.60], pace: 34, beat: 0.9 }],
   };
   // Eight steps side by side on one picture.
   function drawn(who) {
@@ -1284,7 +1620,27 @@ void main() { float i = floor(uStep); vec4 s = mix(one(i), one(mod(i + 1.0, 8.0)
     spark: "0000000026ACEHNUVQJEBBEIIHKOPQWhquutrqqsuuussuwyzzzzz---ytmikqwxxwwy-__-xrljnuy------_-zwqnldO956ADIMONPWWNEABDEFIKNPRSSRPRXeikllmmnoprssssvyz---_____-xvwy-__________zxurjVOWny_____yvrqomiffhkmlgbZZZcjqvxyzz----zxsjP3000",
     pressure: "00000003741249DFFGILOQNHCAAAA96324AGJJKMONKHIKKNTZcgiidYXZekoqqppppponmnpqqqqpjYNMVhoqqrrrrqqqstvvtmbUTZflnomlklnruwxwwwwxwvsmaK9328Pitxxwvvvvxz--zwttvxyyzz--___--____________-vjO97GRRC000",
     pocketchange: "ZaUMHECABIXjoqrsqnhflsuttwxvrruwuqopsphZbnwz-__-ysmkosvwxxvsrtvvtogWJ5007Vntvxywusuy-_____--_______zxtpnpsvwyyxwwy-_-woeSE204Rnvy--ywsrtwyzzzzxqgdluyyyyywqdL979731000000000",
-    bright: "0017CEC88ADEFGFDGRelmmnnnmmmljilpssrpkfZPE75569JbqxyyxxyyyyxxwwxxwvsokmsvxyyyyxxxxyyyzzzzyxwwxyzzzywvrfL6100004DJOPONOTWXXXWZitz_______-----zzz------__-yvtsvy-________zwrhN4000"
+    bright: "0017CEC88ADEFGFDGRelmmnnnmmmljilpssrpkfZPE75569JbqxyyxxyyyyxxwwxxwvsokmsvxyyyyxxxxyyyzzzzyxwwxyzzzywvrfL6100004DJOPONOTWXXXWZitz_______-----zzz------__-yvtsvy-________zwrhN4000",
+    cantilever: "00232000027ABCA648JWdfgggdZYYUNILRTQPVhpsqooqtusojhikjhffinrvwwvuuvuvvwxwvuuvwwvuutsrqoljjlopoprtvvwxwvutsrpoprqppsvxz-__-zzzzzz--zzzzxtnhZL6017B511684102BPblrutrokhhjlkhgltz_____________-zxlJ100",
+    distancebreaks: "00028852100018KVYXVRLEBDLUYYXWVRKEEHIHECDEGHLSdouwxxxxxxwxxxxxxyyxxxyyyyyyyyyxxxyyxwtnfXTWfpvxyyzzzzyyyyyyyzzyywqfTMJE6100029B9778ABFMZox-________________----zzzz----------zvohegnuyz---____----zytlcUK700",
+    rogueplanet: "000269DFC987534FYkonmlkjiheXMCBLahihffgjmmligfhjkkkigfhjkjhgghiihhihgeeeYK601CVkqrstuuuuvwxyyz__________-ulfecZZbdgkolZOOTXZdhlmnoppoonnnpruvwwvvtodL611127NgswxxxxwwvvvwwupkikkhgijikoppqoeK5110001000003Iakprsttsqponopruwyz-________-zwpibVRRWUD104NfmgK30",
+    atravesso: "00000027EIKMTcijigcWLA5442012322112453002GXgkmnoprstutrjYSSSRQSYehigcXUUaiorssrlYLFHJIKPSSPONQUVRG54EYmsvwulYPLJHFEGIHDBBBBA95102ERZcefginty_________----zzyyyxwtmcUQPPTcow-_____-----zxuqoljaF00",
+    sidewayspressure: "000000001236ADB6468ADHLOSVWWXVRKD84200138JXhmnnnopqrqqqstutsrstuuusnhdfmsvxxxxxyyxxwvvvxyzzz----zxrgRFCEIMPRTVZfmrsqmjeaYXWXZdgjlmnprtvvwwxwwupiZTRRUZdffeegkrwyzzyyzzzzyzz__________-yvuwy------____-xoZNKOSWacZURVchhbM500",
+    fridaysrota: "000000015DHB41002BTinoqrqprtusqqqojfglkeZfouwxyxxxyyxwtiUOVgnppqsttuvwwvvvvtssvyyxwuqlkqxzzzzzyzz--zxpbRUfnolmqrlWE47Spxz--zz--zyxyzzyxtkaWbnw-_________-vhRMTepuy-__---sQ20",
+    estuaryteeth: "0000002420001574357ABDFJNTZddYQNRYcaTOOUZZVSTUWWUTTVYchlnnonnnlkjjlmkifeegijlnopruwvuttsrqqppqqqqpppopqsuvvsjWRXhopljkoruwxyxxurnllmmligfeccceiotwwtnigimonmlmnoonnpsuusqquz___________-yyyzzyxuqkijotwwvtspeI1000",
+    compressionbruise: "N70004C81018B79PkphYakssprwxrfZcjmgUNQZeehpx--xvwyywvwz___-zyxusuy-yuruz-zvuwyxvtttuvvvwtlefmtvutvxwusuy______ytsvz__-zzyxuuuusneVWeknoruvwwxyz-----z-___zxwxz-__zsYA10013214EYmnfXXaVH9FWfVB1000",
+    teenageband: "000001357778CFGFGJNOONLJJKKJJIHHJJJJJHHHIHGGE83000028IRWXYYYXWUSQQRRRRTTSPLIKOTWVTQPRUUWYaaXSNMQUXZaaabbaabbYRLLPUXadfgggggfedcbcdeghjjjigfegknonnnnnnpstpeTOLLOWgorsrrstuwwwvvvwxz-_______________-xtpa8000",
+    pollenafterparty: "0000002445566668BFHIKOSVXXWWbgjlmllkjjjklmmmlkllklkkjgcYYchmnonnnooonmnopqqqqqqqpmhcdhmrttsssssssttrmeabdhlmkhhijkhZMB302BRcecZWVWZehjjjkkjkkjgXMFCBABEJOSVWWZhptwwwwwwwwxz--________-vjZXdlswy--_--____-nP710000",
+    understory: "000000000003BLSWTMD75CWpwyzzyxwwwvvwxwsmkoswy-____--zyxy----zytlgkrwy--_____-yxvsnhceinruvvvvvvwwxyyzzzzzyywqgYUUWaejnohQ93238GRckoqsuuvvvuutuvxyyyyzzzwoWE8AHPVairwyz--_____--______-yvsvz______zwpbH3016OhogK200",
+    secondhandhero: "000000006JWfijkllgRA217Sqz_--zzyvnfbbccccefghijiihfaWZgmqsssssodMCIZntvwxyywrgUONOPSVZcfhjklnonmlkklmopojdYaiorstuvxxrbKJaqwxxxxxwwwxxz---zzzwohgkorrrtw-_________wjZUUVVWWP700",
+    unevenfooting: "100000148851145311016EF8324DSgnpppqrstuuuuuuuvxyzzzyyyywsqstsrqqrssssstvvuvwwwwwuphUHBGUiruvwxyxtngdgntxyyyyyzzzyyz-__________zulefjkjiijlkigdcbfnuyzz---zyvmcbkuyz-___---zuiO60010000",
+    ballast: "000158300001458FNQNGDHQTPKKRYZSLMWeheWMD76BOhuyxvtsstuvxyzywvsneWYkv-__-xtrsux-__zqZMILTgrwyyyyxwwyzzzyyxuncTQQPMHC7310028EHILPTWZchpx____-zzyz-____udOKPZltvwwvvvwyzzyxwtnaOJLUgosusjR923BThcG10",
+    parlepercussion: "1000000000000126CLQMDBJTQGDNYYRQahdWXegP506IF67NYM88LRE22GZfehkhXQVitz___--__-lMDLUM85HWTJOenllsvrhZbiicXcmoiehnngZadfkrxxtswzwpknuxvtrpiXQSacWRYlqnkotvvvwwxyz-_--__zqaQSbjoqqsw-___ykM20",
+    hollowtide: "00AJF50028GHA20000038BCDEFECADMWcdddgknppppomkjjkmnqstsrnkknpomlnqtttsssrrsssrqqqpooopsttssvwvusstuwwwvvvvwvvtpiXKB6332101236AJVdfeddfgcVOOXlw__-zzyyxxxxyzzzyxxxxxwvtrrtwz-______---____-xsfM81005Nkxzzyy-_____zxvuuvwwsldWPLKMLA100",
+    plausibledenial: "8410126CILLLLNPRSSTSQONPPNMMMMORSSQOJA100001BTdgggffdcbbaaZWL6001BQZceedbbeilmnnnmmlllmlgVLGGIJKRdnrttttsrqqrrrpiSB448CHNWdhhhjnqrqomlklllhXNNaowz-------____xlVKJPbpy_____ynfkw__-lF00",
+    cablecardusk: "00000015742249FGC6200146568ABBADJTciklllklllkifdcbbcddccbaabdffdbbbdffeedbZYYacegikkigdccbZWVWWWWXYZaZXUUWbfijkkkllmmlibOB3000048A97423468AABDFFFHLQUVVWYZbgmrtutsrrrsssstutttuuuuvvvvwwwwvutsrrstttttsrqrsssrqqqponnnmmkiilptwz_____________-xseD000",
+    gravityfavourites: "0005FNQPMKMSWXYacedaXUQLF9667631000001BPYbZURSYcdbWQOTbjoqsrrqqrstsmbTWflljlosuvvtronquwxxvvvurhNABQjtvurpswxxumbSQUZbabejmnoopokeaaZXXZaZXSLE9656667COcmsvwwxz---zyyzzzzz-_________zujYYjv____zmSIPengH100",
+    afterlaststar: "58AA9840002EWehlonjghmpqpnnrutneTI85DUkrtuutrqrtvwwwvtrpjXH77HWjrvwwvutvxzyyxwwxyxvvwz__-zyxxwupfbiquwxxwvuvvwxyyzzyxwupkhjouy-____----------___yqXD10015897559LcmnhVMF71005Lfrwxyzzyyyz-__________zvrleWND40000"
   };
   const level = (line, i) => SIGNS.indexOf(line[Math.max(0, Math.min(line.length - 1, i))]) / 63;
   function strength(song, t) { const line = SHAPES[song]; if (!line) return 0.5 - 0.5 * Math.cos(0.35 * Math.max(0, t)); const x = t - 0.5, i = Math.floor(x), a = level(line, i); return a + (level(line, i + 1) - a) * (x - i); }
@@ -1334,15 +1690,36 @@ void main() { float i = floor(uStep); vec4 s = mix(one(i), one(mod(i + 1.0, 8.0)
     pressure: { name: "An old theatre, seen from the stage", place: "theatre", seed: 6, high: [0.006, 0.004, 0.014], low: [0.046, 0.026, 0.040], big: [1.0, 0.66, 0.52], tint: [[0.34, 0.18, 0.26], [0.76, 0.40, 0.26]], lamps: [[1.0, 0.70, 0.34], [0.72, 0.62, 1.0], [1.0, 0.26, 0.28]] },
     pocketchange: { name: "The corner café that stays open", place: "cafe", seed: 10, high: [0.005, 0.007, 0.024], low: [0.046, 0.046, 0.086], big: [1.0, 0.82, 0.66], tint: [[0.26, 0.26, 0.38], [0.62, 0.46, 0.32]], lamps: [[1.0, 0.68, 0.32], [0.44, 0.84, 0.90], [1.0, 0.36, 0.34]] },
     bright: { name: "A pier with all its lamps", place: "pier", seed: 5, high: [0.006, 0.010, 0.034], low: [0.074, 0.056, 0.108], big: [1.0, 0.72, 0.62], tint: [[0.36, 0.28, 0.42], [0.78, 0.46, 0.34]], lamps: [[1.0, 0.72, 0.34], [0.46, 0.88, 1.0], [1.0, 0.40, 0.56]] },
+
+    cantilever: { name: "A cantilevered iron span above a misty gorge", place: "gorge", seed: 29, high: [0.006, 0.007, 0.022], low: [0.066, 0.044, 0.070], big: [1.0, 0.64, 0.42], tint: [[0.32, 0.22, 0.34], [0.72, 0.42, 0.24]], lamps: [[1.0, 0.66, 0.28], [0.54, 0.90, 0.96], [1.0, 0.34, 0.26]] },
+    distancebreaks: { name: "A rain-slicked avenue where the breaks stretch far", place: "crossing", seed: 31, high: [0.004, 0.007, 0.028], low: [0.034, 0.048, 0.104], big: [0.60, 0.86, 1.0], tint: [[0.18, 0.26, 0.46], [0.52, 0.36, 0.56]], lamps: [[1.0, 0.62, 0.34], [0.36, 0.94, 1.0], [0.88, 0.36, 0.82]] },
+    rogueplanet: { name: "A dark ringed world drifting far from any sun", place: "rogue", seed: 37, high: [0.002, 0.005, 0.020], low: [0.018, 0.042, 0.088], big: [0.52, 0.88, 1.0], tint: [[0.12, 0.24, 0.42], [0.42, 0.34, 0.68]], lamps: [[0.42, 0.94, 1.0], [0.78, 0.54, 1.0], [1.0, 0.78, 0.46]] },
+    atravesso: { name: "Terracotta pavilions under a warm coastal sky", place: "dunes", seed: 41, high: [0.012, 0.006, 0.024], low: [0.094, 0.048, 0.068], big: [1.0, 0.66, 0.42], tint: [[0.38, 0.22, 0.28], [0.82, 0.46, 0.22]], lamps: [[1.0, 0.74, 0.32], [0.30, 0.92, 0.86], [1.0, 0.38, 0.46]] },
+    sidewayspressure: { name: "A subterranean boiler room lit in acid green", place: "engines", seed: 43, high: [0.003, 0.010, 0.016], low: [0.024, 0.062, 0.058], big: [0.68, 1.0, 0.58], tint: [[0.16, 0.34, 0.26], [0.48, 0.68, 0.26]], lamps: [[0.68, 1.0, 0.34], [0.36, 0.96, 0.90], [1.0, 0.56, 0.24]] },
+    fridaysrota: { name: "The late-shift concourse before the last train", place: "hall", seed: 47, high: [0.004, 0.008, 0.026], low: [0.042, 0.052, 0.092], big: [0.88, 0.84, 1.0], tint: [[0.24, 0.28, 0.42], [0.66, 0.48, 0.30]], lamps: [[1.0, 0.78, 0.40], [0.50, 0.88, 1.0], [1.0, 0.42, 0.36]], vary: [1, 1, 0, 0] },
+    estuaryteeth: { name: "Iron dockyard cranes above a dark estuary", place: "shipyard", seed: 53, high: [0.005, 0.005, 0.014], low: [0.046, 0.032, 0.048], big: [1.0, 0.48, 0.32], tint: [[0.28, 0.18, 0.24], [0.76, 0.34, 0.20]], lamps: [[1.0, 0.58, 0.24], [0.70, 0.88, 1.0], [1.0, 0.22, 0.20]] },
+    compressionbruise: { name: "A quiet corner studio window after midnight", place: "cafe", seed: 59, high: [0.007, 0.005, 0.024], low: [0.054, 0.038, 0.088], big: [0.92, 0.68, 0.82], tint: [[0.28, 0.20, 0.40], [0.64, 0.42, 0.44]], lamps: [[1.0, 0.72, 0.44], [0.66, 0.74, 1.0], [1.0, 0.44, 0.58]] },
+    teenageband: { name: "A seaside arcade pier lit up past closing time", place: "pier", seed: 61, high: [0.006, 0.007, 0.034], low: [0.062, 0.046, 0.118], big: [0.96, 0.64, 0.92], tint: [[0.28, 0.22, 0.48], [0.74, 0.40, 0.54]], lamps: [[1.0, 0.78, 0.36], [0.38, 0.92, 1.0], [1.0, 0.34, 0.68]] },
+    pollenafterparty: { name: "A park bandstand strung with warm lights", place: "bandstand", seed: 67, high: [0.006, 0.009, 0.026], low: [0.064, 0.054, 0.086], big: [1.0, 0.76, 0.44], tint: [[0.30, 0.26, 0.36], [0.76, 0.50, 0.24]], lamps: [[1.0, 0.76, 0.30], [0.46, 0.96, 0.68], [1.0, 0.44, 0.40]] },
+    understory: { name: "A sunlit canopy floor waking into liquid green", place: "forest", seed: 71, high: [0.003, 0.011, 0.016], low: [0.024, 0.066, 0.054], big: [0.74, 1.0, 0.66], tint: [[0.16, 0.36, 0.28], [0.56, 0.62, 0.26]], lamps: [[1.0, 0.80, 0.36], [0.36, 1.0, 0.68], [0.78, 0.94, 0.42]] },
+    secondhandhero: { name: "Backyard stairways strung with mismatched bulbs", place: "yard", seed: 73, high: [0.006, 0.008, 0.028], low: [0.054, 0.048, 0.096], big: [1.0, 0.74, 0.56], tint: [[0.28, 0.26, 0.42], [0.72, 0.46, 0.32]], lamps: [[1.0, 0.76, 0.32], [0.42, 0.82, 1.0], [1.0, 0.34, 0.36]] },
+    unevenfooting: { name: "Stepped courtyard beds glowing in amber and teal", place: "gardens", seed: 79, high: [0.004, 0.009, 0.024], low: [0.036, 0.058, 0.084], big: [0.84, 0.88, 0.96], tint: [[0.20, 0.32, 0.38], [0.66, 0.46, 0.32]], lamps: [[1.0, 0.68, 0.34], [0.36, 0.92, 0.88], [1.0, 0.48, 0.56]] },
+    ballast: { name: "Heavy stone signal towers across iron ridges", place: "beacons", seed: 83, high: [0.006, 0.004, 0.016], low: [0.054, 0.032, 0.052], big: [1.0, 0.46, 0.36], tint: [[0.30, 0.16, 0.24], [0.78, 0.32, 0.22]], lamps: [[1.0, 0.56, 0.22], [0.56, 0.72, 0.96], [1.0, 0.24, 0.24]] },
+    parlepercussion: { name: "A warm lantern clearing alive with drums", place: "plain", seed: 89, high: [0.008, 0.007, 0.022], low: [0.078, 0.052, 0.064], big: [1.0, 0.74, 0.44], tint: [[0.36, 0.24, 0.28], [0.80, 0.50, 0.24]], lamps: [[1.0, 0.70, 0.26], [0.38, 0.90, 0.86], [1.0, 0.42, 0.32]] },
+    hollowtide: { name: "A lone headland beacon over a hushed bay", place: "coast", seed: 97, high: [0.003, 0.009, 0.024], low: [0.024, 0.062, 0.088], big: [0.68, 0.94, 0.96], tint: [[0.16, 0.32, 0.38], [0.54, 0.52, 0.36]], lamps: [[1.0, 0.80, 0.44], [0.44, 0.96, 0.88], [0.86, 0.68, 1.0]] },
+    plausibledenial: { name: "A quiet back-room bench with every drawer locked", place: "hall", seed: 101, high: [0.005, 0.005, 0.020], low: [0.044, 0.036, 0.072], big: [0.86, 0.74, 0.96], tint: [[0.24, 0.20, 0.36], [0.64, 0.38, 0.40]], lamps: [[1.0, 0.76, 0.48], [0.62, 0.84, 1.0], [1.0, 0.28, 0.36]], vary: [1, 1, 1, 0] },
+    cablecardusk: { name: "A mountain cableway climbing into dusk", place: "cableway", seed: 103, high: [0.008, 0.006, 0.030], low: [0.090, 0.048, 0.082], big: [1.0, 0.62, 0.54], tint: [[0.36, 0.22, 0.38], [0.80, 0.44, 0.30]], lamps: [[1.0, 0.74, 0.36], [0.58, 0.86, 1.0], [1.0, 0.44, 0.58]] },
+    gravityfavourites: { name: "Drifting cliffs above a violet cloud sea", place: "islands", seed: 107, high: [0.008, 0.005, 0.032], low: [0.068, 0.042, 0.114], big: [0.88, 0.66, 1.0], tint: [[0.30, 0.20, 0.48], [0.68, 0.40, 0.56]], lamps: [[1.0, 0.74, 0.44], [0.42, 0.94, 0.96], [0.96, 0.42, 0.78]] },
+    afterlaststar: { name: "A quiet stone terrace at the edge of the stars", place: "cliff", seed: 109, high: [0.003, 0.005, 0.022], low: [0.028, 0.038, 0.080], big: [0.76, 0.82, 1.0], tint: [[0.18, 0.22, 0.40], [0.58, 0.46, 0.42]], lamps: [[1.0, 0.80, 0.48], [0.74, 0.88, 1.0], [1.0, 0.62, 0.66]] },
   };
   // Where the horizon lies on wide and on upright screens.
-  const HORIZON = { harbour: [0.40, 0.60], glasshouse: [0.70, 0.78], lake: [0.38, 0.60], mountain: [0.33, 0.52], clouds: [0.46, 0.62], reef: [0, 0], street: [0.56, 0.70], hall: [0.25, 0.46], river: [0.42, 0.60], coast: [0.36, 0.56], hills: [0.36, 0.54], forest: [0.27, 0.48], plain: [0.36, 0.56], yard: [0.27, 0.46], dunes: [0.38, 0.56], crossing: [0.36, 0.54], gardens: [0.3, 0.48], engines: [0.25, 0.46], mirrors: [0.44, 0.6], beacons: [0.34, 0.52], islands: [0.16, 0.34], domes: [0.3, 0.5], theatre: [0.2, 0.4], cafe: [0.23, 0.44], pier: [0.38, 0.56] };
+  const HORIZON = { harbour: [0.40, 0.60], glasshouse: [0.70, 0.78], lake: [0.38, 0.60], mountain: [0.33, 0.52], clouds: [0.46, 0.62], reef: [0, 0], street: [0.56, 0.70], hall: [0.25, 0.46], river: [0.42, 0.60], coast: [0.36, 0.56], hills: [0.36, 0.54], forest: [0.27, 0.48], plain: [0.36, 0.56], yard: [0.27, 0.46], dunes: [0.38, 0.56], crossing: [0.36, 0.54], gardens: [0.3, 0.48], engines: [0.25, 0.46], mirrors: [0.44, 0.6], beacons: [0.34, 0.52], islands: [0.16, 0.34], domes: [0.3, 0.5], theatre: [0.2, 0.4], cafe: [0.23, 0.44], pier: [0.38, 0.56], gorge: [0.34, 0.52], rogue: [0.34, 0.54], shipyard: [0.36, 0.54], cableway: [0.32, 0.50], bandstand: [0.32, 0.50], cliff: [0.34, 0.52] };
   // How far the menu lifts the picture on narrow screens, so that the best of it stands above the shelf.
-  const LIFT = { harbour: 0.12, glasshouse: 0, lake: 0.10, mountain: 0, clouds: 0, reef: 0.44, street: 0, hall: 0.06, river: 0.10, coast: 0.06, hills: 0.04, forest: 0.06, plain: 0.06, yard: 0.04, dunes: 0.06, crossing: 0.04, gardens: 0.04, engines: 0.06, mirrors: 0.06, beacons: 0.02, islands: 0, domes: 0.04, theatre: 0.02, cafe: 0.04, pier: 0.08 };
+  const LIFT = { harbour: 0.12, glasshouse: 0, lake: 0.10, mountain: 0, clouds: 0, reef: 0.44, street: 0, hall: 0.06, river: 0.10, coast: 0.06, hills: 0.04, forest: 0.06, plain: 0.06, yard: 0.04, dunes: 0.06, crossing: 0.04, gardens: 0.04, engines: 0.06, mirrors: 0.06, beacons: 0.02, islands: 0, domes: 0.04, theatre: 0.02, cafe: 0.04, pier: 0.08, gorge: 0.06, rogue: 0.08, shipyard: 0.08, cableway: 0.06, bandstand: 0.06, cliff: 0.08 };
   // How light those who pass by are against their place: above 1 lit by the moon, below 1 dark shapes.
-  const SKIN = { harbour: 2.6, glasshouse: 3.2, lake: 3.0, mountain: 0.22, clouds: 0.34, reef: 0.42, street: 2.6, hall: 2.8, river: 2.6, coast: 2.6, hills: 2.6, forest: 3.0, plain: 2.4, yard: 2.8, dunes: 2.4, crossing: 2.6, gardens: 2.6, engines: 2.8, mirrors: 2.2, beacons: 2.6, islands: 0.36, domes: 2.8, theatre: 3.0, cafe: 2.6, pier: 2.4 };
+  const SKIN = { harbour: 2.6, glasshouse: 3.2, lake: 3.0, mountain: 0.22, clouds: 0.34, reef: 0.42, street: 2.6, hall: 2.8, river: 2.6, coast: 2.6, hills: 2.6, forest: 3.0, plain: 2.4, yard: 2.8, dunes: 2.4, crossing: 2.6, gardens: 2.6, engines: 2.8, mirrors: 2.2, beacons: 2.6, islands: 0.36, domes: 2.8, theatre: 3.0, cafe: 2.6, pier: 2.4, gorge: 2.2, rogue: 2.6, shipyard: 2.4, cableway: 2.4, bandstand: 2.6, cliff: 2.8 };
   function scene(song, W, H, F, visit = 0) {
-    const wide = W / H, s = SONGS[song] || SONGS.lowbattery, big = ["harbour", "lake", "clouds", "river", "coast", "hills", "plain", "yard", "dunes", "crossing", "gardens", "engines", "mirrors", "beacons", "islands", "domes", "theatre", "cafe", "pier"].includes(s.place) ? 0.16 : 0, zoom = Math.min(1, Math.max(0.5, 0.34 + 0.42 * wide) + (wide < 1 ? big : 0)), R = rng(visit * 7919 + s.seed * 104729), full1 = R(), up = 0.72 + 0.16 * R(), aside = (R() < 0.5 ? -1 : 1) * (0.26 + 0.12 * R()) * wide, deep = 0.76 + 0.42 * R(), warm = 0.24 * (R() - 0.5), hour = [deep * (1 + warm), deep * (1 - 0.15 * Math.abs(warm)), deep * (1 - 0.7 * warm)];
+    const wide = W / H, s = SONGS[song] || SONGS.lowbattery, big = ["harbour", "lake", "clouds", "river", "coast", "hills", "plain", "yard", "dunes", "crossing", "gardens", "engines", "mirrors", "beacons", "islands", "domes", "theatre", "cafe", "pier", "gorge", "rogue", "shipyard", "cableway", "bandstand", "cliff"].includes(s.place) ? 0.16 : 0, zoom = Math.min(1, Math.max(0.5, 0.34 + 0.42 * wide) + (wide < 1 ? big : 0)), R = rng(visit * 7919 + s.seed * 104729), full1 = R(), up = 0.72 + 0.16 * R(), aside = (R() < 0.5 ? -1 : 1) * (0.26 + 0.12 * R()) * wide, deep = 0.76 + 0.42 * R(), warm = 0.24 * (R() - 0.5), hour = [deep * (1 + warm), deep * (1 - 0.15 * Math.abs(warm)), deep * (1 - 0.7 * warm)];
     return { id: `${song}:${visit}`, engine, land: true, place: s.place, zoom, hor: HORIZON[s.place][wide > 1 ? 0 : 1], grain: Math.max(0.8, H / 1300), seed: s.seed, visit: visit % 97, moon: [wide > 1 ? aside : -Math.abs(aside), wide > 1 ? up : 0.845, 0.030 * Math.max(0.72, zoom), full1 < 0.25 ? 0 : 0.8], high: s.high.map((x, i) => x * hour[i]), low: s.low.map((x, i) => x * hour[i]), big: s.big, lamps: s.lamps, tint: s.tint, vary: s.vary || [1, 1, 0, 0], motes: KINDS[s.place].motes, near: wide > 1 ? 0.75 : 0.45, lift: LIFT[s.place], skin: SKIN[s.place], head: wide > 1 ? null : [F.farY - 6, F.farY - 66, s.place === "street" || s.place === "reef" ? 0.42 : 0.62] };
   }
   return { scene, engine, feel, strength, sights: (song) => SIGHTS[(SONGS[song] || SONGS.lowbattery).place], SHAPES, KINDS, SONGS };
