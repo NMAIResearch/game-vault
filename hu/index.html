@@ -141,7 +141,7 @@
         const article = make("article", { className: "game" });
         article.append(make("h3", {}, [make("a", { href: play }, titleParts(g))]));
         if (g.phone === true) article.append(make("p", { className: "phone-line" }, [glyph("📱 "), "Telefonon is játszható"]));
-        article.append(make("p", { className: "language-line", text: (g.languages || []).includes("hu") ? "Magyarul is játszható" : "Angol nyelvű" }));
+        article.append(make("p", { className: "language-line", text: (g.languages || []).includes("hu") ? "Magyarul is játszható" : (g.languages || []).includes("zh") ? "Angolul és egyszerűsített kínai nyelven játszható" : "Angol nyelvű" }));
         article.append(make("p", { className: "vibe-line", text: g.vibe_hu || g.vibe || "" }));
         // Where the game runs and what it was built with; the maker stands at the foot of the card.
         const where = whereItRuns(g.platform);

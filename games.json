@@ -1,5 +1,17 @@
 [
   {
+    "id": "tidefindle",
+    "title": "Tidefindle",
+    "languages": ["en", "zh"],
+    "vibe": "a beach at low tide, five tiny picture cards and a hundred almost-right treasures",
+    "vibe_hu": "egy tengerpart apálykor, öt apró képes kártya és száz megtévesztően hasonló kincs",
+    "tags": ["puzzle", "calm"],
+    "platform": "browser",
+    "phone": true,
+    "made_by": "NerionX (ScalarCore)",
+    "built_with": "OpenAI Codex, OpenAI image generation"
+  },
+  {
     "id": "tic-tac-toe",
     "title": "Tic Tac Toe",
     "vibe": "well, it is exactly what you expect",

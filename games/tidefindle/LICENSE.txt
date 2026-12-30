@@ -1,0 +1,25 @@
+Tidefindle  /  Game Vault edition
+NerionX, 2026
+
+For NMAI Research Game Vault
+
+NerionX permits Game Vault to review and host this build and its readable
+files together for free browser play with a NerionX credit, including the
+public copy in the Game Vault repository. Please keep this notice and
+LICENSES.txt with the game. This folder has its own terms. The site-wide
+MIT license does not apply to the original art, branding or new game files.
+This submission does not grant a separate license to reuse those assets.
+
+Third-party components retain their own licenses.
+The adapted hidden-object logic credits Vlad Gumerov under the MIT license.
+DM Sans and Fraunces are distributed under the SIL Open Font License 1.1.
+The full notices are in LICENSES.txt and the in-game Credits panel.
+
+This is a standalone HTML5 edition. Serve index.html and the other files
+beside it. No account, ad service, analytics, external network calls or
+build step are required. Progress and scores stay in local browser storage.
+Sharing a score or card is initiated by the player.
+
+Codex assisted with development, interface design, writing and synthesized
+sound effects. OpenAI image generation was used for original illustration.
+There is no generative model in the running game.
