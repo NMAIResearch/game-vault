@@ -35,18 +35,6 @@
     "built_with": "OpenAI Codex"
   },
   {
-    "id": "afterchime",
-    "title": "Afterchime",
-    "vibe": "small rules, living patterns: invent a pattern that walks, then make two copies ring faraway bells on the same beat. A free demo with 13 puzzles and a sandbox",
-    "vibe_hu": "apró szabályok, élő minták: találjon ki egy vándorló mintát, és érje el, hogy két másolata ugyanarra az ütemre szólaltasson meg távoli harangokat. Ingyenes demó 13 fejtörővel és szabad játéktérrel",
-    "tags": ["puzzle", "calm", "music"],
-    "platform": "browser",
-    "phone": true,
-    "made_by": "EHeimiss",
-    "built_with": "OpenAI Codex",
-    "full_version_url": "https://eheimiss.itch.io/afterchime"
-  },
-  {
     "id": "fact-checkmate",
     "title": "Fact Checkmate",
     "languages": ["en", "hu"],
