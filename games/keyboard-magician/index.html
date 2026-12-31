@@ -185,6 +185,7 @@
         <label class="opt">Bass <input type="range" id="optBass" min="0" max="12" step="1"> <output id="bassOut"></output></label>
         <label class="opt">Audio offset <input type="range" id="optOffset" min="-300" max="300" step="1"> <output id="offsetOut"></output></label>
         <label class="opt"><input type="checkbox" id="optBeat"> <span id="beatText">Soft beat</span></label>
+        <label class="opt"><input type="checkbox" id="optHit"> Sound on hit and miss</label>
         <label class="opt" id="buzzOption" hidden><input type="checkbox" id="optBuzz"> Vibrate on hit (can freeze touch and sound on some phones)</label>
       </div>
       <div class="buttons"><button type="button" class="btn" id="calibrateBtn">Calibrate timing</button><button type="button" class="btn" id="resetTiming">Reset timing</button></div>
@@ -572,7 +573,7 @@ function alignSkip(buf, ref) {
 
 const STORE = "midnight-strings";
 // A newcomer finds this song chosen; the first of the list if it should ever be off the menu.
-const defaults = { song: (SONGS.find((s) => s.id === "wrongturn") || SONGS[0]).id, mode: "jam", diff: "normal", beat: false, vibrate: false, speed: 3, place: true, vol: 80, bass: 6, offset: 0, look: "hills", move: true };
+const defaults = { song: (SONGS.find((s) => s.id === "wrongturn") || SONGS[0]).id, mode: "jam", diff: "normal", beat: false, hitSound: true, vibrate: false, speed: 3, place: true, vol: 80, bass: 6, offset: 0, look: "hills", move: true };
 const settings = Object.assign({}, defaults, read(STORE + ":settings"));
 if (!SONGS.some(s => s.id === settings.song)) settings.song = defaults.song;
 const LOOKS = ["hills", "bigbang", "twin"];
@@ -802,7 +803,9 @@ function miss(n) {
 }
 function pending(lane, T) { return KM_CORE.nearest(run.chart, run.next, lane, T, run.diff); }
 // Quiet neutral feedback avoids adding an unverified melody to a recording.
+// On unless the player switches it off: against some songs it can sound like a click out of time.
 function feedbackSound(ok) {
+  if (!settings.hitSound) return;
   const now = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = "sine"; o.frequency.setValueAtTime(ok ? 880 : 140, now);
   o.frequency.exponentialRampToValueAtTime(ok ? 440 : 100, now + 0.045);
@@ -1718,6 +1721,7 @@ function renderMenu() {
   $("#optBeat").disabled = false;
   $("#beatText").textContent = "Beat guide: click + pulse";
   $("#buzzOption").hidden = typeof navigator.vibrate !== "function";
+  $("#optHit").checked = settings.hitSound;
   $("#optBuzz").checked = settings.vibrate;
   $("#optSpeed").value = settings.speed; $("#speedOut").textContent = ["Slowest", "Slow", "Medium", "Fast", "Fastest"][settings.speed - 1];
   $("#optVol").value = settings.vol; $("#volOut").textContent = settings.vol + "%";
@@ -1774,6 +1778,7 @@ for (const b of lookButtons) b.addEventListener("click", () => setLook(b.dataset
 for (const b of moveBoxes) b.addEventListener("change", () => { settings.move = b.checked; save(); showLook(); });
 addEventListener("keydown", (e) => { if (e.code === "KeyV" && !e.repeat && !calibration && !e.ctrlKey && !e.metaKey && !e.altKey) { const all = placesGone ? LOOKS : ALL_LOOKS; setLook(all[(all.indexOf(ownPlace() ? "place" : settings.look) + 1) % all.length]); } });
 $("#optBeat").addEventListener("change", (e) => { settings.beat = e.target.checked; save(); });
+$("#optHit").addEventListener("change", (e) => { settings.hitSound = e.target.checked; save(); });
 $("#optBuzz").addEventListener("change", (e) => { settings.vibrate = e.target.checked; save(); });
 $("#optSpeed").addEventListener("input", (e) => { settings.speed = Number(e.target.value); save(); renderMenu(); });
 $("#optVol").addEventListener("input", (e) => { settings.vol = Number(e.target.value); if (master) master.gain.value = settings.vol / 100; save(); $("#volOut").textContent = settings.vol + "%"; });
