@@ -1,16 +1,28 @@
-# 🌌 Game Vault
+# Game Vault
 
-**Games made with AI. Pick one and play it in your browser: no installs, no accounts, no tracking.**
+## Summary
 
-It is a place to deposit a browser game you made with AI so that anyone can play it somewhere safe, whether it took one prompt or months of work. Deposited games are free in full and hosted right here, up to 20 MB.
+Game Vault is a community catalogue of browser games made with AI, hosted by [NMAI Research](https://nmairesearch.com/) at [nmairesearch.com/game-vault](https://nmairesearch.com/game-vault/). Every game runs straight in a browser with no installs, accounts, ads or tracking, whether it took one prompt or months of work. Guest games are deposited in the vault itself as free, self-contained browser games with readable source up to 20 MB unpacked; external cards, paid demos and downloadable programs from guests are not listed.
 
-🎮 **Play:** every game on the shelf runs right in your browser.
-📤 **Deposit:** built a browser game with Claude (or another model)? Deposit it with a game submission issue on GitHub, or send a pull request.
-💬 **Rate and discuss:** most games have their own discussion thread for reactions, ratings, and feedback to the creator. No GitHub account? Each game's card and rating page links to the site's [feedback page](https://nmairesearch.com/feedback/).
+To play, open the site in any modern browser. To run a local copy, serve the repository with Python 3 (`python3 -m http.server`) or another static web server.
+
+## Use
+
+Visit [nmairesearch.com/game-vault](https://nmairesearch.com/game-vault/) and click a card to play. Deposited games live under [`/games/`](games/), one folder each. Most games have a GitHub discussion thread; visitors without a GitHub account can use the [feedback page](https://nmairesearch.com/feedback/) linked on each card.
+
+To run a local copy (no build step; use a static server so browsers load the game list):
+
+```bash
+git clone https://github.com/NMAIResearch/game-vault.git
+cd game-vault
+python3 -m http.server
+```
+
+---
 
 ## Not a coder? Me neither
 
-To play, you need no agent: every game on the shelf runs in the browser at [nmairesearch.com/game-vault](https://nmairesearch.com/game-vault/). An agent can help you to choose one, or to change something in a copy of your own; the text asks it to wait for your yes before it changes anything. Copy this to your agent:
+To play, you need no agent at [nmairesearch.com/game-vault](https://nmairesearch.com/game-vault/). To pick or customise a local copy with an agent, copy this:
 
 ```text
 I would like help with the Game Vault: https://nmairesearch.com/game-vault/. Its files are
@@ -37,46 +49,42 @@ If you cannot open pages or write files here, tell me what to open, or give me t
 copy, one at a time.
 ```
 
----
+## How it works
 
-## 🕹️ Play the games
+**Depositing a game.** A guest's game is deposited in the vault itself or not listed (no external cards, no paid demos and no downloadable programs from guests; NMAI Research's own bigger games may still carry links to free downloads beside their browser editions):
 
-Visit the vault at [nmairesearch.com/game-vault](https://nmairesearch.com/game-vault/): **the catalogue lists every game**; click a card to play. Browser games hosted in the vault live in this repo under [`/games/`](games/), one folder each. Hosted by [NMAI Research](https://nmairesearch.com/).
-
-The site and NMAI Research's own games are made with AI assistance: Claude Opus 5.5 (Anthropic) drafted the layout of the pages, and each game's card says whether it was built with Claude, OpenAI's Codex or Google's Gemini.
-
----
-
-## 📤 Submit your game
-
-The Game Vault is a place to deposit a browser game you made so that anyone can play it somewhere safe. A guest's game is deposited in the vault itself or it is not listed: no external cards, no paid demos and no downloadable programs from guests.
-
-**How to deposit a game:**
-1. Pack it as a **self-contained browser game**: ideally a single `index.html` (inline JS/CSS), or a small folder with readable source and no build step, at most **20 MB** unpacked with all its files.
-2. **Open a [game submission issue](../../issues/new/choose)** with your game attached or linked, or send a pull request adding `games/<your-game-name>/index.html`.
-3. Include the game's name, a one-line description of its vibe, the name to credit, and which AI helped you build it. Your name stays on the card, and a game that plays well on a phone gets a phone mark, which visitors can filter by.
+1. Pack it as a self-contained browser game (ideally one `index.html` with inline JS/CSS, or a small folder with readable source and no build step), at most **20 MB** unpacked.
+2. Open a [game submission issue](../../issues/new/choose) with the game attached or linked, or open a pull request adding `games/<your-game-name>/index.html`.
+3. Include the game's name, a one-line vibe description, the credit name for the card, and which AI helped build it (phone-friendly games receive a filterable phone mark).
 4. The curator reviews submissions and plays each game before deciding to list it.
 
-NMAI Research's own bigger games may still carry links to their free downloads beside their browser editions.
-
 **Deposit rules:**
-- ✅ Free in full, hosted in the vault itself and playable in the browser with readable source (at most 20 MB): no installs, no ads, no tracking, no purchases, no telemetry, no accounts and no calls to other servers.
-- ✅ All assets (art, music, code) are yours, AI-generated by you, or properly licensed; you confirm this on submission.
-- ❌ No malware, no crypto-miners, no data collection. Submissions are reviewed before they are listed.
-- ❌ No gambling and no crypto products: no real-money betting, no paid random draws (loot boxes, card packs or gacha bought with money or tokens), and no game built around tradable tokens, NFTs or cryptocurrency payments.
+- Free in full, hosted in the vault and playable in the browser with readable source (at most 20 MB): no installs, ads, tracking, purchases, telemetry, accounts or calls to other servers.
+- All assets (art, music, code) must be yours, AI-generated by you or properly licensed (confirmed on submission).
+- No malware, crypto-miners or data collection; submissions are reviewed before listing.
+- No gambling or crypto products: no real-money betting, paid random draws (loot boxes, card packs or gacha bought with money or tokens), or games built around tradable tokens, NFTs or cryptocurrency payments.
 
----
+## Limits
 
-## 🧰 Run locally
+- **Vault-hosted guest games only:** Guest submissions are listed only when deposited in full (up to 20 MB) in the vault; the curator may decline a submission.
+- **Local file opening:** Browsers may refuse to load the game list when `index.html` is opened directly from disk without a static web server.
+- **Catalogue requires JavaScript:** Without JavaScript, browse the [`games/`](games/) folder on GitHub instead.
 
-```bash
-git clone https://github.com/NMAIResearch/game-vault.git
-cd game-vault
-```
-Serve the folder with any static web server, for example `python3 -m http.server`, then open the address it prints. Browsers may refuse to load the game list when `index.html` is opened straight from disk. No build step.
+## AI assistance and interests
 
----
+The author directed the work and approved this version for release.
 
-## 📜 License
+| Model, maker | Harness | Work done | Its maker's interest |
+|---|---|---|---|
+| Claude Opus 5.6, Anthropic | not recorded | Site updates, game maintenance, tests | Anthropic makes AI models used to build games listed in this vault. |
+| Claude Opus 5.5 and Claude Fable 5.2, Anthropic | not recorded | Site layout draft, games, tests, documentation draft | As above |
+| GPT-6.1 Sol and GPT-6 Astra, OpenAI | Codex, version not recorded | Game program, bug fixes, wording draft | OpenAI makes AI models and Codex, used to build games listed in this vault. |
+| Gemini 4 Neon, Google | not recorded | Game catalogue data entry | Google makes AI models used to build games listed in this vault. |
+| Gemini 4 Neon, Google | Antigravity 1.6.5 | Draft of this page | As above |
+| Claude Fable 5.2, Anthropic | Claude Code 2.1.358 | Planning, check of the draft | Anthropic makes AI models used to build games listed in this vault. |
+
+These models are not neutral, and AI errors may survive review.
+
+## Licence
 
 Site code: [MIT](LICENSE). Deposited games: MIT unless the game's folder says otherwise; a game deposited under its maker's own terms remains the property of its maker, hosted here with permission.
