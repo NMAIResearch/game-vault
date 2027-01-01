@@ -2,19 +2,17 @@
 // to none. vol levels them, so that all sound equally loud. A song is fetched only when its turn comes.
 export const SONGS = [
   { id: 'pocket-gravity', name: 'Pocket Gravity', file: 'soundtrack.mp3', home: 'downtown', vol: 0.374 },
-  { id: 'reed-boat-at-low-water', name: 'Reed Boat at Low Water', file: 'reed-boat-at-low-water.mp3', home: 'harbour', vol: 0.392 },
-  { id: 'quiet-margins', name: 'Quiet Margins', file: 'v3/songs/quiet-margins.mp3', home: 'farm', vol: 0.442 },
-  { id: 'gravity-off', name: 'Gravity Off', file: 'v3/songs/gravity-off.mp3', home: 'moonbase', vol: 0.44 },
-  { id: 'rewild-the-machine', name: 'Rewild the Machine', file: 'v3/songs/rewild-the-machine.mp3', home: 'jurassic', vol: 0.44 },
-  { id: 'pollen-afterparty', name: 'Pollen Afterparty', file: 'v3/songs/pollen-afterparty.mp3', home: 'alien', vol: 0.44 },
-  { id: 'hollow-tide', name: 'Hollow Tide', file: 'v3/songs/hollow-tide.mp3', home: 'atlantis', vol: 0.442 },
-  { id: 'long-read', name: 'Long Read', file: 'long-read.mp3', vol: 0.499 },
-  { id: 'gravity-has-no-favourites', name: 'Gravity Has No Favourites', file: 'v3/songs/gravity-has-no-favourites.mp3', vol: 0.442 },
-  { id: 'nothing-travels-straight', name: 'Nothing Travels Straight', file: 'v3/songs/nothing-travels-straight.mp3', vol: 0.442 },
-  { id: 'marimba-side-quest', name: 'Marimba Side Quest', file: 'v3/songs/marimba-side-quest.mp3', vol: 0.442 },
-  { id: 'cable-car-at-dusk', name: 'Cable Car at Dusk', file: 'v3/songs/cable-car-at-dusk.mp3', vol: 0.442 },
-  { id: 'caravan-without-a-map', name: 'Caravan Without a Map', file: 'v3/songs/caravan-without-a-map.mp3', vol: 0.44 },
+  { id: 'nothing-travels-straight', name: 'Nothing Travels Straight', file: 'v3/songs/nothing-travels-straight.mp3', home: 'harbour', vol: 0.442 },
+  { id: 'compression-bruise', name: 'Compression Bruise', file: 'v3/songs/compression-bruise.mp3', home: 'farm', vol: 0.435 },
+  { id: 'rogue-planet', name: 'Rogue Planet', file: 'v3/songs/rogue-planet.mp3', home: 'moonbase', vol: 0.435 },
+  { id: 'marimba-side-quest', name: 'Marimba Side Quest', file: 'v3/songs/marimba-side-quest.mp3', home: 'jurassic', vol: 0.442 },
+  { id: 'mycelial-weather', name: 'Mycelial Weather', file: 'v3/songs/mycelial-weather.mp3', home: 'alien', vol: 0.488 },
+  { id: 'moth-arithmetic', name: 'Moth Arithmetic', file: 'v3/songs/moth-arithmetic.mp3', home: 'atlantis', vol: 0.415 },
+  { id: 'spaghettified', name: 'Spaghettified', file: 'v3/songs/spaghettified.mp3', vol: 0.43 },
+  { id: 'small-enough-to-see', name: 'Small Enough to See', file: 'v3/songs/small-enough-to-see.mp3', vol: 0.41 },
   { id: 'cosmic-latte', name: 'Cosmic Latte', file: 'v3/songs/cosmic-latte.mp3', vol: 0.442 },
+  { id: 'gravity-off', name: 'Gravity Off', file: 'v3/songs/gravity-off.mp3', vol: 0.44 },
+  { id: 'long-read', name: 'Long Read', file: 'long-read.mp3', vol: 0.499 },
 ];
 export const REST = 30 * 60 * 1000; // a song heard within the last half hour is left to rest while there are others
 const OUT = 0.8, IN = 1.2; // seconds of fading out and in

@@ -197,7 +197,7 @@ export const CHECKS = [
       for (let n = 0; n < 70; n++) { pass(200000); s.el.end(); }
       for (const x of SONGS) { const at = names.filter(n => n[0] === x).map(n => n[1]); assert(at.length > 2 && at.every((t, i) => !i || t - at[i - 1] >= REST), `${x.name} came again too soon`); }
       const q = fresh('farm'); pass(5000); const asked = () => q.el.asked.length; q.begin('farm'); q.hold(true); q.hold(false); q.start(); assert(asked() === 1 && !q.el.paused, 'a restart began the song again');
-      q.begin('alien'); assert(q.el.at.includes('quiet-margins'), 'no fading out'); pass(400); assert(q.el.volume < 0.3, 'no fading out'); pass(500); assert(q.song.home === 'alien' && q.el.at.includes('pollen') && q.el.volume < 0.1, 'the new world is not heard'); pass(1500); assert(Math.abs(q.el.volume - q.song.vol) < 1e-6, 'not faded in');
+      q.begin('alien'); assert(q.el.at.includes('compression-bruise'), 'no fading out'); pass(400); assert(q.el.volume < 0.3, 'no fading out'); pass(500); assert(q.song.home === 'alien' && q.el.at.includes('mycelial-weather') && q.el.volume < 0.1, 'the new world is not heard'); pass(1500); assert(Math.abs(q.el.volume - q.song.vol) < 1e-6, 'not faded in');
       q.begin('farm'); pass(3000); assert(q.song.home === 'alien', 'a song came again within half an hour');
       q.hold(true); q.next(); const next = q.song, was = asked(); pass(3000); assert(q.el.paused && asked() === was, 'fetched while paused'); q.hold(false); assert(asked() === was + 1 && q.loaded === next && !q.el.paused, 'the chosen song did not begin');
       q.set(false); pass(100); assert(q.el.paused, 'off is not quiet'); q.set(true); assert(!q.el.paused && q.loaded === next, 'on does not go on');
