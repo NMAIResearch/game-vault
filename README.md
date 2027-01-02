@@ -70,18 +70,18 @@ copy, one at a time.
 - **Local file opening:** Browsers may refuse to load the game list when `index.html` is opened directly from disk without a static web server.
 - **Catalogue requires JavaScript:** Without JavaScript, browse the [`games/`](games/) folder on GitHub instead.
 
-## AI assistance and interests
+## AI assistance
 
 The author directed the work and approved this version for release.
 
-| Model, maker | Harness | Work done | Its maker's interest |
-|---|---|---|---|
-| Claude Opus 5.6, Anthropic | not recorded | Site updates, game maintenance, tests | Anthropic makes AI models used to build games listed in this vault. |
-| Claude Opus 5.5 and Claude Fable 5.2, Anthropic | not recorded | Site layout draft, games, tests, documentation draft | As above |
-| GPT-6.1 Sol and GPT-6 Astra, OpenAI | Codex, version not recorded | Game program, bug fixes, wording draft | OpenAI makes AI models and Codex, used to build games listed in this vault. |
-| Gemini 4 Neon, Google | not recorded | Game catalogue data entry | Google makes AI models used to build games listed in this vault. |
-| Gemini 4 Neon, Google | Antigravity 1.6.5 | Draft of this page | As above |
-| Claude Fable 5.2, Anthropic | Claude Code 2.1.358 | Planning, check of the draft | Anthropic makes AI models used to build games listed in this vault. |
+| Model, maker | Harness | Work done |
+|---|---|---|
+| Claude Opus 5.6, Anthropic | not recorded | Site updates, game maintenance, tests |
+| Claude Opus 5.5 and Claude Fable 5.2, Anthropic | not recorded | Site layout draft, games, tests, documentation draft |
+| GPT-6.1 Sol and GPT-6 Astra, OpenAI | Codex, version not recorded | Game program, bug fixes, wording draft |
+| Gemini 4 Neon, Google | not recorded | Game catalogue data entry |
+| Gemini 4 Neon, Google | Antigravity 1.6.5 | Draft of this page |
+| Claude Fable 5.2, Anthropic | Claude Code 2.1.358 | Planning, check of the draft |
 
 These models are not neutral, and AI errors may survive review.
 
